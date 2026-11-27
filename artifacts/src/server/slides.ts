@@ -95,7 +95,10 @@ export function readSlideDeck(dir: string): {
       // Invalid UTF-8 is reported with the structure error below.
     }
     if (!deck)
-      throw new SlideDeckError(422, `${SLIDE_HTML_FILE} has no ${REVEAL_STRUCTURE}`);
+      throw new SlideDeckError(
+        422,
+        `Slide HTML is missing the reveal layout: ${SLIDE_HTML_FILE} needs a ${REVEAL_STRUCTURE} container`,
+      );
     return { bytes: html.length, deck, revision: revisionOf(html), source: 'html' };
   }
   return { bytes: 0, deck: defaultSlideDeck(path.basename(dir)), revision: 'empty', source: 'json' };

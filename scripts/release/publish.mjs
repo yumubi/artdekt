@@ -7,6 +7,7 @@ import { checkRelease } from '../check-release.mjs';
 import { buildInfo, hashFile } from './build-info.mjs';
 import { releaseBody } from './notes.mjs';
 
+// 当前指向上游仓库，未启用：artdekt 尚无自有仓库地址，发布链路停用（见 docs/releasing.md）。
 const repository = 'yusixian/anjian';
 function request(endpoint, method = 'GET', data) {
   const args = ['api', `repos/${repository}/${endpoint}`, '--method', method];

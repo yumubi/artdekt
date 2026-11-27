@@ -6,7 +6,7 @@
 
 画板 · 文档 · HTML 预览 · 白板 · 幻灯片 · 分镜 · 本机运行与自托管
 
-[在线文档](https://anjian.cosine.ren) · [English README](README.en.md) · [更新记录](https://anjian.cosine.ren/zh/docs/updates) · [GitHub Releases](https://github.com/yusixian/anjian/releases)
+[在线文档](https://anjian.cosine.ren) · [English README](README.en.md)
 
 </div>
 
@@ -26,7 +26,7 @@
 - **白板、幻灯片与分镜**：画流程图、带演讲者备注放演示文稿、剪辑分镜导出 MP4。
 - **多宿主 Agent 集成**：内置 Skill（`artdekt skills get artifacts`），支持 Claude Code、Codex（含审批与规划任务）、Pi、Antigravity、GitHub Copilot CLI、DeepSeek Harness 及自定义宿主。
 - **公开分享与好友空间**：一键生成免登录只读快照链接，或通过 GitHub 邀请朋友拥有完全独立的工作空间。
-- **本机优先 & 自托管**：提供 macOS / Linux 开箱安装包，也支持 Docker Compose / Dokploy 部署、共享容量管理与 S3 存储接入。
+- **本机优先 & 自托管**：从源码构建后本机运行，也支持 Docker Compose / Dokploy 部署、共享容量管理与 S3 存储接入。
 
 > Artdekt 不连任何官方云服务，没有订阅，也不会自动下载上游包。所有数据都在你自己的电脑或服务器上。
 
@@ -34,15 +34,9 @@
 
 ## 快速开始
 
-### 1. 本机安装（推荐：直接下载安装包）
+### 1. 从源码构建
 
-到 [GitHub Releases](https://github.com/yusixian/anjian/releases) 下载对应系统的归档（已内置 Node.js，支持 macOS Apple Silicon / Intel 与 Linux x64 / arm64），校验 SHA-256 解压后运行：
-
-```bash
-./artdekt start --project-dir /绝对路径/你的项目 --no-open --foreground
-```
-
-或从源码构建（需要 Git、Node.js 22 和 pnpm）：
+artdekt 目前不提供安装包，在本机从源码构建（需要 Git、Node.js 22 和 pnpm）：
 
 ```bash
 # 在本仓库检出目录下执行
@@ -52,7 +46,7 @@ pnpm build
 node dist/cli.cjs start --project-dir /绝对路径/你的项目 --no-open --foreground
 ```
 
-打开终端打印的完整 URL 即可进入工作台。详见 [安装说明](docs/install.md) 或 [在线文档](https://anjian.cosine.ren/zh/docs/local)。
+打开终端打印的完整 URL 即可进入工作台。详见 [安装说明](docs/install.md) 和 [发布说明](docs/releasing.md)。
 
 ### 2. 部署到自己的服务器
 
@@ -86,7 +80,7 @@ artdekt push --artifact html/hello
 ## 文档导航
 
 - [在线使用文档（中英双语）](https://anjian.cosine.ren)
-- [macOS / Linux 安装包与源码构建](docs/install.md)
+- [源码构建与安装说明](docs/install.md)
 - [Docker / Dokploy 自托管](docs/self-hosting.md)
 - [HTTPS 远程 CLI 与设备配对](docs/remote-cli.md)
 - [CLI 命令速查](docs/artifacts-cli.md)
@@ -94,7 +88,7 @@ artdekt push --artifact html/hello
 - [作品多选与回收站](docs/artifact-trash.md)
 - [成员管理与 S3 存储](docs/members-storage.md)
 - [文档站本地预览与构建](website/README.md)
-- [上游能力对照](docs/upstream-capabilities.md) · [阶段交付记录](docs/DELIVERY_GOAL.md)
+- [上游能力对照](docs/upstream-capabilities.md) · [上游阶段交付记录](docs/upstream-history/DELIVERY_GOAL.md)
 
 ## 来源与许可证
 

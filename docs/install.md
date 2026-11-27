@@ -49,7 +49,7 @@ pnpm build
 node dist/cli.cjs start --project-dir /绝对路径/项目 --no-open --foreground
 ```
 
-使用支持此锁定依赖的 Node.js 版本和 pnpm；容器配置使用 Node 22 与 pnpm 10.28.2。实际验证环境及结果见 ../docs/DELIVERY_GOAL.md。
+使用支持此锁定依赖的 Node.js 版本和 pnpm；容器配置使用 Node 22 与 pnpm 10.28.2。上游 anjian 的实际验证环境及结果见 [upstream-history/DELIVERY_GOAL.md](upstream-history/DELIVERY_GOAL.md)。
 
 把启动输出中的完整 URL 复制到浏览器。前台进程需要保持运行；退出不会删除作品。作品位于项目的 `.artdekt/artifacts/`，服务状态默认位于 `~/.artdekt/server/`。
 

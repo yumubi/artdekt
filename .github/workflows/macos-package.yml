@@ -1,3 +1,4 @@
+# artdekt 尚无自有仓库地址，发布链路停用：下面每个 job 都加了 if: false。
 name: macOS packages
 on:
   pull_request:
@@ -14,6 +15,7 @@ permissions:
   contents: read
 jobs:
   package:
+    if: false
     name: Package and test macOS on ${{ matrix.arch }}
     strategy:
       fail-fast: false

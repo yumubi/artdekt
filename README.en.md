@@ -6,7 +6,7 @@
 
 Artboards · Documents · HTML Previews · Whiteboards · Slide Decks · Storyboards · Local-first & Self-hosted
 
-[Documentation](https://anjian.cosine.ren/en/) · [中文 README](README.md) · [Release Notes](https://anjian.cosine.ren/en/docs/updates) · [GitHub Releases](https://github.com/yusixian/anjian/releases)
+[Documentation](https://anjian.cosine.ren/en/) · [中文 README](README.md)
 
 </div>
 
@@ -26,7 +26,7 @@ Iterating on designs, specs, or prototypes inside a chat box gets messy fast—y
 - **Whiteboards, Slide Decks & Storyboards**: Sketch flows, present slides with speaker notes, and render storyboards to MP4.
 - **Broad Agent Support**: Bundled Skill (`artdekt skills get artifacts`) for Claude Code, Codex (including planning tasks & approvals), Pi, Antigravity, GitHub Copilot CLI, DeepSeek Harness, and custom hosts.
 - **Public Sharing & Friend Workspaces**: Publish read-only snapshot links with no sign-in required, or invite friends via GitHub to their own isolated workspace.
-- **Local-First & Self-Hosted**: Prebuilt macOS & Linux packages, or deploy with Docker Compose / Dokploy with shared quotas and S3 storage.
+- **Local-First & Self-Hosted**: Build from source and run locally, or deploy with Docker Compose / Dokploy with shared quotas and S3 storage.
 
 > No cloud account, no subscription, and no upstream auto-updater. Your artifacts stay on your machine or your own server.
 
@@ -34,15 +34,9 @@ Iterating on designs, specs, or prototypes inside a chat box gets messy fast—y
 
 ## Quick Start
 
-### 1. Run locally (fastest: download a release package)
+### 1. Build from source
 
-Download the archive for your OS from [GitHub Releases](https://github.com/yusixian/anjian/releases) (Node.js bundled; macOS Apple Silicon / Intel and Linux x64 / arm64), verify SHA-256, unpack, and run:
-
-```bash
-./artdekt start --project-dir /abs/path/to/your-project --no-open --foreground
-```
-
-Or build from source (requires Git, Node.js 22, and pnpm):
+artdekt does not ship release packages yet. Build it locally from source (requires Git, Node.js 22, and pnpm):
 
 ```bash
 # from the root of this repository checkout
@@ -52,7 +46,7 @@ pnpm build
 node dist/cli.cjs start --project-dir /abs/path/to/your-project --no-open --foreground
 ```
 
-Open the full URL printed in the terminal. See the [Local Setup guide](https://anjian.cosine.ren/en/docs/local) for details.
+Open the full URL printed in the terminal. See [docs/install.md](docs/install.md) and [docs/releasing.md](docs/releasing.md) for details.
 
 ### 2. Self-host with Docker
 

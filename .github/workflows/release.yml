@@ -1,3 +1,4 @@
+# artdekt 尚无自有仓库地址，发布链路停用：下面每个 job 都加了 if: false。
 name: Verified GitHub Release
 run-name: Verified GitHub Release (${{ github.event.workflow_run.head_sha }})
 on:
@@ -13,7 +14,7 @@ concurrency:
   queue: max
 jobs:
   version:
-    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: false && (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     permissions:
       contents: read
     outputs:
@@ -39,7 +40,7 @@ jobs:
           JS
   macos:
     needs: version
-    if: needs.version.outputs.changed == 'true'
+    if: false && (needs.version.outputs.changed == 'true')
     permissions:
       contents: read
     uses: ./.github/workflows/macos-package.yml
@@ -47,13 +48,14 @@ jobs:
       sha: ${{ github.event.workflow_run.head_sha }}
   linux:
     needs: version
-    if: needs.version.outputs.changed == 'true'
+    if: false && (needs.version.outputs.changed == 'true')
     permissions:
       contents: read
     uses: ./.github/workflows/linux-package.yml
     with:
       sha: ${{ github.event.workflow_run.head_sha }}
   release:
+    if: false
     needs: [macos, linux]
     runs-on: ubuntu-latest
     steps:

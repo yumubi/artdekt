@@ -1,3 +1,4 @@
+# artdekt 尚无自有仓库地址，发布链路停用：下面每个 job 都加了 if: false。
 name: Version PR
 on:
   push:
@@ -12,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   version:
-    if: github.ref == 'refs/heads/main'
+    if: false && (github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,8 +1,6 @@
 # Artdekt 自托管
 
-发布前检查、提交与部署证据、失败定位和回滚步骤见 [发布操作手册](releasing.md)。
-
-已在 Dokploy 验证源码镜像构建、运行中容器、主界面 HTTPS 与文档批注/CLI 回复。main 推送已实际触发自动部署。容器重启后文档与评论保留已验证；线上画板独立来源已验证，容器替换后的卷恢复未验证；HTTPS 远程 CLI 已完成公网浏览器与本地 CLI 闭环验收，详见 [交付记录](DELIVERY_GOAL.md)。
+artdekt 目前不提供发布包，按 [发布说明](releasing.md) 从源码构建。上游 anjian 的部署记录见 [upstream-history/self-hosting.md](upstream-history/self-hosting.md)，仅作来源追溯。
 
 ## 两个来源
 
@@ -44,8 +42,6 @@ Compose 默认仅将 27319、27329 绑定到服务器回环地址。浏览器使
 
 直接推送 main 和合并 PR 到 main 都会产生 push 事件；其他分支的推送不应触发该生产应用。On Push 不会等待 GitHub Actions 完成。推荐为 main 配置 PR 检查门槛，通过仓库的 `Artdekt checks` 后再合入。
 
-公开仓库 `yusixian/anjian` 与 Dokploy Artdekt Compose 应用已创建，上述来源配置已保存。提交 `e74e1fa78ee8859a4e4485c98626813c5ede7b17` 已通过 main webhook 自动触发部署，Dokploy 记录显示 Done。
-
 Dokploy 的部署任务显示完成只表示部署命令结束，不证明应用已经可用。域名路由与命名卷用法参考 [Dokploy Compose 文档](https://docs.dokploy.com/docs/core/docker-compose)和[域名配置](https://docs.dokploy.com/docs/core/docker-compose/domains)。
 
 ## 浏览器登录
@@ -54,7 +50,7 @@ Dokploy 的部署任务显示完成只表示部署命令结束，不证明应用
 
 作品库右上角版本状态面板提供“退出登录”。打开中的作品在返回标签页或每 30 秒检查登录状态；凭据失效时跳回登录页，网络暂时不可用不会被当作退出登录。网页退出仅清除当前浏览器登录，不撤销已授权的 CLI 设备。
 
-访问密钥仍是服务器管理员凭据，不是账号密码。部署时保存的带密钥完整链接继续可用；如果密钥遗失，需由管理员从服务器配置恢复。线上发布与验收范围见 [交付记录](DELIVERY_GOAL.md)。
+访问密钥仍是服务器管理员凭据，不是账号密码。部署时保存的带密钥完整链接继续可用；如果密钥遗失，需由管理员从服务器配置恢复。线上发布与验收范围见 [上游交付记录](upstream-history/DELIVERY_GOAL.md)。
 
 ## 本地 Agent 与远程工作台
 
@@ -70,8 +66,8 @@ GitHub 登录为可选配置。首个版本只允许一个指定的 GitHub 用�
 
 在 GitHub 的 Settings → Developer settings → OAuth Apps 中创建专用应用：
 
-- Homepage URL：你的Artdekt地址，例如 `https://anjian.cosine.ren`。
-- Authorization callback URL：`https://anjian.cosine.ren/auth/github/callback`。
+- Homepage URL：你的Artdekt地址，例如 `https://artdekt.example.com`。
+- Authorization callback URL：`https://artdekt.example.com/auth/github/callback`。
 - 不需要仓库权限、邮箱权限或 Device Flow。
 
 在部署平台的私有环境变量中设置以下三项，并重新部署；不要提交 Client Secret 或在聊天中粘贴它：

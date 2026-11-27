@@ -76,7 +76,9 @@ describe('readSlideDeck with index.html', () => {
   it('reports an index.html without the reveal structure instead of showing a blank deck', () => {
     fs.writeFileSync(path.join(dir, 'index.html'), '<section id="s1"><h1>One</h1></section>');
     expect(() => readSlideDeck(dir)).toThrow(SlideDeckError);
-    expect(() => readSlideDeck(dir)).toThrow(/<div class="reveal"><div class="slides">/);
+    expect(() => readSlideDeck(dir)).toThrow(
+      'Slide HTML is missing the reveal layout: index.html needs a <div class="reveal"><div class="slides"> container',
+    );
   });
 
   it('prefers deck.json when both files exist', () => {
@@ -122,8 +124,8 @@ describe('deckLoadError', () => {
     const json = (status: number, body: unknown) =>
       new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     await expect(
-      deckLoadError(json(422, { error: 'index.html has no <div class="reveal"><div class="slides">' })),
-    ).resolves.toBe('index.html has no <div class="reveal"><div class="slides">');
+      deckLoadError(json(422, { error: 'Slide HTML is missing the reveal layout: index.html needs a <div class="reveal"><div class="slides"> container' })),
+    ).resolves.toBe('Slide HTML is missing the reveal layout: index.html needs a <div class="reveal"><div class="slides"> container');
     await expect(deckLoadError(json(500, { error: 'stack trace' }))).resolves.toBeNull();
     await expect(deckLoadError(new Response('not json', { status: 404 }))).resolves.toBeNull();
   });

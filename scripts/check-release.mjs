@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
+// 当前指向上游仓库，未启用：artdekt 尚无自有仓库地址，发布链路停用（见 docs/releasing.md）。
 const repo = 'yusixian/anjian';
 const workflow = 'viewer-release-guard.yml';
 

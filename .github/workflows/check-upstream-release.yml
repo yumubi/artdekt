@@ -1,4 +1,4 @@
-name: Check Ryugi release
+name: Check upstream release
 on:
   schedule:
     - cron: '23 2 * * *'

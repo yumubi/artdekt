@@ -1,6 +1,6 @@
 # Anjian — 项目约定
 
-Anjian（案间）从 Ryugi v1.51.2 分叉，独立维护。目标是个人使用、中文体验、本地运行与自有服务器部署。README.md 描述产品，docs/DELIVERY_GOAL.md 保存交付状态，UPSTREAM.md 保留来源记录。
+Anjian（案间）从 Ryugi v1.51.2 分叉，独立维护。目标是个人使用、中文体验、本地运行与自有服务器部署。README.md 描述产品，docs/upstream-history/DELIVERY_GOAL.md 保存交付状态，UPSTREAM.md 保留来源记录。
 
 ## 产品边界
 
