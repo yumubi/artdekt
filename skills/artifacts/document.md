@@ -29,6 +29,11 @@ tables.
   never from what you wrote earlier.
 - Keep the `id` on every top-level block; comments hang on it. The server
   adds ids to blocks you write without one.
+- When you edit a whole copy rather than in place, save it with
+  `write-document --artifact document/<id> --base <copy before the edit> --input <edited copy>`.
+  It writes only while `doc.xml` still equals the base copy; otherwise it
+  refuses, and you copy again and redo the edit. Without `--base` it creates a
+  new document and refuses if one exists.
 - Then run `check` as `SKILL.md` says; it is the validation, so don't
   parse `doc.xml` yourself. A rejected edit names the tag; the file stays as
   you wrote it until you fix it. `"merging": true` means a long edit is

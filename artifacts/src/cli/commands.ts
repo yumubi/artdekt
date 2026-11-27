@@ -15,12 +15,14 @@ import { startCommand } from './start';
 import { stopCommand } from './stop';
 import { verifyReportCommand } from './verify-report';
 import { versionCommand } from './version';
+import { writeDocumentCommand } from './write-document';
 
 export const COMMANDS: CommandSpec[] = [
   versionCommand,
   skillsCommand,
   startCommand,
   stopCommand,
+  writeDocumentCommand,
   serviceCommand,
   checkCommand,
   designSpecCommand,
