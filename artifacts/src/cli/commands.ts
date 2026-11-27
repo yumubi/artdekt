@@ -6,6 +6,7 @@ import { commentCommand } from './comment';
 import { designSpecCommand } from './design-spec';
 import { doctorCommand } from './doctor';
 import { feedbackHostCommand } from './feedback-host';
+import { getCommand } from './get';
 import { questionAnswerCommand } from './question-answer';
 import { remoteCommands } from './remote-commands';
 import { reviewCommand } from './review';
@@ -23,6 +24,7 @@ export const COMMANDS: CommandSpec[] = [
   startCommand,
   stopCommand,
   writeDocumentCommand,
+  getCommand,
   serviceCommand,
   checkCommand,
   designSpecCommand,

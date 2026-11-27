@@ -100,6 +100,10 @@ Each artifact is `<project>/.artdekt/artifacts/<type>/<id>/`. The id is
 lowercase letters, digits and hyphens, named after the topic
 (`arrow-tuner`, `header-nav`).
 
+- To find an existing one, `artdekt get --json --project-dir "$project"` lists
+  each artifact with its title and file without starting a server;
+  `get --artifact <type>/<id>` reads one (a document as its heading outline,
+  `--source` for the whole file).
 - Same topic: keep the same artifact and change it in place.
 - New topic: a new id, and so a new link.
 - Your human partner can override either.
