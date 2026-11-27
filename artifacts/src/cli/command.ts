@@ -40,7 +40,40 @@ export const COMMON: Options = {
     help: 'Project directory (default: current directory)',
   },
   'json': { type: 'boolean', help: 'Print one JSON line (default when not in a terminal)' },
+  'format': {
+    type: 'string',
+    value: '<json|text>',
+    help: 'json: one artdekt.cli/v1 envelope per line; text: human-readable output',
+  },
 };
+
+export const CLI_SCHEMA = 'artdekt.cli/v1';
+export const FORMATS = ['json', 'text'] as const;
+export type Format = (typeof FORMATS)[number];
+
+/** Reads --format from raw argv; null when absent. Throws for values outside FORMATS. */
+export function readFormat(argv: string[]): Format | null {
+  let value: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === '--') break;
+    if (arg === '--format') value = argv[i + 1] ?? '';
+    else if (arg.startsWith('--format=')) value = arg.slice('--format='.length);
+  }
+  if (value === undefined) return null;
+  if ((FORMATS as readonly string[]).includes(value)) return value as Format;
+  throw new CliError(`Unknown --format value: ${value || '(empty)'}. Use --format json or --format text.`);
+}
+
+export function envelope(command: string, value: Record<string, unknown>) {
+  return {
+    schema: CLI_SCHEMA,
+    command,
+    outcome: typeof value.error === 'string' ? 'error' : 'success',
+    data: value,
+    next: [] as unknown[],
+  };
+}
 
 const HELP_OPTION: Options = { help: { type: 'boolean', short: 'h', help: 'Show this help' } };
 

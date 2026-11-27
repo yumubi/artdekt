@@ -2,7 +2,16 @@ import { execFile } from 'node:child_process';
 
 import { labelProcess } from '../../../skills/artifacts/app/process-label.cjs';
 
-import { commandHelp, type Options, parse, rootHelp, wantsHelp } from './command';
+import {
+  commandHelp,
+  envelope,
+  type Format,
+  type Options,
+  parse,
+  readFormat,
+  rootHelp,
+  wantsHelp,
+} from './command';
 import { COMMANDS } from './commands';
 import { CliError } from './paths';
 import { type Emit, start } from './start';
@@ -60,13 +69,26 @@ async function browse(argv: string[]) {
 async function main(argv: string[]) {
   const [name, ...rest] = argv;
   const command = COMMANDS.find((candidate) => candidate.name === name);
-  const json = argv.includes('--json') || (!command?.explicitJson && !process.stdout.isTTY);
+  let format: Format | null = null;
+  let formatError: CliError | null = null;
+  try {
+    format = readFormat(argv);
+  } catch (err) {
+    formatError = err as CliError;
+  }
+  const json =
+    format === 'json' ||
+    (format !== 'text' &&
+      (argv.includes('--json') || (!command?.explicitJson && !process.stdout.isTTY)));
   const emit: Emit = (value) => {
-    const line = json ? JSON.stringify(value) : text(value);
+    const line = !json
+      ? text(value)
+      : JSON.stringify(format === 'json' ? envelope(command?.name ?? 'open', value) : value);
     if (!json && typeof value.error === 'string') console.error(line);
     else console.info(line);
   };
   try {
+    if (formatError) throw formatError;
     if (command) {
       if (wantsHelp(rest)) {
         console.info(commandHelp(command));
