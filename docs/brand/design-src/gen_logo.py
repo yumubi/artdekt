@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the logo exploration boards for artboard/anjian-interface (page: logo)."""
+"""Generate the logo exploration boards for artboard/artdekt-interface (page: logo)."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -82,7 +82,7 @@ OPTIONS = [
     ("logo-c", "pin", "C · 落点",
      "沿用界面里的批注针形状，中间落下一块作品。呼应“让讨论有个落点”，和产品里的批注图形一致。"),
     ("logo-d", "seal", "D · 印章",
-     "方印加宋体“案间”，中文气质最强；但依赖字形，20px 以下难以辨认，需要另配简化小图标。"),
+     "方印加宋体“Artdekt”，中文气质最强；但依赖字形，20px 以下难以辨认，需要另配简化小图标。"),
 ]
 
 CSS = """
@@ -129,8 +129,8 @@ def mono(kind, fg, bg):
 
 
 def board(oid, kind, title, why):
-    light_lock = f'<div class="lock">{svg(kind, 56)}<div class="word">案间<small>ANJIAN</small></div></div>'
-    dark_lock = f'<div class="lock">{svg(kind, 56, dark=True)}<div class="word">案间<small>ANJIAN</small></div></div>'
+    light_lock = f'<div class="lock">{svg(kind, 56)}<div class="word">Artdekt<small>ARTDEKT</small></div></div>'
+    dark_lock = f'<div class="lock">{svg(kind, 56, dark=True)}<div class="word">Artdekt<small>ARTDEKT</small></div></div>'
     ladder = lambda dark: '<div class="ladder">' + "".join(
         f'<span>{svg(kind, s, dark=dark)}{s}</span>' for s in (64, 40, 28, 20, 16)) + "</div>"
     body = (
@@ -142,19 +142,19 @@ def board(oid, kind, title, why):
         f'<div class="sizes"><div class="card"><div class="lbl">尺寸 · 浅色</div>{ladder(False)}</div>'
         f'<div class="card dk"><div class="lbl">尺寸 · 深色</div>{ladder(True)}</div></div>'
         '<div class="card ctx"><div class="lbl" style="margin:0">放进界面</div>'
-        f'<div class="bar">{svg(kind, 28)}案间<span class="chip">文档</span>'
+        f'<div class="bar">{svg(kind, 28)}Artdekt<span class="chip">文档</span>'
         '<span class="nav"><span>使用指南</span><span>自托管</span><span>使用案例</span></span></div>'
-        f'<div class="bar dk2">{svg(kind, 28, dark=True)}案间<span class="chip">文档</span>'
+        f'<div class="bar dk2">{svg(kind, 28, dark=True)}Artdekt<span class="chip">文档</span>'
         '<span class="nav"><span>使用指南</span><span>自托管</span><span>使用案例</span></span></div>'
-        f'<div class="tabs"><div class="tab on">{svg(kind, 16)}案间 · 首页探索</div>'
-        f'<div class="tab dim">{svg(kind, 16)}案间 · 作品库</div></div>'
+        f'<div class="tabs"><div class="tab on">{svg(kind, 16)}Artdekt · 首页探索</div>'
+        f'<div class="tab dim">{svg(kind, 16)}Artdekt · 作品库</div></div>'
         f'<div class="mono"><i>单色</i><span class="sw" style="background:#f6f3ee">{mono(kind, "#25221e", "#f6f3ee")}</span>'
         f'<span class="sw" style="background:#b4512f">{mono(kind, "#fff", "#b4512f")}</span>'
         '<span>印刷、README 徽章与单色场景使用一种颜色。</span></div></div>'
         '</div>'
     )
     return ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
-            f'<title>{title} · 案间标志探索</title><style>{CSS}</style></head><body>{body}</body></html>\n')
+            f'<title>{title} · Artdekt标志探索</title><style>{CSS}</style></head><body>{body}</body></html>\n')
 
 
 OPTIONS2 = [
@@ -165,12 +165,12 @@ OPTIONS2 = [
     ("logo2-c", "stack", "C2 · 三层作品（推荐）",
      "画板、文档、HTML 三种作品叠在一起，最前面一张带批注针。颜色由浅到深，单色时依靠透明度区分层次。"),
     ("logo2-d", "label", "D2 · 带标签的画板",
-     "画板上方的标题标签、画框和角落的批注针，取自案间画布里每张稿件的样子。"),
+     "画板上方的标题标签、画框和角落的批注针，取自Artdekt画布里每张稿件的样子。"),
 ]
 
 OUT.mkdir(parents=True, exist_ok=True)
 OPTIONS3 = [
-    ("logo-final", "final", "案间标志 · 定稿（C2 三层作品）",
+    ("logo-final", "final", "Artdekt标志 · 定稿（C2 三层作品）",
      "三层对应画板、文档、HTML 三种作品，最前面一张带批注针。陶土色由浅到深，单色版用遮罩挖出批注针，任何背景都成立。"),
 ]
 

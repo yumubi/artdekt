@@ -11,7 +11,7 @@ const pending = fs
   .filter((name) => name.endsWith('.md') && name !== 'README.md');
 for (const name of pending) {
   const text = fs.readFileSync(path.join(root, '.changeset', name), 'utf8');
-  if (!/^---\s*\n["']?anjian-workflow["']?: (?:patch|minor|major)\s*\n---/.test(text)) {
+  if (!/^---\s*\n["']?artdekt["']?: (?:patch|minor|major)\s*\n---/.test(text)) {
     throw new Error(`Only the private root product may be versioned: ${name}`);
   }
   parseNotes(text, true);

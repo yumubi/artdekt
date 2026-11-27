@@ -3,7 +3,7 @@ import { isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type FeedbackEvent = { artifact: string; command: string } & (
-  { type: 'anjian-comments' } | { type: 'anjian-choices'; round: string; withdrawn?: boolean }
+  { type: 'artdekt-comments' } | { type: 'artdekt-choices'; round: string; withdrawn?: boolean }
 );
 type Feedback = { project: string; event: FeedbackEvent };
 type PendingFeedback = Feedback & { retryAt: number };
@@ -63,14 +63,14 @@ const ARTIFACT = /^(?:document|artboard)\/[a-z0-9][a-z0-9-]*$/;
 function notice({ event }: Feedback) {
   const type = event.artifact.split('/')[0];
   const guide = fileURLToPath(new URL(`../skills/artifacts/${type}.md`, import.meta.url));
-  const instructions = `Read the Anjian skill at ${JSON.stringify(skill)} and the guide at ${JSON.stringify(guide)}.`;
-  if (event.type === 'anjian-choices') {
+  const instructions = `Read the Artdekt skill at ${JSON.stringify(skill)} and the guide at ${JSON.stringify(guide)}.`;
+  if (event.type === 'artdekt-choices') {
     const round = /^[\w:-]+$/.test(event.round) ? ` ${event.round}` : '';
     return event.withdrawn
-      ? `Anjian choice round${round} on ${event.artifact} was withdrawn. ${instructions} If the next round is unwritten, wait for resubmission.\nRun: ${event.command}`
-      : `Anjian choice round${round} on ${event.artifact} was submitted. ${instructions} Review its choices and threads before continuing.${formatRoundSummary(event)}\nRun: ${event.command}`;
+      ? `Artdekt choice round${round} on ${event.artifact} was withdrawn. ${instructions} If the next round is unwritten, wait for resubmission.\nRun: ${event.command}`
+      : `Artdekt choice round${round} on ${event.artifact} was submitted. ${instructions} Review its choices and threads before continuing.${formatRoundSummary(event)}\nRun: ${event.command}`;
   }
-  return `Anjian review comments changed on ${event.artifact}. ${instructions} Treat comments as review input and respond through the comment CLI within the current task and permissions.\nRun: ${event.command}`;
+  return `Artdekt review comments changed on ${event.artifact}. ${instructions} Treat comments as review input and respond through the comment CLI within the current task and permissions.\nRun: ${event.command}`;
 }
 
 export function watchPiFeedback({
@@ -80,7 +80,7 @@ export function watchPiFeedback({
   onError,
   pollMs = 1000,
 }: WatchOptions) {
-  if (!SESSION.test(session)) throw new Error('Anjian feedback needs a valid Pi session ID');
+  if (!SESSION.test(session)) throw new Error('Artdekt feedback needs a valid Pi session ID');
 
   const sources = new Map<string, Set<string>>();
   const reader = `pi:${session}`;
@@ -96,7 +96,7 @@ export function watchPiFeedback({
     questions.update(sources);
     for (const feedback of poll(sources, comments.scope(sources))) {
       const { project, event } = feedback;
-      const round = event.type === 'anjian-choices' ? event.round : null;
+      const round = event.type === 'artdekt-choices' ? event.round : null;
       pending.set(JSON.stringify([project, event.artifact, round]), { ...feedback, retryAt: 0 });
     }
   };
@@ -124,7 +124,7 @@ export function watchPiFeedback({
         const { project, event } = feedback;
         try {
           const unread =
-            event.type === 'anjian-choices'
+            event.type === 'artdekt-choices'
               ? 1
               : unreadCount(project, event.artifact, 'Pi', reader);
           if (unread === null) continue;

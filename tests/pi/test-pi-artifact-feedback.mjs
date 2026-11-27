@@ -18,13 +18,13 @@ const round = 'page:options';
 const pollMs = 10;
 
 function project(t) {
-  const dir = mkdtempSync(join(tmpdir(), "anjian-pi-feedback's "));
+  const dir = mkdtempSync(join(tmpdir(), "artdekt-pi-feedback's "));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   return dir;
 }
 
 function write(projectDir, relative, value) {
-  const file = join(projectDir, '.anjian/artifacts', relative);
+  const file = join(projectDir, '.artdekt/artifacts', relative);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(value));
 }
@@ -60,7 +60,7 @@ async function until(condition) {
     if (condition()) return;
     await delay(pollMs);
   }
-  assert.fail('Timed out waiting for Anjian feedback');
+  assert.fail('Timed out waiting for Artdekt feedback');
 }
 
 test('only wakes sessions with unread feedback on their subscribed artifact', async (t) => {
@@ -215,7 +215,7 @@ test('closing stops delivery of remaining notices while one is in progress', asy
 test('reports only explicitly opened artifacts as listening and clears presence at shutdown', (t) => {
   const first = project(t);
   const second = project(t);
-  const state = (dir) => join(dir, '.anjian', 'artifacts', '.state');
+  const state = (dir) => join(dir, '.artdekt', 'artifacts', '.state');
   const watch = watchPiFeedback({ session: randomUUID(), deliver: async () => {}, pollMs });
   t.after(() => watch.close());
   watch.subscribe(first, document);

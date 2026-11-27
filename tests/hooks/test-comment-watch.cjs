@@ -26,9 +26,9 @@ const thread = (id = 't1') => ({
 });
 
 function fixture(t) {
-  const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'anjian-comment-watch-')));
+  const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-comment-watch-')));
   t.after(() => fs.rmSync(project, { recursive: true, force: true }));
-  const root = path.join(project, '.anjian/artifacts');
+  const root = path.join(project, '.artdekt/artifacts');
   const write = (relative, value) => {
     const file = path.join(root, relative);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -161,7 +161,7 @@ test('a human resolving a thread leaves the agent asleep, also after a restart',
 test('the plugin monitor starts only once the artifacts skill runs', () => {
   const entries = JSON.parse(fs.readFileSync(path.join(repo, 'monitors/monitors.json'), 'utf8'));
   const entry = entries.find((item) => item.name === 'artifact-comments');
-  assert.equal(entry.when, 'on-skill-invoke:anjian:artifacts');
+  assert.equal(entry.when, 'on-skill-invoke:artdekt:artifacts');
 });
 
 test('a malformed partial write is retried without losing the next valid comment', (t) => {
@@ -194,7 +194,7 @@ test('notification commands preserve paths with spaces, apostrophes and shell su
   f.save('document/plan', [thread()]);
   const project = path.join(f.project, "a b'$(touch WRONG)");
   fs.mkdirSync(project);
-  fs.renameSync(path.join(f.project, '.anjian'), path.join(project, '.anjian'));
+  fs.renameSync(path.join(f.project, '.artdekt'), path.join(project, '.artdekt'));
   const event = watch(project)()[0];
   const args = execFileSync('bash', ['-c', `set -- ${event.command}; printf '%s\\0' "$@"`], {
     cwd: f.project,
@@ -240,7 +240,7 @@ function monitor(t, cwd, overrides) {
 }
 
 function launcher(t) {
-  const app = fs.mkdtempSync(path.join(os.tmpdir(), 'anjian-comment-launcher-'));
+  const app = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-comment-launcher-'));
   t.after(() => fs.rmSync(app, { recursive: true, force: true }));
   const source = path.join(repo, 'skills/artifacts/app');
   for (const name of fs.readdirSync(source))
@@ -259,13 +259,13 @@ console.log('{}');
   const run = (project, session, ...args) => {
     const result = spawnSync(
       process.execPath,
-      [path.join(app, 'anjian.cjs'), ...args, '--json', '--project-dir', project],
+      [path.join(app, 'artdekt.cjs'), ...args, '--json', '--project-dir', project],
       {
         env: {
           ...process.env,
           CODEX_THREAD_ID: undefined,
           CLAUDE_CODE_SESSION_ID: session,
-          ANJIAN_RUNTIME_DIR: runtime,
+          ARTDEKT_RUNTIME_DIR: runtime,
         },
         encoding: 'utf8',
       },
@@ -287,7 +287,7 @@ test('a Claude Code session hears only comments on artifacts it opened through t
   const other = randomUUID();
   const watcher = monitor(t, f.project, {
     CLAUDE_CODE_SESSION_ID: mine,
-    ANJIAN_RUNTIME_DIR: runtime,
+    ARTDEKT_RUNTIME_DIR: runtime,
   });
   run(f.project, mine, 'start', '--artifact', 'slides/briefing');
   run(f.project, other, 'start', '--artifact', 'artboard/mac-app-shell');
@@ -316,7 +316,7 @@ test('Claude receives feedback from a separately opened project in the same sess
   const session = randomUUID();
   const watcher = monitor(t, local.project, {
     CLAUDE_CODE_SESSION_ID: session,
-    ANJIAN_RUNTIME_DIR: runtime,
+    ARTDEKT_RUNTIME_DIR: runtime,
   });
   run(external.project, session, 'start', '--artifact', 'document/plan');
   external.save('document/other', [thread()]);
@@ -378,12 +378,12 @@ test('open round group and board comments notify immediately, and submit still s
   f.save('artboard/pick', [board]);
   assert.deepEqual(
     poll().map((event) => event.type),
-    ['anjian-comments'],
+    ['artdekt-comments'],
   );
   f.save('artboard/pick', [board, group]);
   assert.deepEqual(
     poll().map((event) => event.type),
-    ['anjian-comments'],
+    ['artdekt-comments'],
   );
   assert.deepEqual(poll(), []);
   const pick = f.comment('pick', 3, undefined);
@@ -398,7 +398,7 @@ test('open round group and board comments notify immediately, and submit still s
   f.rounds('submitted', summary);
   const [event, ...rest] = poll();
   assert.deepEqual(rest, []);
-  assert.equal(event.type, 'anjian-choices');
+  assert.equal(event.type, 'artdekt-choices');
   assert.equal(event.artifact, 'artboard/pick');
   assert.equal(event.round, 'r1');
   assert.deepEqual(event.summary, summary);
@@ -409,7 +409,7 @@ test('open round group and board comments notify immediately, and submit still s
 
 test('round summary formatting bounds multibyte text', () => {
   const formatted = formatRoundSummary({
-    type: 'anjian-choices',
+    type: 'artdekt-choices',
     summary: {
       choices: [{ group: 'q1', answer: 'Full width' }],
       threads: Array.from({ length: 80 }, (_, i) => ({
@@ -430,7 +430,7 @@ test('a withdrawal wakes once, and a comment after submit wakes as usual', (t) =
   const poll = watch(f.project);
   assert.deepEqual(poll(), []);
   f.save('artboard/pick', [f.comment('t1', 1, 'q1-a')]);
-  assert.equal(poll()[0].type, 'anjian-comments');
+  assert.equal(poll()[0].type, 'artdekt-comments');
   f.rounds('open');
   const events = poll();
   assert.equal(events.length, 1);
@@ -441,7 +441,7 @@ test('without rounds.json every board comment wakes, never silence', (t) => {
   const f = choiceFixture(t);
   const poll = watch(f.project);
   f.save('artboard/pick', [f.comment('t1', 1, 'q1-a')]);
-  assert.equal(poll()[0].type, 'anjian-comments');
+  assert.equal(poll()[0].type, 'artdekt-comments');
 });
 
 test('a running watcher keeps a heartbeat beside its subscription', async (t) => {
@@ -490,7 +490,7 @@ test('a last comment and the submit in one tick wake once', (t) => {
   f.rounds('submitted');
   assert.deepEqual(
     poll().map((event) => event.type),
-    ['anjian-choices'],
+    ['artdekt-choices'],
   );
 });
 
@@ -504,7 +504,7 @@ test('the Claude monitor emits a snapshot reference only for an exact HTML subsc
     env: {
       ...process.env,
       CLAUDE_CODE_SESSION_ID: session,
-      ANJIAN_RUNTIME_DIR: path.join(f.project, 'runtime'),
+      ARTDEKT_RUNTIME_DIR: path.join(f.project, 'runtime'),
     },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
@@ -517,7 +517,7 @@ test('the Claude monitor emits a snapshot reference only for an exact HTML subsc
   while ((!output.includes('\n') || !fs.existsSync(selection.marker)) && Date.now() < deadline)
     await delay(25);
   const event = JSON.parse(output.trim());
-  assert.equal(event.type, 'anjian-selection');
+  assert.equal(event.type, 'artdekt-selection');
   assert.equal(event.snapshot, selection.snapshot);
   assert.ok(event.instruction.includes('preview data'));
   assert.ok(!output.includes(previewText));

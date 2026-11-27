@@ -33,7 +33,7 @@ export function DocumentationLayout({ children, locale }: { children: ReactNode;
         title: (
           <>
             <BrandLogo />
-            {locale === 'zh' ? '案间' : 'Anjian'}
+            {locale === 'zh' ? 'Artdekt' : 'Artdekt'}
           </>
         ),
         url: localePath('/', locale),

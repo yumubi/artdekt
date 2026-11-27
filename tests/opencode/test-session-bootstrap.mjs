@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 const [, , inputPath] = process.argv;
 assert.ok(inputPath, 'pass the plugin module path');
 const pluginURL = pathToFileURL(fs.realpathSync(inputPath));
-const marker = '<EXTREMELY_IMPORTANT>\nYou have Anjian.';
+const marker = '<EXTREMELY_IMPORTANT>\nYou have Artdekt.';
 let generation = 0;
 
 function reply(flavor, session) {
@@ -40,7 +40,7 @@ async function makeHarness(flavor, fetchSession) {
   };
   let invoke;
   if (flavor === 'v1') {
-    const hooks = await mod.AnjianPlugin({
+    const hooks = await mod.ArtdektPlugin({
       client: { session: { get: ({ path: { id } }) => get(id) } },
       directory: '.',
     });

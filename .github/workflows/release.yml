@@ -2,7 +2,7 @@ name: Verified GitHub Release
 run-name: Verified GitHub Release (${{ github.event.workflow_run.head_sha }})
 on:
   workflow_run:
-    workflows: [Anjian checks]
+    workflows: [Artdekt checks]
     types: [completed]
     branches: [main]
 permissions:
@@ -66,11 +66,11 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          pattern: anjian-standalone-*
-          path: ${{ runner.temp }}/anjian-packages
+          pattern: artdekt-standalone-*
+          path: ${{ runner.temp }}/artdekt-packages
           merge-multiple: true
       - name: Publish the verified release and macOS packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: node scripts/release/publish.mjs "$RELEASE_SHA" "$RUNNER_TEMP/anjian-packages"
+        run: node scripts/release/publish.mjs "$RELEASE_SHA" "$RUNNER_TEMP/artdekt-packages"

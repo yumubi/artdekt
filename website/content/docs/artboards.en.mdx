@@ -26,12 +26,12 @@ Set `"interactive": true` for each phone mockup. Use a labeled HTML checkbox for
 
 ## File layout (for Agents) [#file-conventions-for-agents]
 
-Artboards live in `.anjian/artifacts/artboard/<id>/` (`canvas.json` + `pages/`). Have your Agent read the bundled skill via CLI (setup in [Connect an Agent](/en/docs/agent)):
+Artboards live in `.artdekt/artifacts/artboard/<id>/` (`canvas.json` + `pages/`). Have your Agent read the bundled skill via CLI (setup in [Connect an Agent](/en/docs/agent)):
 
 ```bash
-anjian skills get artifacts
-anjian skills get artifacts --reference artboard.md
-anjian skills get artifacts --reference artboard-prototype.md
+artdekt skills get artifacts
+artdekt skills get artifacts --reference artboard.md
+artdekt skills get artifacts --reference artboard-prototype.md
 ```
 
 ## Public artboards

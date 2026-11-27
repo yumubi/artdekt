@@ -5,14 +5,14 @@ description: 在安全沙盒里直接打开网页原型，点交互、调参数�
 
 ## 目录结构与接入 [#页面与资源]
 
-HTML 作品放在 `.anjian/artifacts/html/<id>/` 下，入口为 `index.html`，页面 `<title>` 自动作为作品标题。图片、CSS、JS 放同目录并用相对路径引用。
+HTML 作品放在 `.artdekt/artifacts/html/<id>/` 下，入口为 `index.html`，页面 `<title>` 自动作为作品标题。图片、CSS、JS 放同目录并用相对路径引用。
 
-如需接入案间参数面板或反馈控件，让 Agent 用 CLI 读取指引（配置见 [批注与 Agent](/zh/docs/agent)）：
+如需接入Artdekt参数面板或反馈控件，让 Agent 用 CLI 读取指引（配置见 [批注与 Agent](/zh/docs/agent)）：
 
 ```bash
-anjian skills get artifacts
-anjian skills get artifacts --reference html.md
-anjian skills get artifacts --reference ui.md
+artdekt skills get artifacts
+artdekt skills get artifacts --reference html.md
+artdekt skills get artifacts --reference ui.md
 ```
 
 ## 隔离沙盒与权限 [#隔离预览]
@@ -26,5 +26,5 @@ HTML 作品运行在隔离沙盒里，无法访问主工作台的登录态或数
 
 1. 检查 `index.html` 结构是否完整；
 2. 确认静态资源使用相对路径且都在作品目录内；
-3. 运行 `anjian check --artifact html/<id>` 查看路径或语法警告；
+3. 运行 `artdekt check --artifact html/<id>` 查看路径或语法警告；
 4. 打开浏览器开发者工具查看控制台报错或沙盒拦截提示。

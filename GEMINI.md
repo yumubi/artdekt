@@ -1,2 +1,2 @@
-@./skills/using-anjian/SKILL.md
-@./skills/using-anjian/references/gemini-tools.md
+@./skills/using-artdekt/SKILL.md
+@./skills/using-artdekt/references/gemini-tools.md

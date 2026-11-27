@@ -11,22 +11,22 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 import { watchPiFeedback } from '../artifact-feedback.ts';
 
 const EXTREMELY_IMPORTANT_MARKER = '<EXTREMELY_IMPORTANT>';
-const BOOTSTRAP_MARKER = 'anjian:using-anjian bootstrap for pi';
+const BOOTSTRAP_MARKER = 'artdekt:using-artdekt bootstrap for pi';
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(extensionDir, '../..');
 const skillsDir = resolve(packageRoot, 'skills');
-const bootstrapSkillPath = resolve(skillsDir, 'using-anjian', 'SKILL.md');
+const bootstrapSkillPath = resolve(skillsDir, 'using-artdekt', 'SKILL.md');
 
-const launcher = resolve(skillsDir, 'artifacts', 'app', 'anjian.cjs');
+const launcher = resolve(skillsDir, 'artifacts', 'app', 'artdekt.cjs');
 const { nodeRuntime }: { nodeRuntime: () => string } = createRequire(import.meta.url)(launcher);
-const openedEntry = 'anjian-opened-artifact';
+const openedEntry = 'artdekt-opened-artifact';
 const artifactPattern = /^(?:document|artboard)\/[a-z0-9][a-z0-9-]*$/;
 const run = promisify(execFile);
 
 let cachedBootstrap: string | null | undefined;
 
-export default function anjianPiExtension(pi: ExtensionAPI) {
+export default function artdektPiExtension(pi: ExtensionAPI) {
   let injectBootstrap = true;
   type Delivery = { id: string; finish: (accepted: boolean) => void };
   type Scope = {
@@ -66,7 +66,7 @@ export default function anjianPiExtension(pi: ExtensionAPI) {
           try {
             pi.sendMessage(
               {
-                customType: 'anjian-artifact-feedback',
+                customType: 'artdekt-artifact-feedback',
                 content: message,
                 display: true,
                 details: { id },
@@ -83,7 +83,7 @@ export default function anjianPiExtension(pi: ExtensionAPI) {
         if (warned || current !== scope) return;
         warned = true;
         ctx.ui.notify(
-          'Anjian feedback is pending. Use the comment list command if Pi cannot resume.',
+          'Artdekt feedback is pending. Use the comment list command if Pi cannot resume.',
           'warning',
         );
       },
@@ -112,7 +112,7 @@ export default function anjianPiExtension(pi: ExtensionAPI) {
   pi.on('session_tree', (_event, ctx) => followBranch(ctx));
   pi.on('session_shutdown', close);
   pi.on('message_end', ({ message }) => {
-    if (message.role !== 'custom' || message.customType !== 'anjian-artifact-feedback') return;
+    if (message.role !== 'custom' || message.customType !== 'artdekt-artifact-feedback') return;
     const delivery = current?.delivery;
     const details = message.details as { id?: unknown } | undefined;
     if (delivery && delivery.id === details?.id) delivery.finish(true);
@@ -155,9 +155,9 @@ export default function anjianPiExtension(pi: ExtensionAPI) {
           typeof event.root === 'string' &&
           typeof event.link === 'string',
       );
-    if (!opened) throw new Error('Anjian did not return an artifact link.');
+    if (!opened) throw new Error('Artdekt did not return an artifact link.');
     if (current !== scope || scope.id !== ctx.sessionManager.getSessionId())
-      throw new Error('The Pi session changed before Anjian opened the artifact.');
+      throw new Error('The Pi session changed before Artdekt opened the artifact.');
     const project = dirname(dirname(opened.root));
     const key = JSON.stringify([project, artifact]);
     if (!scope.opened.has(key)) {
@@ -168,8 +168,8 @@ export default function anjianPiExtension(pi: ExtensionAPI) {
     return opened.link as string;
   }
 
-  pi.registerCommand('anjian-open', {
-    description: 'Open a local Anjian document or artboard and receive its feedback in Pi',
+  pi.registerCommand('artdekt-open', {
+    description: 'Open a local Artdekt document or artboard and receive its feedback in Pi',
     async handler(args, ctx) {
       const [artifact = '', ...directory] = args.trim().split(/\s+/);
       const link = await openArtifact(artifact, directory.join(' ') || undefined, ctx);
@@ -178,11 +178,11 @@ export default function anjianPiExtension(pi: ExtensionAPI) {
   });
 
   pi.registerTool({
-    name: 'anjian_open',
-    label: 'Open Anjian artifact',
-    promptSnippet: 'Open a local Anjian artifact and subscribe to its review feedback',
+    name: 'artdekt_open',
+    label: 'Open Artdekt artifact',
+    promptSnippet: 'Open a local Artdekt artifact and subscribe to its review feedback',
     description:
-      'Open a local Anjian document or artboard and subscribe this Pi session to feedback.',
+      'Open a local Artdekt document or artboard and subscribe this Pi session to feedback.',
     parameters: {
       type: 'object',
       properties: {
@@ -243,9 +243,9 @@ function getBootstrapContent(): string | null {
     cachedBootstrap = `${EXTREMELY_IMPORTANT_MARKER}
 ${BOOTSTRAP_MARKER}
 
-You have Anjian.
+You have Artdekt.
 
-The using-anjian skill content is included below and is already loaded for this Pi session. Follow it now. Do not try to load using-anjian again.
+The using-artdekt skill content is included below and is already loaded for this Pi session. Follow it now. Do not try to load using-artdekt again.
 
 ${body}
 
@@ -266,11 +266,11 @@ function stripFrontmatter(content: string): string {
 function piToolMapping(): string {
   return `## Pi tool mapping
 
-Pi has native skills but does not expose Claude Code's \`Skill\` tool. When a Anjian instruction says to invoke a skill, use Pi's native skill system instead: load the relevant \`SKILL.md\` with \`read\` when the skill applies, or let a human invoke \`/skill:name\` explicitly.
+Pi has native skills but does not expose Claude Code's \`Skill\` tool. When a Artdekt instruction says to invoke a skill, use Pi's native skill system instead: load the relevant \`SKILL.md\` with \`read\` when the skill applies, or let a human invoke \`/skill:name\` explicitly.
 
 Pi's built-in coding tools are lowercase: \`read\`, \`write\`, \`edit\`, \`bash\`, plus optional \`grep\`, \`find\`, and \`ls\`. Use those for the corresponding actions: read a file, create or edit files, run shell commands, search file contents, find files by name, and list directories.
 
-Pi does not ship a standard subagent tool. If a subagent tool such as \`subagent\` from \`pi-subagents\` is available, use it for Anjian subagent workflows. If no subagent tool is available, do the work in this session or explain the missing capability instead of inventing \`Task\` calls.
+Pi does not ship a standard subagent tool. If a subagent tool such as \`subagent\` from \`pi-subagents\` is available, use it for Artdekt subagent workflows. If no subagent tool is available, do the work in this session or explain the missing capability instead of inventing \`Task\` calls.
 
 Pi does not ship a standard task-list tool. If an installed todo/task tool is available, use it. Otherwise track work in plan files or a repo-local \`TODO.md\` when task tracking is needed. Treat older \`TodoWrite\` references as this task-tracking action.`;
 }

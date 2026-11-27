@@ -1,6 +1,6 @@
-# 案间发布操作手册
+# Artdekt发布操作手册
 
-案间从源码构建，由现有 Dokploy Compose 应用部署。交付标识使用完整 Git SHA；不发布 npm 包，不要求语义版本或 tag。本文的检查入口只读取 GitHub，成功仅表示指定提交的 CI 通过。
+Artdekt从源码构建，由现有 Dokploy Compose 应用部署。交付标识使用完整 Git SHA；不发布 npm 包，不要求语义版本或 tag。本文的检查入口只读取 GitHub，成功仅表示指定提交的 CI 通过。
 
 ## 当前机制与缺口
 
@@ -15,7 +15,7 @@
 | 版本识别 | [服务入口](../artifacts/src/server/main.ts)、[包配置](../artifacts/package.json)         | 服务使用包版本 `0.1.0`，镜像没有 revision label；相同版本号无法识别不同 SHA                             |
 | 回滚     | [Compose](../compose.yaml)、[自托管说明](self-hosting.md)                                | 有持久卷；没有仓库内自动回滚流程，也没有本轮恢复演练证据                                                |
 
-基线 push CI [43019186910](https://github.com/yusixian/anjian/actions/runs/43019186910) 实时查询为 completed/success，head 与上述 SHA 相同。它没有本次新增的 job，不满足新入口的完整检查要求。旧 `scripts/check-viewer-release.sh` 是继承的 npm/tag 检查，不用于案间交付，也不要为通过它创建版本。
+基线 push CI [43019186910](https://github.com/yusixian/anjian/actions/runs/43019186910) 实时查询为 completed/success，head 与上述 SHA 相同。它没有本次新增的 job，不满足新入口的完整检查要求。旧 `scripts/check-viewer-release.sh` 是继承的 npm/tag 检查，不用于Artdekt交付，也不要为通过它创建版本。
 
 ## 前置条件与执行入口
 
@@ -76,12 +76,12 @@ main 的 #3/#5 已合入本分支；发布时还需核验新增的 `website` job
 
 只读参考 [Magpie release.yml（固定提交 f5124ea）](https://github.com/yetone/magpie/blob/f5124ea1792e1e82e627d5ee51b5d6c41fe8d9f2/.github/workflows/release.yml)。没有对该仓库执行写操作。
 
-| 参考做法                                                         | 案间取舍与原因                                                                                                       |
+| 参考做法                                                         | Artdekt取舍与原因                                                                                                       |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| dispatch 后等待 16 个制品，再复制并复查数量                      | 采用“触发不等于完成”；案间没有安装包清单，不照搬 16 这个数量。完整构建由测试初始化执行；容器与线上完整性另验         |
+| dispatch 后等待 16 个制品，再复制并复查数量                      | 采用“触发不等于完成”；Artdekt没有安装包清单，不照搬 16 这个数量。完整构建由测试初始化执行；容器与线上完整性另验         |
 | 对限流设置期限并重试，其他错误立即失败                           | 采用有界失败；只读入口单次超时并非零退出，由执行人定位后重跑，不引入长时间自动重试                                   |
 | 重跑同一 tag 更新已有发布，旧版不抢 Latest，复制后再纠正并发结果 | 采用明确目标 SHA、当前 attempt 和上线前核对目标；旧 SHA 检查不自动触发部署。人工串行发布，保留自动部署并发的核验责任 |
-| 跨仓库构建、签名、公证、镜像 release 和 Latest 标记              | 不采用；案间没有安装包发布与自动更新需求，不新增密钥或发布平台                                                       |
+| 跨仓库构建、签名、公证、镜像 release 和 Latest 标记              | 不采用；Artdekt没有安装包发布与自动更新需求，不新增密钥或发布平台                                                       |
 | 缺中文说明单独记录问题                                           | 采用失败可追踪原则，记录 Issue/PR、run、部署 ID 和待验证项；不自动发消息或另建 Issue                                 |
 
 本次已遇到的具体失败：沙箱内首次 `gh issue view` 网络连接失败，获准网络读取后成功；这不是 Issue 不存在。以后必须把读取失败与空结果分开。新增入口也会拒绝已有成功但缺少新 job 的历史 CI，防止用旧绿灯代替新流程验收。

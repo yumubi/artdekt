@@ -15,10 +15,10 @@ RUN pnpm install --frozen-lockfile && pnpm build
 
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production \
-  ANJIAN_DOCS_DIR=/app/website/out \
-  ANJIAN_SERVER_HOME=/data/server \
-  ANJIAN_ARTIFACTS_PORTS=27319 \
-  ANJIAN_ARTIFACTS_BOARD_PORTS=27329
+  ARTDEKT_DOCS_DIR=/app/website/out \
+  ARTDEKT_SERVER_HOME=/data/server \
+  ARTDEKT_ARTIFACTS_PORTS=27319 \
+  ARTDEKT_ARTIFACTS_BOARD_PORTS=27329
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/artifacts/dist ./artifacts/dist

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Package the Anjian Codex plugin as a rootless archive for portal upload.
+# Package the Artdekt Codex plugin as a rootless archive for portal upload.
 #
 # The Codex portal artifact differs from the old openai/plugins sync flow:
 # it is a standalone archive, but it still needs the OpenAI-owned
@@ -26,14 +26,14 @@ Usage:
 
 Options:
   --output PATH            Write archive to PATH.
-                           Default: ../_tmp/sup-codex-packaging/anjian-VERSION.zip
+                           Default: ../_tmp/sup-codex-packaging/artdekt-VERSION.zip
   --format FORMAT          Archive format: zip or tar.gz. Default: zip.
                            If --output ends in .zip, .tar.gz, or .tgz, that
                            extension is used when --format is omitted.
   --metadata-source PATH   Prior official package directory, .zip, or .tar.gz used to
                            seed skills/*/agents/openai.yaml.
-                           Default: ../_tmp/sup-codex-packaging/anjian,
-                           falling back to anjian.zip, then anjian.tar.gz
+                           Default: ../_tmp/sup-codex-packaging/artdekt,
+                           falling back to artdekt.zip, then artdekt.tar.gz
   --ref REF                Git ref to package. Default: HEAD.
   --allow-dirty            Permit a dirty working tree. The archive still uses --ref.
   --keep-stage             Print and keep the temporary staging directory.
@@ -154,18 +154,18 @@ if [[ "$ALLOW_DIRTY" -ne 1 ]]; then
 fi
 
 if [[ -z "$METADATA_SOURCE" ]]; then
-  if [[ -d "$REPO_ROOT/../_tmp/sup-codex-packaging/anjian" ]]; then
-    METADATA_SOURCE="$REPO_ROOT/../_tmp/sup-codex-packaging/anjian"
-  elif [[ -f "$REPO_ROOT/../_tmp/sup-codex-packaging/anjian.zip" ]]; then
-    METADATA_SOURCE="$REPO_ROOT/../_tmp/sup-codex-packaging/anjian.zip"
-  elif [[ -f "$REPO_ROOT/../_tmp/sup-codex-packaging/anjian.tar.gz" ]]; then
-    METADATA_SOURCE="$REPO_ROOT/../_tmp/sup-codex-packaging/anjian.tar.gz"
+  if [[ -d "$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt" ]]; then
+    METADATA_SOURCE="$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt"
+  elif [[ -f "$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt.zip" ]]; then
+    METADATA_SOURCE="$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt.zip"
+  elif [[ -f "$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt.tar.gz" ]]; then
+    METADATA_SOURCE="$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt.tar.gz"
   else
     die "no metadata source found; pass --metadata-source <prior package dir, zip, or tar.gz>"
   fi
 fi
 
-WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/anjian-codex-package.XXXXXX")"
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/artdekt-codex-package.XXXXXX")"
 STAGE="$WORK_DIR/payload"
 METADATA_WORK="$WORK_DIR/metadata"
 ARCHIVE_LIST="$WORK_DIR/archive-list"
@@ -246,10 +246,10 @@ VERSION="$(jq -r '.version // empty' "$STAGE/.codex-plugin/plugin.json")"
 if [[ -z "$OUTPUT" ]]; then
   case "$FORMAT" in
     zip)
-      OUTPUT="$REPO_ROOT/../_tmp/sup-codex-packaging/anjian-$VERSION.zip"
+      OUTPUT="$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt-$VERSION.zip"
       ;;
     tar.gz)
-      OUTPUT="$REPO_ROOT/../_tmp/sup-codex-packaging/anjian-$VERSION.tar.gz"
+      OUTPUT="$REPO_ROOT/../_tmp/sup-codex-packaging/artdekt-$VERSION.tar.gz"
       ;;
   esac
 fi
@@ -332,7 +332,7 @@ esac
 
 unexpected_paths="$(
   printf '%s\n' "$archive_paths" \
-    | grep -E '(^anjian/|^\.agents/|^hooks/|package\.json$|^\.git|^\.pytest_cache|^\.ruff_cache|^scripts/|^tests/|^docs/|^evals/|^lib/|^\.claude|^\.cursor|^\.kimi|^\.opencode|^\.pi|^AGENTS\.md$|^CLAUDE\.md$|^GEMINI\.md$|^RELEASE-NOTES\.md$|^CHANGELOG\.md$)' || true
+    | grep -E '(^artdekt/|^\.agents/|^hooks/|package\.json$|^\.git|^\.pytest_cache|^\.ruff_cache|^scripts/|^tests/|^docs/|^evals/|^lib/|^\.claude|^\.cursor|^\.kimi|^\.opencode|^\.pi|^AGENTS\.md$|^CLAUDE\.md$|^GEMINI\.md$|^RELEASE-NOTES\.md$|^CHANGELOG\.md$)' || true
 )"
 if [[ -n "$unexpected_paths" ]]; then
   printf '%s\n' "$unexpected_paths" | sed 's/^/  /' >&2

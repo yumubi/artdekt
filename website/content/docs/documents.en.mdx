@@ -23,9 +23,9 @@ Documents with verification reports let you inspect commands and raw output; whe
 
 ## File layout (for Agents) [#document-source-files]
 
-Documents live in `.anjian/artifacts/document/<id>/` (`doc.xml` LiteXML + `assets/`). Have your Agent read the bundled skill via CLI (setup in [Connect an Agent](/en/docs/agent)) and preserve existing block IDs when editing:
+Documents live in `.artdekt/artifacts/document/<id>/` (`doc.xml` LiteXML + `assets/`). Have your Agent read the bundled skill via CLI (setup in [Connect an Agent](/en/docs/agent)) and preserve existing block IDs when editing:
 
 ```bash
-anjian skills get artifacts
-anjian skills get artifacts --reference document.md
+artdekt skills get artifacts
+artdekt skills get artifacts --reference document.md
 ```

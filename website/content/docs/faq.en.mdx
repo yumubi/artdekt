@@ -5,9 +5,9 @@ description: Quick answers for an empty library, unreachable links, sync conflic
 
 ## Why is my library empty?
 
-1. Make sure `--project-dir` points to your actual project folder (not the Anjian source repo).
-2. Check that files live in `.anjian/artifacts/<type>/<id>/` with the right entry file (`index.html`, `doc.xml`, or `canvas.json`).
-3. In remote mode, remember to run `anjian push` after saving local files.
+1. Make sure `--project-dir` points to your actual project folder (not the Artdekt source repo).
+2. Check that files live in `.artdekt/artifacts/<type>/<id>/` with the right entry file (`index.html`, `doc.xml`, or `canvas.json`).
+3. In remote mode, remember to run `artdekt push` after saving local files.
 
 ## Why can't my friend open the link? [#why-cant-my-friend-open-the-link]
 
@@ -19,14 +19,14 @@ Public links are static snapshots. Open **Share** and click **Update shared vers
 
 ## Why didn't my Agent start working after I left a comment? [#why-didnt-a-comment-automatically-start-my-agent]
 
-In remote mode, comments are saved without auto-waking chat sessions—send the link to your Agent (or wire up `anjian watch --json`). For live local subscriptions, see [Review Workflows](/en/docs/review-workflows).
+In remote mode, comments are saved without auto-waking chat sessions—send the link to your Agent (or wire up `artdekt watch --json`). For live local subscriptions, see [Review Workflows](/en/docs/review-workflows).
 
 ## How do I fix a `push` or `pull` conflict? [#what-should-i-do-about-a-push-or-pull-conflict]
 
 Both local and remote copies changed. Pull with a local backup and merge manually:
 
 ```bash
-anjian pull --artifact < type > / < id > --backup-local
+artdekt pull --artifact < type > / < id > --backup-local
 ```
 
 ## A document says "Not synced"—what should I do? [#what-if-a-document-says-it-is-unsaved]

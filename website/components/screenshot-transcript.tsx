@@ -8,7 +8,7 @@ export function ScreenshotTranscript({ index, locale }: { index: number; locale:
       {index === 0 ? (
         <div>
           <p>
-            The canvas is titled “Anjian docs · First design round”. It shows light and dark home
+            The canvas is titled “Artdekt docs · First design round”. It shows light and dark home
             pages, a local setup guide, and an invitation guide. The comments panel has four
             unresolved comments:
           </p>
@@ -27,12 +27,12 @@ export function ScreenshotTranscript({ index, locale }: { index: number; locale:
         <div>
           <p>
             <strong>User:</strong> “Could you first make a simple design for this Fumadocs site
-            using Artifacts, so I can look at it before we start?” The user then specifies “anjian”.
+            using Artifacts, so I can look at it before we start?” The user then specifies “artdekt”.
           </p>
           <p>
-            <strong>Agent:</strong> “Open the Anjian docs design. There are six boards: light and
+            <strong>Agent:</strong> “Open the Artdekt docs design. There are six boards: light and
             dark home pages, local setup, inviting friends, and two mobile versions. They retain
-            Anjian branding and the Fumadocs reading layout. I checked for clipping and horizontal
+            Artdekt branding and the Fumadocs reading layout. I checked for clipping and horizontal
             overflow. These are static designs; docs implementation is paused. You can comment
             directly on the artboard, and we can continue after your review.”
           </p>

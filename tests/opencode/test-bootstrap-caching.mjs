@@ -29,7 +29,7 @@ fs.readFileSync = function (...args) {
 };
 
 const mod = await import(pathToFileURL(pluginPath).href);
-const plugin = await mod.AnjianPlugin({ client: {}, directory: '.' });
+const plugin = await mod.ArtdektPlugin({ client: {}, directory: '.' });
 const transform = plugin['experimental.chat.messages.transform'];
 
 // Mapping constants are flavor-specific (#opencode-v2): V1 keeps the 1.18.x
@@ -94,7 +94,7 @@ if (failures.length > 0) {
 console.info(JSON.stringify(result, null, 2));
 
 function isBootstrapSkillPath(filePath) {
-  return String(filePath).replaceAll('\\', '/').includes('using-anjian/SKILL.md');
+  return String(filePath).replaceAll('\\', '/').includes('using-artdekt/SKILL.md');
 }
 
 function makeOutput(text) {

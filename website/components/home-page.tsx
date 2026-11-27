@@ -152,7 +152,7 @@ export function HomePage({ locale }: { locale: Locale }) {
         <footer className="foot">
           <span className="foot-l">
             <BrandLogo />
-            {locale === 'zh' ? '案间 · AGPL-3.0 开源' : 'Anjian · Open source (AGPL-3.0)'}
+            {locale === 'zh' ? 'Artdekt · AGPL-3.0 开源' : 'Artdekt · Open source (AGPL-3.0)'}
           </span>
           <span className="foot-r">
             <Link href={localePath('/docs/updates', locale)}>

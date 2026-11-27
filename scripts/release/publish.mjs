@@ -30,7 +30,7 @@ function releaseAssets(directory, tag) {
     ['arm64', 'x64'].map((arch) => `${platform}-${arch}`),
   );
   return targets.flatMap((target) => {
-    const archive = `anjian-${tag}-${target}.tar.gz`;
+    const archive = `artdekt-${tag}-${target}.tar.gz`;
     const checksum = `${archive}.sha256`;
     const archivePath = path.resolve(directory, archive);
     const checksumPath = path.resolve(directory, checksum);
@@ -105,7 +105,7 @@ export function publishRelease(
     release = api('releases', 'POST', {
       tag_name: tag,
       target_commitish: sha,
-      name: `Anjian ${info.version}`,
+      name: `Artdekt ${info.version}`,
       body: expectedBody,
       draft: Boolean(assets),
       prerelease: false,

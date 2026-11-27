@@ -9,7 +9,7 @@ The CLI bundles the full Skill instructions. Copy this prompt to your Agent (rep
 
 ```text title="Prompt for your Agent · Local HTML example"
 Create a minimal HTML artifact named hello in local mode.
-CLI: node /abs/path/to/anjian/artifacts/dist/cli.cjs
+CLI: node /abs/path/to/artdekt/artifacts/dist/cli.cjs
 Project: /abs/path/to/your-project
 First run with that CLI:
 skills get artifacts
@@ -24,7 +24,7 @@ For remote servers, also have it read `skills get artifacts --reference remote.m
 With your local server running ([Local Setup](/en/docs/local)), create:
 
 ```text
-.anjian/artifacts/html/hello/index.html
+.artdekt/artifacts/html/hello/index.html
 ```
 
 Paste in a simple page:
@@ -38,7 +38,7 @@ Paste in a simple page:
     <title>My First Artifact</title>
   </head>
   <body>
-    <h1>Hello, Anjian</h1>
+    <h1>Hello, Artdekt</h1>
     <p>This page lives right inside your project.</p>
   </body>
 </html>
@@ -47,10 +47,10 @@ Paste in a simple page:
 Run a check and open your library in the browser:
 
 ```bash title="Terminal"
-anjian check --project-dir /abs/path/to/your-project --artifact html/hello --json
+artdekt check --project-dir /abs/path/to/your-project --artifact html/hello --json
 ```
 
-> Using a remote server? Run `anjian push --artifact html/hello` after saving—see [Devices & CLI](/en/docs/remote-cli).
+> Using a remote server? Run `artdekt push --artifact html/hello` after saving—see [Devices & CLI](/en/docs/remote-cli).
 
 ## Choosing an artifact type [#choose-an-artifact-type]
 
@@ -60,4 +60,4 @@ anjian check --project-dir /abs/path/to/your-project --artifact html/hello --jso
 | `document/<id>/` | `doc.xml` + `assets/` | Specs, PRDs, review docs, diagrams |
 | `artboard/<id>/` | `canvas.json` + `pages/` | Multi-screen designs, side-by-side options, state galleries |
 
-Keep each artifact in its own folder with relative asset paths. Comments, history, and `.state` are managed by Anjian.
+Keep each artifact in its own folder with relative asset paths. Comments, history, and `.state` are managed by Artdekt.

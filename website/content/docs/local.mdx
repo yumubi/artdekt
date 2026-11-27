@@ -1,6 +1,6 @@
 ---
 title: 在本机使用
-description: 下载 macOS / Linux 安装包或从源码构建，5 分钟在自己电脑上跑起案间。
+description: 下载 macOS / Linux 安装包或从源码构建，5 分钟在自己电脑上跑起Artdekt。
 ---
 
 <Environment />
@@ -12,7 +12,7 @@ description: 下载 macOS / Linux 安装包或从源码构建，5 分钟在自�
 - **macOS**：Apple 芯片选 `darwin-arm64`，Intel 选 `darwin-x64`，校验用 `shasum -a 256 -c <校验文件>`。
 - **Linux（glibc）**：`x86_64` 选 `linux-x64`，`aarch64` 选 `linux-arm64`，校验用 `sha256sum -c <校验文件>`。
 
-解压后直接运行包内的 `./anjian start --project-dir /绝对路径/你的项目 --no-open --foreground`。详细步骤见 [安装说明](https://github.com/yusixian/anjian/blob/main/docs/install.md)。
+解压后直接运行包内的 `./artdekt start --project-dir /绝对路径/你的项目 --no-open --foreground`。详细步骤见 [安装说明](https://github.com/yusixian/anjian/blob/main/docs/install.md)。
 
 ## 方式二：从源码构建 [#源码构建]
 
@@ -22,16 +22,16 @@ description: 下载 macOS / Linux 安装包或从源码构建，5 分钟在自�
 <Step title="克隆并构建">
 
 ```bash title="终端"
-git clone https://github.com/yusixian/anjian.git
-cd anjian/artifacts
+# 在本仓库检出目录下执行
+cd artifacts
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-建议顺手配一个别名，后面文档里的 `anjian` 命令都能直接复制运行：
+建议顺手配一个别名，后面文档里的 `artdekt` 命令都能直接复制运行：
 
 ```bash title="可选：写入 ~/.zshrc 或 ~/.bashrc"
-alias anjian="node /你的路径/anjian/artifacts/dist/cli.cjs"
+alias artdekt="node /你的路径/artdekt/artifacts/dist/cli.cjs"
 ```
 
 </Step>
@@ -40,7 +40,7 @@ alias anjian="node /你的路径/anjian/artifacts/dist/cli.cjs"
 把路径换成你想存放作品的任意目录：
 
 ```bash title="终端"
-anjian start --project-dir /绝对路径/你的项目 --no-open --foreground
+artdekt start --project-dir /绝对路径/你的项目 --no-open --foreground
 ```
 
 </Step>
@@ -53,20 +53,20 @@ anjian start --project-dir /绝对路径/你的项目 --no-open --foreground
 
 ## Linux 开机自启（systemd） [#linux-用户服务]
 
-在带 systemd 的 Linux 上，可以把本机 Hub 装成用户服务（先用 `anjian stop` 停掉手动跑的 Hub）：
+在带 systemd 的 Linux 上，可以把本机 Hub 装成用户服务（先用 `artdekt stop` 停掉手动跑的 Hub）：
 
 ```bash
-./anjian service install --project-dir /绝对路径/你的项目
-./anjian service start
-./anjian service status --json
+./artdekt service install --project-dir /绝对路径/你的项目
+./artdekt service start
+./artdekt service status --json
 ```
 
 停止用 `service stop`，取消开机自启用 `service uninstall`，都不会删除作品。
 
 ## 文件保存在哪？ [#作品和服务状态]
 
-- **作品文件**：`<你的项目>/.anjian/artifacts/`
-- **服务状态与日志**：`~/.anjian/server/`（含 `hub-events.jsonl` 启停记录）
+- **作品文件**：`<你的项目>/.artdekt/artifacts/`
+- **服务状态与日志**：`~/.artdekt/server/`（含 `hub-events.jsonl` 启停记录）
 
 按 `Ctrl+C` 退出不会删除任何作品。
 
@@ -74,7 +74,7 @@ anjian start --project-dir /绝对路径/你的项目 --no-open --foreground
 
 `localhost` 只能在当前电脑打开。需要跨设备访问、发公开链接或邀请朋友时，请先按 [部署自己的实例](/zh/docs/self-hosting) 上线公网 HTTPS 服务。
 
-## 更新案间
+## 更新Artdekt
 
 - **安装包用户**：去 Releases 下载新版解压替换入口即可。
 - **源码用户**：`git pull` 后在 `artifacts/` 重跑 `pnpm install --frozen-lockfile && pnpm build` 再重启。

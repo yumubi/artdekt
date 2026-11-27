@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the docs-site boards of artboard/anjian-interface from one design system."""
+"""Generate the docs-site boards of artboard/artdekt-interface from one design system."""
 import sys
 from pathlib import Path
 
@@ -356,7 +356,7 @@ def header(dark=False, active="guide", mobile=False):
         for k, v in [("guide", "使用指南"), ("host", "自托管"), ("cases", "使用案例")]
     )
     return (
-        f'<header class="top"><a class="brand">{LOGO}案间<span class="chip">文档</span></a>'
+        f'<header class="top"><a class="brand">{LOGO}Artdekt<span class="chip">文档</span></a>'
         f'<nav class="nav">{nav}</nav>'
         f'<div class="top-end">'
         f'<div class="search desk">{i("search")}搜索文档<kbd>⌘K</kbd></div>'
@@ -372,7 +372,7 @@ def page(title, body_cls, body):
     return (
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<title>{title} · 案间文档站设计稿</title><style>{CSS}</style></head>'
+        f'<title>{title} · Artdekt文档站设计稿</title><style>{CSS}</style></head>'
         f'<body class="{body_cls}">{body}</body></html>\n'
     )
 
@@ -385,7 +385,7 @@ def workbench():
         '<span class="mcta">开始探索</span>'
     )
     return (
-        '<div class="wb" role="img" aria-label="案间画板示意：山野旅行首页的两个方案并排，方案 B 被选中；'
+        '<div class="wb" role="img" aria-label="Artdekt画板示意：山野旅行首页的两个方案并排，方案 B 被选中；'
         '你在标题处批注“再多留一点空间”，Agent 回复已修改。示意图，不是产品截图。">'
         f'<div class="wb-bar">{LOGO}<span>山野旅行</span><span class="sep">/</span><b>首页探索</b>'
         '<div class="wb-end"><span class="stack"><span class="av av-me">你</span><span class="av av-ai">AI</span></span>'
@@ -411,7 +411,7 @@ def workbench():
 def home(dark=False, mobile=False):
     cls = " ".join(c for c in ["dark" if dark else "", "m" if mobile else ""] if c)
     paths = [
-        ("laptop", "在自己的电脑上开始", "构建并启动案间，创建第一份作品。", "本机使用指南"),
+        ("laptop", "在自己的电脑上开始", "构建并启动Artdekt，创建第一份作品。", "本机使用指南"),
         ("link", "发个链接，让朋友看看", "创建公开快照，对方无需登录即可查看。", "公开分享"),
         ("users", "给朋友一个独立空间", "通过 GitHub 邀请，让朋友管理自己的作品。", "邀请朋友"),
     ]
@@ -454,7 +454,7 @@ def home(dark=False, mobile=False):
         + f'</div>{show}</section>'
         + f'<section class="sec"><h2 class="sec-h">你想从哪里开始？</h2><div class="grid3">{path_html}</div></section>'
         + f'<section class="sec"><h2 class="sec-h">三种作品，同一套批注</h2><div class="grid3">{kind_html}</div></section>'
-        + f'<footer class="foot"><span class="foot-l">{LOGO}案间 · AGPL-3.0 开源</span>'
+        + f'<footer class="foot"><span class="foot-l">{LOGO}Artdekt · AGPL-3.0 开源</span>'
         + f'<span class="foot-r"><a>{i("github", "i")}GitHub</a><a>开源与许可{i("out")}</a></span></footer>'
         + '</main></div>'
     )
@@ -462,7 +462,7 @@ def home(dark=False, mobile=False):
 
 
 SIDEBAR = [
-    ("开始使用", ["认识案间", "在本机使用", "创建第一份作品"]),
+    ("开始使用", ["认识Artdekt", "在本机使用", "创建第一份作品"]),
     ("作品与反馈", ["画板", "文档", "HTML 预览", "批注与 Agent"]),
     ("分享与协作", ["公开分享", "邀请朋友", "设备与 CLI"]),
     ("管理与部署", ["作品库与回收站", "存储与备份", "部署自己的实例", "常见问题"]),
@@ -505,19 +505,19 @@ def code(title, lines):
 def local(mobile=False):
     art = (
         '<h1 class="dh">在本机使用</h1>'
-        '<p class="lead">让作品留在自己的电脑里。完成构建后，在浏览器打开案间，再让 Agent 为你创建第一份作品。</p>'
+        '<p class="lead">让作品留在自己的电脑里。完成构建后，在浏览器打开Artdekt，再让 Agent 为你创建第一份作品。</p>'
         '<div class="meta">'
         f'<div>{i("pkg")}<span><small>运行环境</small><b class="num-t">Node.js 22</b></span></div>'
         f'<div>{i("pkg")}<span><small>包管理器</small><b class="num-t">pnpm 10.28.2</b></span></div>'
         f'<div>{i("branch")}<span><small>安装方式</small><b>从源码构建</b></span></div></div>'
         f'<div class="callout">{i("info")}<div><strong>开始前</strong>'
-        '<p>案间尚未发布 npm 安装包。请使用本项目源码，不要安装上游 Ryugi 包或同名的未知软件包。</p></div></div>'
+        '<p>Artdekt尚未发布 npm 安装包。请使用本项目源码，不要安装上游 Ryugi 包或同名的未知软件包。</p></div></div>'
         '<div class="steps">'
         '<div class="step"><span class="sn">1</span><div><h3>获取源码并构建</h3>'
-        '<p>在终端进入案间仓库，安装依赖并生成本地应用。</p>'
+        '<p>在终端进入Artdekt仓库，安装依赖并生成本地应用。</p>'
         + code("终端 · 仓库根目录",
                '<span class="k">git</span> clone https://github.com/yusixian/anjian.git\n'
-               '<span class="k">cd</span> anjian/artifacts\n'
+               '<span class="k">cd</span> artdekt/artifacts\n'
                '<span class="k">pnpm</span> install <span class="f">--frozen-lockfile</span>\n'
                '<span class="k">pnpm</span> build')
         + '</div></div>'
@@ -529,10 +529,10 @@ def local(mobile=False):
                '  <span class="f">--no-open --foreground</span>')
         + '</div></div>'
         '<div class="step"><span class="sn">3</span><div><h3>打开浏览器，开始创作</h3>'
-        '<p>打开终端输出的完整网址。作品保存在项目的 <code>.anjian/artifacts/</code> 中，退出服务不会删除作品。'
+        '<p>打开终端输出的完整网址。作品保存在项目的 <code>.artdekt/artifacts/</code> 中，退出服务不会删除作品。'
         '接着把 Artifacts 技能交给你的 Agent，创建第一份画板或文档。</p></div></div>'
         '</div>'
-        + pager("认识案间", "创建第一份作品")
+        + pager("认识Artdekt", "创建第一份作品")
     )
     return docs_shell("在本机使用", ["使用指南", "开始使用", "在本机使用"],
                       ["获取源码并构建", "启动作品项目", "打开浏览器", "接下来"], 0, art, mobile)
@@ -572,9 +572,9 @@ def case(mobile=False):
     figs = [
         ("第 1 步", "在画板上，指出问题", "图标太小、文字太多，或者展示需要调整，直接在对应位置批注，意见和设计放在一起。",
          "artboard-comments.png", "文档站画板右侧列出四条批注，分别指向搜索图标、顶栏图标、冗余文字和首页展示。",
-         "案间工作台 · 修改前的设计稿与四条具体反馈"),
-        ("第 2 步", "回到会话，交给 Agent", "把作品链接发给已接入案间的 Agent，请它读取全部批注。修改后回到同一份作品继续检查。",
-         "agent-feedback.png", "Lody 会话中，用户发送案间画板链接并要求处理评论，Agent 开始读取批注。",
+         "Artdekt工作台 · 修改前的设计稿与四条具体反馈"),
+        ("第 2 步", "回到会话，交给 Agent", "把作品链接发给已接入Artdekt的 Agent，请它读取全部批注。修改后回到同一份作品继续检查。",
+         "agent-feedback.png", "Lody 会话中，用户发送Artdekt画板链接并要求处理评论，Agent 开始读取批注。",
          "Lody 会话 · Agent 开始读取评论。评论不会自动唤醒会话。"),
     ]
     fig_html = "".join(
@@ -591,7 +591,7 @@ def case(mobile=False):
         + '<main class="case">'
         + f'<div class="crumb">使用指南 {i("chev")} <b>使用案例</b></div>'
         + '<h1 class="dh">让设计反馈，落在具体位置。</h1>'
-        + '<p class="lead">这份文档站就是一个例子：先在案间看设计稿，圈出想改的地方，再让 Agent 读取批注、修改作品。讨论和修改始终围绕同一份画板。</p>'
+        + '<p class="lead">这份文档站就是一个例子：先在Artdekt看设计稿，圈出想改的地方，再让 Agent 读取批注、修改作品。讨论和修改始终围绕同一份画板。</p>'
         + f'<div class="flow">{flow}</div>'
         + f'<div class="figs">{fig_html}</div>'
         + f'<div class="note">{i("info")}<p>截图记录的是实际过程，不代表验收完成。公开作品是只读快照，草稿修改不会自动更新公开版本。</p>'

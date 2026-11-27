@@ -20,7 +20,7 @@ test('formal releases reuse the bilingual changelog and exclude prereleases', ()
 
 test('missing translations retain original content and identify fallback language', () => {
   const releases = releasesFromChangelog(
-    '## 1.0.0\n<!-- anjian:zh -->\n#### 中文\n中文内容\n<!-- anjian:en -->\n<!-- anjian:end -->',
+    '## 1.0.0\n<!-- artdekt:zh -->\n#### 中文\n中文内容\n<!-- artdekt:en -->\n<!-- artdekt:end -->',
   );
   const english = releasePage(releases, 'en');
   assert(english.includes('English translation is unavailable'));

@@ -1,9 +1,9 @@
 {
   "author": {
-    "name": "Anjian contributors"
+    "name": "Artdekt contributors"
   },
   "description": "Core skills library: TDD, debugging, collaboration patterns, and proven techniques",
-  "displayName": "Anjian",
+  "displayName": "Artdekt",
   "hooks": "./hooks/hooks-cursor.json",
   "keywords": [
     "skills",
@@ -14,7 +14,7 @@
     "workflows"
   ],
   "license": "MIT",
-  "name": "anjian",
+  "name": "artdekt",
   "skills": "./skills/",
   "version": "0.18.23"
 }

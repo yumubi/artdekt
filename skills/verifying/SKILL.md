@@ -8,17 +8,17 @@ description: Use to present evidence for several acceptance claims across CLI, A
 Test in the environment named by the claim. Record the build, environment and
 capture time. For a small claim, put the exact command and result in the
 reply. For several checks or a multi-step flow, make a verification report
-that the reader can reopen. For visual work, use `anjian:verifying-ui` to
+that the reader can reopen. For visual work, use `artdekt:verifying-ui` to
 capture what a person needs to judge.
 
 ## Publish a report
 
-Read `anjian:artifacts` and its document guide. Create a document and run the
+Read `artdekt:artifacts` and its document guide. Create a document and run the
 project's actual check commands. Save each command's full UTF-8 output in a
 file next to the report manifest. Capture plain text and inspect it before
 including it in a document other people can open.
 
-`anjian verify-report --digest ./api-output.txt` prints the digest of the
+`artdekt verify-report --digest ./api-output.txt` prints the digest of the
 captured file. Record it after checking the actual result, with the command
 and its capture time. A report can contain an empty array for any section.
 
@@ -56,15 +56,15 @@ access. When reviewers need to revisit a previous capture, leave its group
 intact and put new evidence in a separate group. Public snapshots show the
 reference label. Share the target separately when readers need access to it.
 
-Create the document directory, generate its `doc.xml`, then run `anjian check` on the
+Create the document directory, generate its `doc.xml`, then run `artdekt check` on the
 document. Use the intended reader's browser access to verify the report,
 open a raw output disclosure and follow the review links. For self-hosted
 delivery, follow the artifact skill's remote workflow to upload the document.
 
 ```sh
-anjian verify-report --input ./verification/report.json \
-  --output .anjian/artifacts/document/release-verification/doc.xml
-anjian check --artifact document/release-verification --json
+artdekt verify-report --input ./verification/report.json \
+  --output .artdekt/artifacts/document/release-verification/doc.xml
+artdekt check --artifact document/release-verification --json
 ```
 
 ## When evidence changes

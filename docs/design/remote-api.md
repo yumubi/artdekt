@@ -1,4 +1,4 @@
-# Anjian 远程 CLI
+# Artdekt 远程 CLI
 
 状态：实现中。目标是本地 Agent 通过 HTTPS 操作自托管工作台，不依赖 SSH 或官方 Cloud。
 

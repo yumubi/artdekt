@@ -1,8 +1,8 @@
 {
-  "name": "dsh-plugin-anjian",
+  "name": "dsh-plugin-artdekt",
   "version": "0.18.23",
   "private": true,
-  "description": "Subscribe a DeepSeek Harness session to local Anjian reviews",
+  "description": "Subscribe a DeepSeek Harness session to local Artdekt reviews",
   "license": "MIT",
   "type": "module",
   "exports": "./index.mjs",

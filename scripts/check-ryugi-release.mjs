@@ -24,7 +24,7 @@ if (latest === baseline) {
   lines.push('The latest stable release is already the audited baseline.');
 } else {
   lines.push(
-    `[Review the release differences](${repository}/compare/${baseline}...${latest}) and record the findings in [Anjian #55](https://github.com/yusixian/anjian/issues/55).`,
+    `[Review the release differences](${repository}/compare/${baseline}...${latest}) and record the findings in [Artdekt #55](https://github.com/yusixian/anjian/issues/55).`,
   );
 }
 

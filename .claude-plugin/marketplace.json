@@ -1,17 +1,17 @@
 {
-  "description": "Development marketplace for Anjian core skills library",
-  "name": "anjian-dev",
+  "description": "Development marketplace for Artdekt core skills library",
+  "name": "artdekt-dev",
   "owner": {
-    "name": "Anjian contributors"
+    "name": "Artdekt contributors"
   },
   "plugins": [
     {
-      "name": "anjian",
+      "name": "artdekt",
       "description": "Core skills library for Claude Code: TDD, debugging, collaboration patterns, and proven techniques",
       "version": "0.18.23",
       "source": "./",
       "author": {
-        "name": "Anjian contributors"
+        "name": "Artdekt contributors"
       }
     }
   ]

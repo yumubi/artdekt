@@ -1,5 +1,5 @@
 ---
-name: using-anjian
+name: using-artdekt
 description: Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response including clarifying questions
 ---
 
@@ -29,14 +29,14 @@ writing. "Already read once" does not carry over.
 
 ## Skill Priority
 
-When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. Brainstorming and systematic-debugging are Anjian' most common process skills, but the rule holds for any of them.
+When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. Brainstorming and systematic-debugging are Artdekt' most common process skills, but the rule holds for any of them.
 
-- "Let's build X" → anjian:brainstorming first, then implementation skills.
-- "Fix this bug" → anjian:systematic-debugging first, then domain skills.
-- UI built, or a visible bug to fix → anjian:verifying-ui before calling it done; the project's own app-checking skill can make the evidence, not the verdict.
-- An acceptance report covering several checks, evidence sources or decisions → anjian:verifying.
+- "Let's build X" → artdekt:brainstorming first, then implementation skills.
+- "Fix this bug" → artdekt:systematic-debugging first, then domain skills.
+- UI built, or a visible bug to fix → artdekt:verifying-ui before calling it done; the project's own app-checking skill can make the evidence, not the verdict.
+- An acceptance report covering several checks, evidence sources or decisions → artdekt:verifying.
 
-When the project has its own skill for a step — its design system, checking the running app, shipping — that skill does that step. Anjian sets the process; the project's skills carry its domain.
+When the project has its own skill for a step — its design system, checking the running app, shipping — that skill does that step. Artdekt sets the process; the project's skills carry its domain.
 
 ## Evidence Before Claims
 

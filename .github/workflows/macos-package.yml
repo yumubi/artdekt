@@ -47,7 +47,7 @@ jobs:
           TARGET_ARCH: ${{ matrix.arch }}
         shell: bash
         run: |
-          directory="$RUNNER_TEMP/anjian-packages"
+          directory="$RUNNER_TEMP/artdekt-packages"
           archive=$(node scripts/release/package-standalone.mjs "$directory" "$EXPECTED_SHA" "$TARGET_ARCH")
           node scripts/release/smoke-standalone-package.mjs "$archive" "$EXPECTED_SHA" "$TARGET_ARCH"
       - name: Verify a disk image from a read-only mount
@@ -57,13 +57,13 @@ jobs:
           TARGET_ARCH: ${{ matrix.arch }}
         shell: bash
         run: |
-          directory="$RUNNER_TEMP/anjian-dmg-smoke"
+          directory="$RUNNER_TEMP/artdekt-dmg-smoke"
           image=$(node scripts/release/package-standalone.mjs "$directory" "$EXPECTED_SHA" "$TARGET_ARCH" --dmg)
           node scripts/release/smoke-standalone-package.mjs "$image" "$EXPECTED_SHA" "$TARGET_ARCH"
       - uses: actions/upload-artifact@v4
         with:
-          name: anjian-standalone-darwin-${{ matrix.arch }}
-          path: ${{ runner.temp }}/anjian-packages/
+          name: artdekt-standalone-darwin-${{ matrix.arch }}
+          path: ${{ runner.temp }}/artdekt-packages/
           if-no-files-found: error
           compression-level: 0
           overwrite: true

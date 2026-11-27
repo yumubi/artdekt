@@ -13,7 +13,7 @@
   ],
   "license": "MIT",
   "type": "module",
-  "main": ".opencode/plugins/anjian.js",
+  "main": ".opencode/plugins/artdekt.js",
   "scripts": {
     "changeset": "changeset",
     "format": "prettier --write .",
@@ -45,7 +45,7 @@
   },
   "pi": {
     "extensions": [
-      "./.pi/extensions/anjian.ts"
+      "./.pi/extensions/artdekt.ts"
     ],
     "skills": [
       "./skills"

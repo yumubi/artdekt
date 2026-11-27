@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Validate the native Antigravity plugin: the Marketplace manifest, the skill
-# description agy relies on to bootstrap using-anjian, and the repo layout
+# description agy relies on to bootstrap using-artdekt, and the repo layout
 # agy depends on. CI-safe; when `agy` is on PATH, also runs `agy plugin validate`.
 set -euo pipefail
 
@@ -32,8 +32,8 @@ for field in ["name", "description", "displayName", "logo",
     if not manifest.get(field):
         fail(f"manifest field {field!r} is missing or empty")
 
-if manifest["name"] != "anjian":
-    fail(f"name must be 'anjian', got {manifest['name']!r}")
+if manifest["name"] != "artdekt":
+    fail(f"name must be 'artdekt', got {manifest['name']!r}")
 if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", manifest["name"]):
     fail("name is not kebab-case")
 
@@ -75,13 +75,13 @@ if not any(entry.get("path") == ".antigravity-plugin/plugin.json"
            for entry in version_config.get("files", [])):
     fail(".version-bump.json does not register .antigravity-plugin/plugin.json")
 
-# --- Bootstrap: agy lists each skill's description, and using-anjian'
+# --- Bootstrap: agy lists each skill's description, and using-artdekt'
 # description is what gets the model to load it at the start of a session.
-skill_md = (root / "skills" / "using-anjian" / "SKILL.md").read_text(encoding="utf-8")
+skill_md = (root / "skills" / "using-artdekt" / "SKILL.md").read_text(encoding="utf-8")
 frontmatter = re.match(r"---\n(.*?)\n---\n", skill_md, re.DOTALL)
 description = frontmatter and re.search(r"^description:(.*)$", frontmatter.group(1), re.MULTILINE)
 if not description or "Use when starting any conversation" not in description.group(1):
-    fail("using-anjian description no longer says 'Use when starting any "
+    fail("using-artdekt description no longer says 'Use when starting any "
          "conversation'; Antigravity relies on it to bootstrap")
 
 # --- Layout agy depends on -------------------------------------------------
@@ -105,8 +105,8 @@ import json
 import sys
 
 result = json.load(sys.stdin)
-if result["name"] != "anjian" or result["components"]["skills"] < 1:
-    raise SystemExit("FAIL: agy did not validate Anjian with skills")
+if result["name"] != "artdekt" or result["components"]["skills"] < 1:
+    raise SystemExit("FAIL: agy did not validate Artdekt with skills")
 if any(finding["severity"] == "error" for finding in result["findings"]):
     raise SystemExit("FAIL: agy reported plugin validation errors")
 ' <<< "$output"

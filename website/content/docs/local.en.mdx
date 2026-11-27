@@ -1,6 +1,6 @@
 ---
 title: Local Setup
-description: Grab a macOS/Linux release package or build from source to run Anjian on your machine.
+description: Grab a macOS/Linux release package or build from source to run Artdekt on your machine.
 ---
 
 <Environment locale="en" />
@@ -12,7 +12,7 @@ Grab the archive and `.sha256` file from [GitHub Releases](https://github.com/yu
 - **macOS**: `darwin-arm64` for Apple Silicon, `darwin-x64` for Intel (`shasum -a 256 -c <file>.sha256`).
 - **Linux (glibc)**: `linux-x64` for `x86_64`, `linux-arm64` for `aarch64` (`sha256sum -c <file>.sha256`).
 
-Then run `./anjian start --project-dir /abs/path/to/your-project --no-open --foreground`. See [docs/install.md](https://github.com/yusixian/anjian/blob/main/docs/install.md) for details.
+Then run `./artdekt start --project-dir /abs/path/to/your-project --no-open --foreground`. See [docs/install.md](https://github.com/yusixian/anjian/blob/main/docs/install.md) for details.
 
 ## Option 2: Build from source [#build-from-source]
 
@@ -22,16 +22,16 @@ Requires Git, Node.js (22 recommended), and pnpm:
 <Step title="Clone and build">
 
 ```bash title="Terminal"
-git clone https://github.com/yusixian/anjian.git
-cd anjian/artifacts
+# from the root of this repository checkout
+cd artifacts
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Optional alias so every `anjian` command in these docs works out of the box:
+Optional alias so every `artdekt` command in these docs works out of the box:
 
 ```bash title="Add to ~/.zshrc or ~/.bashrc"
-alias anjian="node /path/to/anjian/artifacts/dist/cli.cjs"
+alias artdekt="node /path/to/artdekt/artifacts/dist/cli.cjs"
 ```
 
 </Step>
@@ -40,7 +40,7 @@ alias anjian="node /path/to/anjian/artifacts/dist/cli.cjs"
 Point `--project-dir` to any folder where you want to store artifacts:
 
 ```bash title="Terminal"
-anjian start --project-dir /abs/path/to/your-project --no-open --foreground
+artdekt start --project-dir /abs/path/to/your-project --no-open --foreground
 ```
 
 </Step>
@@ -53,20 +53,20 @@ Open the full URL printed in the terminal (including its access query parameter)
 
 ## Linux user service (systemd) [#linux-user-service]
 
-On systemd-based Linux machines, you can register the local Hub as a user service (stop any manually started Hub with `anjian stop` first):
+On systemd-based Linux machines, you can register the local Hub as a user service (stop any manually started Hub with `artdekt stop` first):
 
 ```bash
-./anjian service install --project-dir /abs/path/to/your-project
-./anjian service start
-./anjian service status --json
+./artdekt service install --project-dir /abs/path/to/your-project
+./artdekt service start
+./artdekt service status --json
 ```
 
 Use `service stop` to pause or `service uninstall` to remove autostart—your artifacts stay intact.
 
 ## Where files live [#artifacts-and-service-state]
 
-- **Artifacts**: `<your-project>/.anjian/artifacts/`
-- **Server state & logs**: `~/.anjian/server/` (including `hub-events.jsonl`)
+- **Artifacts**: `<your-project>/.artdekt/artifacts/`
+- **Server state & logs**: `~/.artdekt/server/` (including `hub-events.jsonl`)
 
 Stopping the process never deletes artifacts.
 
@@ -74,7 +74,7 @@ Stopping the process never deletes artifacts.
 
 `localhost` only works on the machine running it. To open links on your phone or share with friends, deploy over HTTPS with [Self-Hosting](/en/docs/self-hosting).
 
-## Updating [#update-anjian]
+## Updating [#update-artdekt]
 
 - **Release packages**: Download and unpack the new archive from Releases.
 - **Source builds**: Run `git pull`, rebuild in `artifacts/` with `pnpm install --frozen-lockfile && pnpm build`, and restart.

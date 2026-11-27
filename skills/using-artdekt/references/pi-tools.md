@@ -13,4 +13,4 @@ Pi core does not ship a standard subagent tool. The `pi-subagents` package is a 
 
 ## Task lists
 
-Pi core does not ship a standard task-list tool. If a todo/task extension is installed, use its documented tool. Otherwise use Anjian plan files, checklists in Markdown, or a repo-local `TODO.md` for task tracking. Older Anjian docs may refer to `TodoWrite`; treat that as the task-tracking action above.
+Pi core does not ship a standard task-list tool. If a todo/task extension is installed, use its documented tool. Otherwise use Artdekt plan files, checklists in Markdown, or a repo-local `TODO.md` for task tracking. Older Artdekt docs may refer to `TodoWrite`; treat that as the task-tracking action above.

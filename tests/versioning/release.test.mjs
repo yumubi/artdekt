@@ -11,7 +11,7 @@ import { publishRelease } from '../../scripts/release/publish.mjs';
 import { root, syncVersions } from '../../scripts/release/versions.mjs';
 
 function fixture(t) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anjian-version-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-version-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   for (const file of [
     '.version-bump.json',
@@ -25,7 +25,7 @@ function fixture(t) {
   return directory;
 }
 const note =
-  '<!-- anjian:zh -->\n#### 中文\n中文变化\n<!-- anjian:en -->\n#### English\nEnglish change\n<!-- anjian:end -->';
+  '<!-- artdekt:zh -->\n#### 中文\n中文变化\n<!-- artdekt:en -->\n#### English\nEnglish change\n<!-- artdekt:end -->';
 test('synchronizes every declared field from the private root; drift and missing manifests fail', (t) => {
   const directory = fixture(t);
   const pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json')));
@@ -78,7 +78,7 @@ test('build identity distinguishes clean, dirty, source export and unknown', (t)
   };
   assert.equal(buildInfo(directory, unknown).sha, null);
   fs.writeFileSync(
-    path.join(directory, '.anjian-build.json'),
+    path.join(directory, '.artdekt-build.json'),
     JSON.stringify({
       ...buildInfo(directory, git),
       files: { 'package.json': hashFile(path.join(directory, 'package.json')) },
@@ -87,7 +87,7 @@ test('build identity distinguishes clean, dirty, source export and unknown', (t)
   assert.equal(buildInfo(directory, unknown).state, 'exported');
   fs.appendFileSync(path.join(directory, 'package.json'), ' ');
   assert.throws(() => buildInfo(directory, unknown), /source changed/);
-  fs.writeFileSync(path.join(directory, '.anjian-build.json'), '{}');
+  fs.writeFileSync(path.join(directory, '.artdekt-build.json'), '{}');
   assert.throws(() => buildInfo(directory, unknown), /Invalid/);
 });
 const sha = 'a'.repeat(40);
@@ -172,10 +172,10 @@ test('failed CI, dirty identity, unchanged version and conflicting tags or relea
   assert.equal(store.writes, 0);
 });
 function packageAssets(t) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anjian-assets-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-assets-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const names = ['darwin', 'linux'].flatMap((platform) =>
-    ['arm64', 'x64'].map((arch) => `anjian-v0.2.0-${platform}-${arch}.tar.gz`),
+    ['arm64', 'x64'].map((arch) => `artdekt-v0.2.0-${platform}-${arch}.tar.gz`),
   );
   for (const name of names) {
     const file = path.join(directory, name);

@@ -1,11 +1,11 @@
 {
   "interface": {
-    "displayName": "Anjian Dev"
+    "displayName": "Artdekt Dev"
   },
-  "name": "anjian-dev",
+  "name": "artdekt-dev",
   "plugins": [
     {
-      "name": "anjian",
+      "name": "artdekt",
       "source": {
         "source": "url",
         "url": "./"

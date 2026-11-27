@@ -1,18 +1,18 @@
 ---
-name: using-anjian
-description: Use when choosing a Anjian workflow for a task.
+name: using-artdekt
+description: Use when choosing a Artdekt workflow for a task.
 ---
 
-# Anjian workflows
+# Artdekt workflows
 
 Load the matching skill for the task's current stage:
 
-- New features or behavior changes: `anjian:brainstorming` before implementation.
-- Approved designs ready to implement or resume: `anjian:executing-specs`.
-- Bugs or unexpected behavior: `anjian:systematic-debugging` before fixing.
-- Implementation: `anjian:test-driven-development`.
-- Visible UI changed: `anjian:verifying-ui` before reporting completion.
-- Visual comparisons, mockups or shared design documents: `anjian:artifacts`.
+- New features or behavior changes: `artdekt:brainstorming` before implementation.
+- Approved designs ready to implement or resume: `artdekt:executing-specs`.
+- Bugs or unexpected behavior: `artdekt:systematic-debugging` before fixing.
+- Implementation: `artdekt:test-driven-development`.
+- Visible UI changed: `artdekt:verifying-ui` before reporting completion.
+- Visual comparisons, mockups or shared design documents: `artdekt:artifacts`.
 
 When your human partner says to skip discussion and code, proceed under TDD.
 Ordinary questions and read-only checks can be answered directly.

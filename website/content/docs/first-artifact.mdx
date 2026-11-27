@@ -9,7 +9,7 @@ CLI 内置了完整的 Skill 指引，直接把下面这段复制给你的 Agent
 
 ```text title="复制给 Agent · 本机 HTML 示例"
 请在本机模式创建一份名为 hello 的最小 HTML 作品。
-CLI：node /绝对路径/anjian/artifacts/dist/cli.cjs
+CLI：node /绝对路径/artdekt/artifacts/dist/cli.cjs
 作品项目：/绝对路径/你的项目
 先用上述 CLI 执行：
 skills get artifacts
@@ -24,7 +24,7 @@ skills get artifacts --reference html.md
 确认本机服务已启动（见 [在本机使用](/zh/docs/local)），在作品项目里新建：
 
 ```text
-.anjian/artifacts/html/hello/index.html
+.artdekt/artifacts/html/hello/index.html
 ```
 
 写入下面的内容：
@@ -38,7 +38,7 @@ skills get artifacts --reference html.md
     <title>我的第一份作品</title>
   </head>
   <body>
-    <h1>你好，案间</h1>
+    <h1>你好，Artdekt</h1>
     <p>这是保存在自己项目里的页面。</p>
   </body>
 </html>
@@ -47,10 +47,10 @@ skills get artifacts --reference html.md
 跑一次检查，然后刷新浏览器作品库就能看到：
 
 ```bash title="终端"
-anjian check --project-dir /绝对路径/你的项目 --artifact html/hello --json
+artdekt check --project-dir /绝对路径/你的项目 --artifact html/hello --json
 ```
 
-> 远程模式下保存后记得执行 `anjian push --artifact html/hello`，详见 [设备与 CLI](/zh/docs/remote-cli)。
+> 远程模式下保存后记得执行 `artdekt push --artifact html/hello`，详见 [设备与 CLI](/zh/docs/remote-cli)。
 
 ## 三种作品怎么选？ [#选择作品类型]
 
@@ -60,4 +60,4 @@ anjian check --project-dir /绝对路径/你的项目 --artifact html/hello --js
 | `document/<名称>/` | `doc.xml` + `assets/`    | 技术方案、PRD、评审文档、图表      |
 | `artboard/<名称>/` | `canvas.json` + `pages/` | 多页面设计稿、方案对比、多状态展示 |
 
-每份作品单独一个目录，资源放同目录用相对路径引用；评论、历史和 `.state` 由案间维护，无需手改。
+每份作品单独一个目录，资源放同目录用相对路径引用；评论、历史和 `.state` 由Artdekt维护，无需手改。

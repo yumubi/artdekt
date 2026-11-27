@@ -56,9 +56,9 @@ function capture(stream) {
 }
 
 async function fixtures(t) {
-  const dir = await mkdtemp(join(tmpdir(), 'anjian-antigravity-test-'));
+  const dir = await mkdtemp(join(tmpdir(), 'artdekt-antigravity-test-'));
   const project = join(dir, 'workspace');
-  const app = join(project, '.anjian/artifacts');
+  const app = join(project, '.artdekt/artifacts');
   const binary = join(dir, 'agy');
   const sessions = [];
   t.after(async () => {

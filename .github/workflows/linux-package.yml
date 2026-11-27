@@ -47,14 +47,14 @@ jobs:
           EXPECTED_SHA: ${{ inputs.sha || github.sha }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: |
-          directory="$RUNNER_TEMP/anjian-packages"
+          directory="$RUNNER_TEMP/artdekt-packages"
           archive=$(node scripts/release/package-standalone.mjs "$directory" "$EXPECTED_SHA" "$TARGET_ARCH")
           node scripts/release/smoke-standalone-package.mjs "$archive" "$EXPECTED_SHA" "$TARGET_ARCH"
           bash tests/systemd/user-service.sh "$archive"
       - uses: actions/upload-artifact@v4
         with:
-          name: anjian-standalone-linux-${{ matrix.arch }}
-          path: ${{ runner.temp }}/anjian-packages/
+          name: artdekt-standalone-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/artdekt-packages/
           if-no-files-found: error
           compression-level: 0
           overwrite: true

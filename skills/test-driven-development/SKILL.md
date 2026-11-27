@@ -30,8 +30,8 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 Thinking "skip TDD just this once"? Stop. That's rationalization.
 
-**Before the first edit:** anjian:using-git-worktrees decides where the
-work happens, unless anjian:executing-specs already did at its Setup.
+**Before the first edit:** artdekt:using-git-worktrees decides where the
+work happens, unless artdekt:executing-specs already did at its Setup.
 
 ## The Iron Law
 

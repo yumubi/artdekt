@@ -20,18 +20,18 @@ trap cleanup_test_env EXIT
 # Create same skill "priority-test" in all three locations with different markers
 echo "Setting up priority test fixtures..."
 
-# 1. Create in anjian location (lowest priority)
-mkdir -p "$ANJIAN_SKILLS_DIR/priority-test"
-cat > "$ANJIAN_SKILLS_DIR/priority-test/SKILL.md" << 'EOF'
+# 1. Create in artdekt location (lowest priority)
+mkdir -p "$ARTDEKT_SKILLS_DIR/priority-test"
+cat > "$ARTDEKT_SKILLS_DIR/priority-test/SKILL.md" << 'EOF'
 ---
 name: priority-test
-description: Anjian version of priority test skill
+description: Artdekt version of priority test skill
 ---
-# Priority Test Skill (Anjian Version)
+# Priority Test Skill (Artdekt Version)
 
-This is the ANJIAN version of the priority test skill.
+This is the ARTDEKT version of the priority test skill.
 
-PRIORITY_MARKER_ANJIAN_VERSION
+PRIORITY_MARKER_ARTDEKT_VERSION
 EOF
 
 # 2. Create in personal location (medium priority)
@@ -68,10 +68,10 @@ echo "  Created priority-test skill in all three locations"
 echo ""
 echo "Test 1: Verifying test fixtures..."
 
-if [ -f "$ANJIAN_SKILLS_DIR/priority-test/SKILL.md" ]; then
-  echo "  [PASS] Anjian version exists"
+if [ -f "$ARTDEKT_SKILLS_DIR/priority-test/SKILL.md" ]; then
+  echo "  [PASS] Artdekt version exists"
 else
-  echo "  [FAIL] Anjian version missing"
+  echo "  [FAIL] Artdekt version missing"
   exit 1
 fi
 
@@ -169,49 +169,49 @@ describe_priority_result() {
   fi
 }
 
-# Test 2: Document personal vs bundled anjian priority
+# Test 2: Document personal vs bundled artdekt priority
 echo ""
-echo "Test 2: Documenting personal vs anjian priority..."
+echo "Test 2: Documenting personal vs artdekt priority..."
 echo "  Running from outside project directory..."
 
 run_opencode output "$HOME" "Call the skill tool with name \"priority-test\". Show the exact content including any PRIORITY_MARKER text."
 describe_priority_result \
   "$output" \
   "PRIORITY_MARKER_PERSONAL_VERSION" \
-  "PRIORITY_MARKER_ANJIAN_VERSION" \
+  "PRIORITY_MARKER_ARTDEKT_VERSION" \
   "Personal version loaded for duplicate native skill name" \
-  "Current OpenCode behavior loaded bundled anjian version instead of personal version"
+  "Current OpenCode behavior loaded bundled artdekt version instead of personal version"
 
-# Test 3: Document project vs bundled anjian priority
+# Test 3: Document project vs bundled artdekt priority
 echo ""
-echo "Test 3: Documenting project vs personal/anjian priority..."
+echo "Test 3: Documenting project vs personal/artdekt priority..."
 echo "  Running from project directory..."
 
 run_opencode output "$TEST_HOME/test-project" "Call the skill tool with name \"priority-test\". Show the exact content including any PRIORITY_MARKER text."
 describe_priority_result \
   "$output" \
   "PRIORITY_MARKER_PROJECT_VERSION" \
-  "PRIORITY_MARKER_ANJIAN_VERSION" \
+  "PRIORITY_MARKER_ARTDEKT_VERSION" \
   "Project version loaded for duplicate native skill name" \
-  "Current OpenCode behavior loaded bundled anjian version instead of project version"
+  "Current OpenCode behavior loaded bundled artdekt version instead of project version"
 
-# Test 4: Test a non-colliding bundled anjian skill is still available
+# Test 4: Test a non-colliding bundled artdekt skill is still available
 echo ""
-echo "Test 4: Testing non-colliding anjian skill remains available..."
+echo "Test 4: Testing non-colliding artdekt skill remains available..."
 
-mkdir -p "$ANJIAN_SKILLS_DIR/anjian-only-test"
-cat > "$ANJIAN_SKILLS_DIR/anjian-only-test/SKILL.md" << 'EOF'
+mkdir -p "$ARTDEKT_SKILLS_DIR/artdekt-only-test"
+cat > "$ARTDEKT_SKILLS_DIR/artdekt-only-test/SKILL.md" << 'EOF'
 ---
-name: anjian-only-test
-description: Anjian-only priority test skill
+name: artdekt-only-test
+description: Artdekt-only priority test skill
 ---
-# Anjian Only Test Skill
+# Artdekt Only Test Skill
 
-PRIORITY_MARKER_ANJIAN_ONLY_VERSION
+PRIORITY_MARKER_ARTDEKT_ONLY_VERSION
 EOF
 
-run_opencode output "$TEST_HOME/test-project" "Call the skill tool with name \"anjian-only-test\". Show the exact content including any PRIORITY_MARKER text."
-assert_contains "$output" "PRIORITY_MARKER_ANJIAN_ONLY_VERSION" "Non-colliding anjian skill is still registered"
+run_opencode output "$TEST_HOME/test-project" "Call the skill tool with name \"artdekt-only-test\". Show the exact content including any PRIORITY_MARKER text."
+assert_contains "$output" "PRIORITY_MARKER_ARTDEKT_ONLY_VERSION" "Non-colliding artdekt skill is still registered"
 
 echo ""
 echo "=== All priority tests passed ==="

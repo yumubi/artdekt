@@ -22,10 +22,10 @@ def assert_equal(actual, expected, label):
     if actual != expected:
         raise AssertionError(f"{label}: expected {expected!r}, got {actual!r}")
 
-assert_equal(marketplace.get("name"), "anjian-dev", "marketplace name")
+assert_equal(marketplace.get("name"), "artdekt-dev", "marketplace name")
 assert_equal(
     marketplace.get("interface", {}).get("displayName"),
-    "Anjian Dev",
+    "Artdekt Dev",
     "marketplace display name",
 )
 
@@ -33,8 +33,8 @@ plugins = marketplace.get("plugins")
 if not isinstance(plugins, list):
     raise AssertionError("plugins must be a list")
 
-matching_plugins = [plugin for plugin in plugins if plugin.get("name") == "anjian"]
-assert_equal(len(matching_plugins), 1, "anjian plugin entry count")
+matching_plugins = [plugin for plugin in plugins if plugin.get("name") == "artdekt"]
+assert_equal(len(matching_plugins), 1, "artdekt plugin entry count")
 
 plugin = matching_plugins[0]
 assert_equal(plugin.get("source"), {"source": "url", "url": "./"}, "plugin source")

@@ -1,7 +1,7 @@
 .git
 **/node_modules
 **/dist
-**/.anjian
+**/.artdekt
 **/.ryugi
 **/.vitest
 **/coverage

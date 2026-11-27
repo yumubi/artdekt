@@ -1,10 +1,10 @@
 {
   "author": {
-    "name": "Anjian contributors"
+    "name": "Artdekt contributors"
   },
   "category": "Developer Tools",
   "description": "Make your coding agent a better engineer",
-  "displayName": "Anjian",
+  "displayName": "Artdekt",
   "keywords": [
     "skills",
     "tdd",
@@ -15,7 +15,7 @@
   ],
   "license": "MIT",
   "logo": "./assets/antigravity-logo.png",
-  "name": "anjian",
+  "name": "artdekt",
   "suggestedPrompts": [
     "I've got an idea for something I'd like to build",
     "Let's figure out why this broke"

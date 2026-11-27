@@ -64,7 +64,7 @@ You MUST complete each phase before proceeding to the next.
    - Does it happen every time?
    - If not reproducible → gather more data, don't guess
    - A visible bug: capture the broken screen now, before any change —
-     anjian:verifying-ui needs the "before"
+     artdekt:verifying-ui needs the "before"
 
 3. **Check Recent Changes**
    - What changed that could cause this?
@@ -182,9 +182,9 @@ You MUST complete each phase before proceeding to the next.
    - One-off test script if no framework
    - MUST have before fixing
    - A purely visual bug (layout, spacing, color, type): the "before"
-     screenshot is the failing reproduction; anjian:verifying-ui's "after"
+     screenshot is the failing reproduction; artdekt:verifying-ui's "after"
      is the check
-   - Use the `anjian:test-driven-development` skill for writing proper failing tests
+   - Use the `artdekt:test-driven-development` skill for writing proper failing tests
 
 2. **Implement Single Fix**
    - Address the root cause identified
@@ -197,7 +197,7 @@ You MUST complete each phase before proceeding to the next.
    - No other tests broken?
    - Issue actually resolved?
    - Run the check and read its output before claiming success
-   - A visible bug: use anjian:verifying-ui; it is fixed when your human
+   - A visible bug: use artdekt:verifying-ui; it is fixed when your human
      partner passes it
 
 4. **If Fix Doesn't Work**

@@ -14,7 +14,7 @@ _PLUGIN_DIR = os.path.abspath(
 )
 sys.path.insert(0, _PLUGIN_DIR)
 
-BOOTSTRAP_MARKER = "anjian:using-anjian bootstrap for hermes"
+BOOTSTRAP_MARKER = "artdekt:using-artdekt bootstrap for hermes"
 
 
 def _load_plugin():
@@ -50,7 +50,7 @@ class TestPluginRegistration:
         # The conftest mock raises on non-Path (mirroring hermes' real
         # register_skill), so reaching these asserts proves every
         # registration passed a pathlib.Path.
-        assert "using-anjian" in mock_ctx._skills
+        assert "using-artdekt" in mock_ctx._skills
         assert "brainstorming" in mock_ctx._skills
         for name, path in mock_ctx._skills.items():
             assert isinstance(path, Path)
@@ -101,13 +101,13 @@ class TestLayoutResolution:
         """Copy the plugin module + a minimal skills tree in the given layout."""
         src_skills = Path(_PLUGIN_DIR).parent / "skills"
         if layout == "clone":
-            plugdir = tmp_path / "anjian" / ".hermes-plugin"
+            plugdir = tmp_path / "artdekt" / ".hermes-plugin"
         else:  # flat: module at the plugin dir root, skills nested inside it
-            plugdir = tmp_path / "anjian"
-        skills = tmp_path / "anjian" / "skills"
+            plugdir = tmp_path / "artdekt"
+        skills = tmp_path / "artdekt" / "skills"
         plugdir.mkdir(parents=True, exist_ok=True)
         shutil.copy(Path(_PLUGIN_DIR) / "__init__.py", plugdir / "__init__.py")
-        for skill in ("using-anjian", "brainstorming"):
+        for skill in ("using-artdekt", "brainstorming"):
             shutil.copytree(src_skills / skill, skills / skill)
         return plugdir
 
@@ -125,17 +125,17 @@ class TestLayoutResolution:
         plugdir = self._stage(tmp_path, "clone")
         mod = self._load_from(plugdir)
         mod.register(mock_ctx)
-        assert "using-anjian" in mock_ctx._skills
+        assert "using-artdekt" in mock_ctx._skills
 
     def test_flat_layout_resolves_nested_skills(self, tmp_path, mock_ctx):
         # flattened install: module at the plugin dir root, skills/ inside it.
         plugdir = self._stage(tmp_path, "flat")
         mod = self._load_from(plugdir)
         mod.register(mock_ctx)
-        assert "using-anjian" in mock_ctx._skills
+        assert "using-artdekt" in mock_ctx._skills
 
     def test_missing_skills_raises_loudly(self, tmp_path, mock_ctx):
-        plugdir = tmp_path / "anjian"
+        plugdir = tmp_path / "artdekt"
         plugdir.mkdir(parents=True)
         shutil.copy(Path(_PLUGIN_DIR) / "__init__.py", plugdir / "__init__.py")
         mod = self._load_from(plugdir)

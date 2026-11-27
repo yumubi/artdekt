@@ -1,22 +1,22 @@
 ---
 title: Devices & CLI
-description: Pair your local machine with a self-hosted Anjian server over HTTPS.
+description: Pair your local machine with a self-hosted Artdekt server over HTTPS.
 ---
 
-If you're using a self-hosted Anjian instance (like `https://anjian.cosine.ren`), your local Agent syncs artifacts and comments via CLI. You only need to pair each machine once.
+If you're using a self-hosted Artdekt instance (like `https://anjian.cosine.ren`), your local Agent syncs artifacts and comments via CLI. You only need to pair each machine once.
 
-> Below, `anjian` refers to your installed binary, wrapper, or `node /abs/path/to/anjian/artifacts/dist/cli.cjs` (see [Connect an Agent](/en/docs/agent)).
+> Below, `artdekt` refers to your installed binary, wrapper, or `node /abs/path/to/artdekt/artifacts/dist/cli.cjs` (see [Connect an Agent](/en/docs/agent)).
 
 ## 1. Check skills and current binding first [#install-and-authorize]
 
 Always check whether this project is already linked before starting a new login:
 
 ```bash title="Terminal · Discover skills and check status"
-anjian --help
-anjian skills list
-anjian skills get artifacts
-anjian skills get artifacts --reference remote.md
-anjian remote status --json
+artdekt --help
+artdekt skills list
+artdekt skills get artifacts
+artdekt skills get artifacts --reference remote.md
+artdekt remote status --json
 ```
 
 ## 2. Pair your device [#pair-device]
@@ -24,7 +24,7 @@ anjian remote status --json
 Run this only when unauthorized, expired, or revoked:
 
 ```bash title="Terminal · Pair device"
-anjian login https://your-anjian-domain --name "My MacBook"
+artdekt login https://your-artdekt-domain --name "My MacBook"
 ```
 
 Your browser opens the pairing page (add `--no-open` on headless machines and open the printed URL manually):
@@ -40,33 +40,33 @@ Pairing codes expire in 10 minutes; device credentials stay valid for 90 days.
 Inside your local project directory:
 
 ```bash title="Terminal · Link project"
-anjian link
-anjian remote status --json
+artdekt link
+artdekt remote status --json
 ```
 
-If you have multiple server projects, pass `anjian link --project <project-id>`.
+If you have multiple server projects, pass `artdekt link --project <project-id>`.
 
 ## 4. Push and pull artifacts [#upload-and-pull]
 
 ```bash title="Terminal"
-anjian push --artifact document/plan  # Upload local changes
-anjian check --artifact document/plan # Validate structure and assets
-anjian pull --artifact document/plan  # Download latest from server
+artdekt push --artifact document/plan  # Upload local changes
+artdekt check --artifact document/plan # Validate structure and assets
+artdekt pull --artifact document/plan  # Download latest from server
 ```
 
-- **Source files only**: Syncs `.anjian/artifacts/<type>/<id>/` without comments, history, dotfiles, or symlinks. Limit: 1,000 files and 32 MiB.
-- **No silent overwrites**: `push` and `pull` both stop on conflict. To keep a local backup while pulling, run `anjian pull --artifact <id> --backup-local` and merge manually.
+- **Source files only**: Syncs `.artdekt/artifacts/<type>/<id>/` without comments, history, dotfiles, or symlinks. Limit: 1,000 files and 32 MiB.
+- **No silent overwrites**: `push` and `pull` both stop on conflict. To keep a local backup while pulling, run `artdekt pull --artifact <id> --backup-local` and merge manually.
 
 ## 5. Manage or revoke devices [#review-and-revoke-devices]
 
 Open **Devices & CLI** in the workbench sidebar to revoke any device at any time (existing artifacts and comments stay untouched). From the terminal:
 
 ```bash title="Terminal"
-anjian logout https://your-anjian-domain
-anjian unlink
+artdekt logout https://your-artdekt-domain
+artdekt unlink
 ```
 
-Credentials are stored in `~/.anjian/client/` by default (override with `ANJIAN_CLIENT_HOME`).
+Credentials are stored in `~/.artdekt/client/` by default (override with `ARTDEKT_CLIENT_HOME`).
 
 ## Common connection errors [#connection-problems]
 

@@ -1,4 +1,4 @@
-name: Anjian checks
+name: Artdekt checks
 on:
   push:
     branches: [main]

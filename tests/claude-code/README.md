@@ -1,6 +1,6 @@
 # Claude Code Skills Tests
 
-Automated tests for anjian skills using Claude Code CLI.
+Automated tests for artdekt skills using Claude Code CLI.
 
 ## Overview
 
@@ -9,7 +9,7 @@ This test suite verifies that skills are loaded correctly and Claude follows the
 ## Requirements
 
 - Claude Code CLI installed and in PATH (`claude --version` should work)
-- Local anjian plugin installed (see main README for installation)
+- Local artdekt plugin installed (see main README for installation)
 
 ## Running Tests
 

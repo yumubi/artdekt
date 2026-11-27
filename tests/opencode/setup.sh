@@ -14,26 +14,26 @@ export XDG_CONFIG_HOME="$TEST_HOME/.config"
 export OPENCODE_CONFIG_DIR="$TEST_HOME/.config/opencode"
 
 # Standard install layout:
-#   $OPENCODE_CONFIG_DIR/anjian/             ← package root
-#   $OPENCODE_CONFIG_DIR/anjian/skills/      ← skills dir (../../skills from plugin)
-#   $OPENCODE_CONFIG_DIR/anjian/.opencode/plugins/anjian.js ← plugin file
-#   $OPENCODE_CONFIG_DIR/plugins/anjian.js   ← symlink OpenCode reads
+#   $OPENCODE_CONFIG_DIR/artdekt/             ← package root
+#   $OPENCODE_CONFIG_DIR/artdekt/skills/      ← skills dir (../../skills from plugin)
+#   $OPENCODE_CONFIG_DIR/artdekt/.opencode/plugins/artdekt.js ← plugin file
+#   $OPENCODE_CONFIG_DIR/plugins/artdekt.js   ← symlink OpenCode reads
 
-ANJIAN_DIR="$OPENCODE_CONFIG_DIR/anjian"
-ANJIAN_SKILLS_DIR="$ANJIAN_DIR/skills"
-ANJIAN_PLUGIN_FILE="$ANJIAN_DIR/.opencode/plugins/anjian.js"
+ARTDEKT_DIR="$OPENCODE_CONFIG_DIR/artdekt"
+ARTDEKT_SKILLS_DIR="$ARTDEKT_DIR/skills"
+ARTDEKT_PLUGIN_FILE="$ARTDEKT_DIR/.opencode/plugins/artdekt.js"
 
 # Install skills
-mkdir -p "$ANJIAN_DIR"
-cp -r "$REPO_ROOT/skills" "$ANJIAN_DIR/"
+mkdir -p "$ARTDEKT_DIR"
+cp -r "$REPO_ROOT/skills" "$ARTDEKT_DIR/"
 
 # Install plugin
-mkdir -p "$(dirname "$ANJIAN_PLUGIN_FILE")"
-cp "$REPO_ROOT/.opencode/plugins/anjian.js" "$ANJIAN_PLUGIN_FILE"
+mkdir -p "$(dirname "$ARTDEKT_PLUGIN_FILE")"
+cp "$REPO_ROOT/.opencode/plugins/artdekt.js" "$ARTDEKT_PLUGIN_FILE"
 
 # Register plugin via symlink (what OpenCode actually reads)
 mkdir -p "$OPENCODE_CONFIG_DIR/plugins"
-ln -sf "$ANJIAN_PLUGIN_FILE" "$OPENCODE_CONFIG_DIR/plugins/anjian.js"
+ln -sf "$ARTDEKT_PLUGIN_FILE" "$OPENCODE_CONFIG_DIR/plugins/artdekt.js"
 
 # Create test skills in different locations for testing
 
@@ -67,10 +67,10 @@ EOF
 
 echo "Setup complete: $TEST_HOME"
 echo "OPENCODE_CONFIG_DIR:  $OPENCODE_CONFIG_DIR"
-echo "Anjian dir:      $ANJIAN_DIR"
-echo "Skills dir:           $ANJIAN_SKILLS_DIR"
-echo "Plugin file:          $ANJIAN_PLUGIN_FILE"
-echo "Plugin registered at: $OPENCODE_CONFIG_DIR/plugins/anjian.js"
+echo "Artdekt dir:      $ARTDEKT_DIR"
+echo "Skills dir:           $ARTDEKT_SKILLS_DIR"
+echo "Plugin file:          $ARTDEKT_PLUGIN_FILE"
+echo "Plugin registered at: $OPENCODE_CONFIG_DIR/plugins/artdekt.js"
 echo "Test project at:      $TEST_HOME/test-project"
 
 # Helper function for cleanup (call from tests or trap)
@@ -83,6 +83,6 @@ cleanup_test_env() {
 # Export for use in tests
 export -f cleanup_test_env
 export REPO_ROOT
-export ANJIAN_DIR
-export ANJIAN_SKILLS_DIR
-export ANJIAN_PLUGIN_FILE
+export ARTDEKT_DIR
+export ARTDEKT_SKILLS_DIR
+export ARTDEKT_PLUGIN_FILE

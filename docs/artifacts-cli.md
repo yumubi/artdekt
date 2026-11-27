@@ -1,26 +1,26 @@
-# Anjian CLI
+# Artdekt CLI
 
 CLI 来自 `artifacts/` 的本地构建，未发布到 npm。以下命令从仓库根目录运行。
 
 ```bash
-node skills/artifacts/app/anjian.cjs --help
-node skills/artifacts/app/anjian.cjs start --project-dir /绝对路径/项目 --foreground --no-open --json
-node skills/artifacts/app/anjian.cjs check --project-dir /绝对路径/项目 --artifact document/design --json
-node skills/artifacts/app/anjian.cjs comment list --project-dir /绝对路径/项目 --artifact document/design --json
-node skills/artifacts/app/anjian.cjs stop --json
+node skills/artifacts/app/artdekt.cjs --help
+node skills/artifacts/app/artdekt.cjs start --project-dir /绝对路径/项目 --foreground --no-open --json
+node skills/artifacts/app/artdekt.cjs check --project-dir /绝对路径/项目 --artifact document/design --json
+node skills/artifacts/app/artdekt.cjs comment list --project-dir /绝对路径/项目 --artifact document/design --json
+node skills/artifacts/app/artdekt.cjs stop --json
 ```
 
 `start` 在本机服务中注册项目，`check` 检查作品，`comment` 读取和处理评论、选择与提交，`stop` 停止本机共享服务。具体参数以 `<command> --help` 为准。
 
-作品目录：`<项目>/.anjian/artifacts/`。服务状态：`~/.anjian/server/`，可由 `ANJIAN_SERVER_HOME` 修改。此目录与上游 Ryugi 的状态隔离。
+作品目录：`<项目>/.artdekt/artifacts/`。服务状态：`~/.artdekt/server/`，可由 `ARTDEKT_SERVER_HOME` 修改。此目录与上游 Ryugi 的状态隔离。
 
-在 Codex 或 Claude Code 的案间启动器中用 `start --project-dir <目录> --artifact <作品>`，成功打开后将该作品的本地反馈订阅到当前会话。订阅与 Hub 状态目录分开，启动器和监听器须使用相同的 `ANJIAN_RUNTIME_DIR`（如果配置了该变量），订阅索引按用户主目录解析相对路径。当嵌套宿主同时提供两种会话 ID 时，在启动器调用中设置 `ANJIAN_COMMENT_HOST=codex` 或 `ANJIAN_COMMENT_HOST=claude`，以选择实际接收会话。
+在 Codex 或 Claude Code 的Artdekt启动器中用 `start --project-dir <目录> --artifact <作品>`，成功打开后将该作品的本地反馈订阅到当前会话。订阅与 Hub 状态目录分开，启动器和监听器须使用相同的 `ARTDEKT_RUNTIME_DIR`（如果配置了该变量），订阅索引按用户主目录解析相对路径。当嵌套宿主同时提供两种会话 ID 时，在启动器调用中设置 `ARTDEKT_COMMENT_HOST=codex` 或 `ARTDEKT_COMMENT_HOST=claude`，以选择实际接收会话。
 
 ## 手机样机
 
-用 `anjian start --mockup --json --project-dir <项目> --artifact artboard/<作品>`
+用 `artdekt start --mockup --json --project-dir <项目> --artifact artboard/<作品>`
 启动本地评审。返回的 `mockupGuide` 包含设备尺寸、安全区和同组方案对比的引导。
-使用 `anjian skills get artifacts --reference phone-mockups.md` 可单独读取指南。
+使用 `artdekt skills get artifacts --reference phone-mockups.md` 可单独读取指南。
 
 ## 批注已读状态
 
@@ -36,8 +36,8 @@ Codex 和 Claude Code 的 `comment list` 使用当前会话的已读状态。其
 Agent 收到作品名和快照路径，可以读取点击时的选区、元素位置及预览版本。预览刷新、失焦切换到别的标签页或内容版本更新后，需要重新选择。发送提示表示快照已交给宿主队列或监听器。
 
 ```bash
-node skills/artifacts/app/anjian.cjs comment list --artifact document/design --session review-1 --peek --json > comments.json
-node skills/artifacts/app/anjian.cjs comment read --artifact document/design --snapshot comments.json --thread < 线程ID > --json
+node skills/artifacts/app/artdekt.cjs comment list --artifact document/design --session review-1 --peek --json > comments.json
+node skills/artifacts/app/artdekt.cjs comment read --artifact document/design --snapshot comments.json --thread < 线程ID > --json
 ```
 
 本项目不提供官方云登录、`publish`、云链接 `get`、自动发布配置或上游 `update` 命令。更新由用户从本项目源码构建并自行部署。
@@ -56,7 +56,7 @@ node skills/artifacts/app/anjian.cjs comment read --artifact document/design --s
       "category": "layout",
       "title": "长标题换行",
       "requirement": "390px 视口内长标题可换行，页面无横向滚动。",
-      "source": "引用卡片评审，案间 ArtifactReferenceCard.tsx"
+      "source": "引用卡片评审，Artdekt ArtifactReferenceCard.tsx"
     }
   ],
   "schema": 1,
@@ -65,9 +65,9 @@ node skills/artifacts/app/anjian.cjs comment read --artifact document/design --s
 ```
 
 ```bash
-anjian design-spec --input design.json
-anjian design-spec --input design.json --json
-anjian verify-report --input report.json --output .anjian/artifacts/document/review/doc.xml
+artdekt design-spec --input design.json
+artdekt design-spec --input design.json --json
+artdekt verify-report --input report.json --output .artdekt/artifacts/document/review/doc.xml
 ```
 
 将第一条命令生成的 XML 保存到规范文档。第二条命令给出精确的 `revision`，可用于验收报告。保留规范 JSON 和原始证据文件，避免修改过去的报告输入。更改规则时另存一份规范文件，保留规则 ID，并在新版的 `previous` 字段记录上一版摘要。
@@ -80,7 +80,7 @@ anjian verify-report --input report.json --output .anjian/artifacts/document/rev
 
 ## 确认设计批准
 
-在文档中用 `<ask approve="ship">` 标记批准题，`approve` 的值对应允许实施的选项 ID。其他选项会记录为需要修改。请明确选择并提交，案间会记录该决定对应的文档修订和批准人。
+在文档中用 `<ask approve="ship">` 标记批准题，`approve` 的值对应允许实施的选项 ID。其他选项会记录为需要修改。请明确选择并提交，Artdekt会记录该决定对应的文档修订和批准人。
 
 ```xml
 <ask key="implementation" prompt="是否批准实施这版设计？"
@@ -89,8 +89,8 @@ anjian verify-report --input report.json --output .anjian/artifacts/document/rev
 ```
 
 ```bash
-anjian approval --artifact "document/$DOCUMENT_ID" --json
-anjian approval --artifact "document/$DOCUMENT_ID" --require implementation --json
+artdekt approval --artifact "document/$DOCUMENT_ID" --json
+artdekt approval --artifact "document/$DOCUMENT_ID" --require implementation --json
 ```
 
 将浏览器文档地址的最后一段设为 `DOCUMENT_ID`。第一条命令显示当前修订和决定历史。实施前用第二条命令核对指定题目，只有当前修订获批才会返回退出码 0。自托管项目可将返回的修订同 `remote pull` 返回的修订核对。文档或随附资源变更后，需要对新修订重新作出决定。附件发生变化时，先在浏览器重新打开文档，确认加载的是新版附件。
@@ -98,9 +98,9 @@ anjian approval --artifact "document/$DOCUMENT_ID" --require implementation --js
 ## 查看人工改动与评审
 
 ```bash
-node skills/artifacts/app/anjian.cjs changes --project-dir /绝对路径/项目 --artifact document/design --versions --json
-node skills/artifacts/app/anjian.cjs changes --project-dir /绝对路径/项目 --artifact document/design --from "$START_VERSION" --to "$END_VERSION" --json
-node skills/artifacts/app/anjian.cjs review --project-dir /绝对路径/项目 --artifact artboard/design --json
+node skills/artifacts/app/artdekt.cjs changes --project-dir /绝对路径/项目 --artifact document/design --versions --json
+node skills/artifacts/app/artdekt.cjs changes --project-dir /绝对路径/项目 --artifact document/design --from "$START_VERSION" --to "$END_VERSION" --json
+node skills/artifacts/app/artdekt.cjs review --project-dir /绝对路径/项目 --artifact artboard/design --json
 ```
 
 从 `--versions` 的结果复制同一文档的版本标识。省略 `--to` 会查询到服务端记录的最新版本。结果包含 Loro 编辑者标识、已记录的时间、文档块和操作 ID。来源未知的记录另行计数，只有保留了历史的区间可查询。

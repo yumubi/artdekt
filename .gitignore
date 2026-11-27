@@ -2,7 +2,7 @@
 .private-journal/
 .claude/*
 !.claude/skills/
-.anjian/
+.artdekt/
 .artdekt/
 .DS_Store
 node_modules/
@@ -31,4 +31,4 @@ skills/artifacts/app/cli.cjs
 verification/
 
 # Exported only from a checked clean release checkout for Docker builds.
-.anjian-build.json
+.artdekt-build.json

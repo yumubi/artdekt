@@ -11,13 +11,13 @@ source "$SCRIPT_DIR/setup.sh"
 trap cleanup_test_env EXIT
 
 run_present_file_check() {
-  node "$SCRIPT_DIR/test-bootstrap-caching.mjs" "$ANJIAN_PLUGIN_FILE" present
+  node "$SCRIPT_DIR/test-bootstrap-caching.mjs" "$ARTDEKT_PLUGIN_FILE" present
 }
 
 run_missing_file_check() {
-  mv "$ANJIAN_SKILLS_DIR/using-anjian/SKILL.md" "$TEST_HOME/using-anjian.SKILL.md.bak"
+  mv "$ARTDEKT_SKILLS_DIR/using-artdekt/SKILL.md" "$TEST_HOME/using-artdekt.SKILL.md.bak"
 
-  node "$SCRIPT_DIR/test-bootstrap-caching.mjs" "$ANJIAN_PLUGIN_FILE" missing
+  node "$SCRIPT_DIR/test-bootstrap-caching.mjs" "$ARTDEKT_PLUGIN_FILE" missing
 }
 
 echo "Test 1: Caches bootstrap after the first successful transform..."

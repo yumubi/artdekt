@@ -25,18 +25,18 @@ When a skill mentions "your instructions file," on Hermes Agent this is **`AGENT
 ## Invoking a skill
 
 Hermes Agent has a `skills` toolset with `skill_view` and `skills_list` tools.
-To invoke a anjian skill, use:
+To invoke a artdekt skill, use:
 
 ```
 skill_view("brainstorming")
 skill_view("test-driven-development")
 ```
 
-If `skill_view` cannot find a anjian skill (it may not appear in the catalog
+If `skill_view` cannot find a artdekt skill (it may not appear in the catalog
 until the plugin fully registers it), fall back to reading the SKILL.md directly:
 
 ```
-read_file(path="~/.hermes/plugins/anjian/skills/<skill-name>/SKILL.md")
+read_file(path="~/.hermes/plugins/artdekt/skills/<skill-name>/SKILL.md")
 ```
 
 This fallback is the same mechanism used by other harnesses without native skill loading.

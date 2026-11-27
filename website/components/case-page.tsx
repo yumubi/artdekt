@@ -10,8 +10,8 @@ export function caseMetadata(locale: Locale) {
     title: locale === 'zh' ? '用画板批注改设计稿' : 'Iterating on designs with artboard comments',
     description:
       locale === 'zh'
-        ? '看看我们怎么用案间的画板批注，直接驱动 Agent 修改这个文档站的设计。'
-        : 'How we designed this docs site by pinning comments on an Anjian artboard for our Agent.',
+        ? '看看我们怎么用Artdekt的画板批注，直接驱动 Agent 修改这个文档站的设计。'
+        : 'How we designed this docs site by pinning comments on an Artdekt artboard for our Agent.',
   };
 }
 export function UseCasesPage({ locale }: { locale: Locale }) {
@@ -32,7 +32,7 @@ export function UseCasesPage({ locale }: { locale: Locale }) {
       <p className="lead">
         {locale === 'zh'
           ? '你现在看到的文档站就是这么做出来的：先让 Agent 出一版画板，我们在浏览器里圈出要改的地方，再把链接丢回会话让它逐条改完。'
-          : 'This docs site itself was designed in Anjian: our Agent generated an artboard, we pinned comments directly on the spots we wanted changed, and handed the link back for the next pass.'}
+          : 'This docs site itself was designed in Artdekt: our Agent generated an artboard, we pinned comments directly on the spots we wanted changed, and handed the link back for the next pass.'}
       </p>
       <ol aria-label={locale === 'zh' ? '协作步骤' : 'Workflow steps'} className="flow">
         {[
@@ -58,12 +58,12 @@ export function UseCasesPage({ locale }: { locale: Locale }) {
                 : 'Icon too small, copy too wordy, layout off? Click the exact element and leave a note—no screenshots or vague descriptions needed.',
             alt:
               locale === 'zh'
-                ? '案间设计画板右侧的四条评论，分别指出搜索图标、顶栏图标、多余文字和首页排版问题。'
-                : 'Four pinned comments on the Anjian design calling out search visibility, icon size, copy, and layout tweaks.',
+                ? 'Artdekt设计画板右侧的四条评论，分别指出搜索图标、顶栏图标、多余文字和首页排版问题。'
+                : 'Four pinned comments on the Artdekt design calling out search visibility, icon size, copy, and layout tweaks.',
             caption:
               locale === 'zh'
-                ? '在案间画板上留下的 4 条具体修改意见。'
-                : 'Four pinned comments on the docs site design in Anjian.',
+                ? '在Artdekt画板上留下的 4 条具体修改意见。'
+                : 'Four pinned comments on the docs site design in Artdekt.',
           },
           {
             image: 'agent-feedback.png',

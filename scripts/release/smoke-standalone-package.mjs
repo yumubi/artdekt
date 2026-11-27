@@ -8,22 +8,22 @@ import { hashFile } from './build-info.mjs';
 
 const [archive, expectedSha, expectedArch, mode] = process.argv.slice(2);
 const name = path.basename(archive ?? '');
-assert.match(name, /^anjian-v[^/]+-(darwin|linux)-(arm64|x64)\.(?:tar\.gz|dmg)$/);
+assert.match(name, /^artdekt-v[^/]+-(darwin|linux)-(arm64|x64)\.(?:tar\.gz|dmg)$/);
 const image = name.endsWith('.dmg');
 assert.ok(!image || process.platform === 'darwin');
 assert.ok(mode === undefined || (image && mode === '--notarized'));
 assert.equal(fs.readFileSync(`${archive}.sha256`, 'utf8').trim(), `${hashFile(archive)}  ${name}`);
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anjian-install-'));
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-install-'));
 const installed = path.join(directory, image ? 'mounted image' : name.slice(0, -7));
-const launcher = path.join(installed, 'anjian');
+const launcher = path.join(installed, 'artdekt');
 const project = path.join(directory, 'Example project');
 const state = path.join(directory, 'server');
 const essentialCommands = path.join(directory, 'bin');
 const env = {
   PATH: essentialCommands,
   HOME: directory,
-  ANJIAN_SERVER_HOME: state,
-  ANJIAN_CLIENT_HOME: path.join(directory, 'cli-client'),
+  ARTDEKT_SERVER_HOME: state,
+  ARTDEKT_CLIENT_HOME: path.join(directory, 'cli-client'),
 };
 const run = (command, args) =>
   execFileSync(command, args, {
@@ -32,7 +32,7 @@ const run = (command, args) =>
     encoding: 'utf8',
     timeout: 30000,
   });
-const anjian = (...args) =>
+const artdekt = (...args) =>
   JSON.parse(
     run(launcher, [...args, '--json'])
       .trim()
@@ -83,10 +83,10 @@ try {
     metadata.node,
   );
   assert.ok(!fs.existsSync(path.join(installed, 'node_modules')));
-  for (const file of ['Node.js.txt', 'Anjian-AGPL-3.0.txt', 'Anjian-MIT.txt'])
+  for (const file of ['Node.js.txt', 'Artdekt-AGPL-3.0.txt', 'Artdekt-MIT.txt'])
     assert.ok(fs.statSync(path.join(installed, 'licenses', file)).size > 0);
 
-  const version = anjian('version');
+  const version = artdekt('version');
   assert.deepEqual(version, {
     type: 'cli-version',
     version: metadata.version,
@@ -94,11 +94,11 @@ try {
     state: 'clean',
   });
   assert.match(run(launcher, ['skills', 'get', 'artifacts']), /artifacts/i);
-  const work = path.join(project, '.anjian/artifacts/html/smoke');
+  const work = path.join(project, '.artdekt/artifacts/html/smoke');
   fs.mkdirSync(work, { recursive: true });
   const source = path.join(work, 'index.html');
-  fs.writeFileSync(source, '<!doctype html><p>Anjian standalone package smoke</p>');
-  const started = anjian(
+  fs.writeFileSync(source, '<!doctype html><p>Artdekt standalone package smoke</p>');
+  const started = artdekt(
     'start',
     '--project-dir',
     project,
@@ -118,13 +118,13 @@ try {
   const page = await fetch(started.link, { signal: AbortSignal.timeout(5000) });
   assert.equal(page.status, 200);
   assert.match(await page.text(), /<script[^>]+src=/);
-  assert.equal(anjian('stop').status, 'stopped');
+  assert.equal(artdekt('stop').status, 'stopped');
   await assert.rejects(fetch(base, { signal: AbortSignal.timeout(3000) }));
-  assert.match(fs.readFileSync(source, 'utf8'), /Anjian standalone package smoke/);
+  assert.match(fs.readFileSync(source, 'utf8'), /Artdekt standalone package smoke/);
   console.info(`Verified ${name} with no Node.js or pnpm on PATH.`);
 } finally {
   try {
-    if (fs.existsSync(path.join(state, 'server.pid'))) anjian('stop');
+    if (fs.existsSync(path.join(state, 'server.pid'))) artdekt('stop');
   } finally {
     if (mounted) run('/usr/bin/hdiutil', ['detach', '-quiet', installed]);
     fs.rmSync(directory, { recursive: true, force: true });

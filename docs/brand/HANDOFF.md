@@ -37,29 +37,29 @@
 
 | 文件                               | 用途                                       |
 | ---------------------------------- | ------------------------------------------ |
-| `docs/brand/anjian.svg`            | 浅色底板图标：favicon、插件 logo           |
-| `docs/brand/anjian-dark.svg`       | 深色底板图标：深色主题下的文档站顶栏与页脚 |
-| `docs/brand/anjian-mark.svg`       | 单色 currentColor 版（含遮罩）             |
-| `docs/brand/anjian-mark-color.svg` | 无底板彩色版，批注针为白色                 |
+| `docs/brand/artdekt.svg`            | 浅色底板图标：favicon、插件 logo           |
+| `docs/brand/artdekt-dark.svg`       | 深色底板图标：深色主题下的文档站顶栏与页脚 |
+| `docs/brand/artdekt-mark.svg`       | 单色 currentColor 版（含遮罩）             |
+| `docs/brand/artdekt-mark-color.svg` | 无底板彩色版，批注针为白色                 |
 | `docs/brand/app-icon.svg`          | 512px 应用图标，由此导出 PNG               |
 
 ### 需要替换的地方
 
 | 位置                                             | 改法                                                                                                           |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `artifacts/src/shared/brand.ts`                  | `ANJIAN_MARK_BODY` 换成单色版内容。遮罩 id 在同一文档内必须唯一，所以把常量改成函数，例如 `anjianMarkBody(id)` |
-| `artifacts/src/viewer/components/AnjianMark.tsx` | 用 `useId()` 生成 id 后传入，避免一页里多个标志共用同一遮罩 id                                                 |
+| `artifacts/src/shared/brand.ts`                  | `ARTDEKT_MARK_BODY` 换成单色版内容。遮罩 id 在同一文档内必须唯一，所以把常量改成函数，例如 `artdektMarkBody(id)` |
+| `artifacts/src/viewer/components/ArtdektMark.tsx` | 用 `useId()` 生成 id 后传入，避免一页里多个标志共用同一遮罩 id                                                 |
 | `artifacts/src/viewer/share/SharePage.tsx`       | 同上，传入唯一 id                                                                                              |
 | `artifacts/src/server/browser-auth.ts`           | 登录页只有一个标志，用固定 id 即可                                                                             |
-| `artifacts/public/anjian.svg`                    | 换成 `docs/brand/anjian.svg`（被 `artifacts/index.html` 用作 favicon）                                         |
-| `assets/anjian.svg`                              | 换成 `docs/brand/anjian.svg`（被 `.codex-plugin/plugin.json`、`.antigravity-plugin/plugin.json` 引用）         |
+| `artifacts/public/artdekt.svg`                    | 换成 `docs/brand/artdekt.svg`（被 `artifacts/index.html` 用作 favicon）                                         |
+| `assets/artdekt.svg`                              | 换成 `docs/brand/artdekt.svg`（被 `.codex-plugin/plugin.json`、`.antigravity-plugin/plugin.json` 引用）         |
 | `assets/app-icon.svg` 与 `assets/app-icon.png`   | 用 `docs/brand/app-icon.svg` 替换，并导出 512×512 PNG                                                          |
-| `assets/anjian-small.svg`                        | 若存在则一并替换；之后运行 `scripts/render-antigravity-logo.sh` 重新导出                                       |
-| `website/public/anjian.svg`                      | 换成 `docs/brand/anjian.svg`（文档站 favicon 与顶栏）                                                          |
+| `assets/artdekt-small.svg`                        | 若存在则一并替换；之后运行 `scripts/render-antigravity-logo.sh` 重新导出                                       |
+| `website/public/artdekt.svg`                      | 换成 `docs/brand/artdekt.svg`（文档站 favicon 与顶栏）                                                          |
 
 不要改：`assets/logo/ryugi*` 与 Ryugi 来源记录（`AGENTS.md` 要求保留）、按作品类型切换的 favicon（`useTypeFavicon`、`shared/type-icons`，它们是作品类型图标，不是品牌标志）。
 
-验证：`artifacts/test/server.test.ts` 断言 `href="/anjian.svg"`，路径不变就不受影响。另外要检查：同一页面出现多个标志时，每个的批注针都是镂空的；单色版在深浅顶栏上都清楚；16px favicon 能辨认。
+验证：`artifacts/test/server.test.ts` 断言 `href="/artdekt.svg"`，路径不变就不受影响。另外要检查：同一页面出现多个标志时，每个的批注针都是镂空的；单色版在深浅顶栏上都清楚；16px favicon 能辨认。
 
 ## 2. 文档站视觉打磨（`website/`，Fumadocs）
 
@@ -81,7 +81,7 @@
 
 **顶栏（64px，手机 56px）**
 
-- 左侧：标志 28px、「案间」、「文档」胶囊标签
+- 左侧：标志 28px、「Artdekt」、「文档」胶囊标签
 - 导航「使用指南 / 自托管 / 使用案例」，当前项用浅底高亮
 - 右侧：搜索框（240×38，带 ⌘K 提示）、主题切换、GitHub 图标。手机只保留搜索和菜单图标
 
@@ -90,7 +90,7 @@
 - Hero：左边标题与两个按钮（主按钮「开始本机使用」、次按钮「了解全部功能」）；右边 540×420 的工作台示意，手机上等比缩到 0.648
 - 「你想从哪里开始？」：三张卡片，每张有图标块、标题、说明和底部链接。手机改成横排，右侧一个箭头
 - 「三种作品，同一套批注」：三张卡片，上方是画板、文档、HTML 的小插画。手机不显示插画
-- 页脚：「案间 · AGPL-3.0 开源」，右侧 GitHub 与「开源与许可」
+- 页脚：「Artdekt · AGPL-3.0 开源」，右侧 GitHub 与「开源与许可」
 
 **阅读页（三栏：264 / 正文 ≤ 800 / 236）**
 
@@ -110,7 +110,7 @@
 - 两张截图卡片，每张有步骤标签、标题、说明、带 1px 描边的截图和图注
 - 底部一条说明，带「查看公开作品」按钮
 
-文档站标志按主题切换：浅色用 `anjian.svg`，深色用 `anjian-dark.svg` 并加上述描边（Fumadocs 可用 `.dark` 类切换图片，或改成内联 SVG）。favicon 固定用浅色版。
+文档站标志按主题切换：浅色用 `artdekt.svg`，深色用 `artdekt-dark.svg` 并加上述描边（Fumadocs 可用 `.dark` 类切换图片，或改成内联 SVG）。favicon 固定用浅色版。
 
 ## 未完成与限制
 

@@ -39,12 +39,12 @@ export function Header({ locale }: { locale: Locale }) {
   return (
     <header className="site-header">
       <Link
-        aria-label={locale === 'zh' ? '案间文档首页' : 'Anjian documentation home'}
+        aria-label={locale === 'zh' ? 'Artdekt文档首页' : 'Artdekt documentation home'}
         className="brand"
         href={localePath('/', locale)}
       >
         <BrandLogo />
-        {locale === 'zh' ? '案间' : 'Anjian'}
+        {locale === 'zh' ? 'Artdekt' : 'Artdekt'}
       </Link>
       <nav aria-label={locale === 'zh' ? '主导航' : 'Main navigation'} className="site-nav">
         {links.map((link) => (

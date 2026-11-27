@@ -18,7 +18,7 @@ fail() {
 
 expect_root() {
   local description="$1" dir="$2" want="$3" got
-  got="$(anjian_project_root "$dir")"
+  got="$(artdekt_project_root "$dir")"
   if [ "$got" = "$want" ]; then pass "$description"; else
     fail "$description"
     echo "    want: $want"
@@ -33,7 +33,7 @@ mkdir -p "$base/.git" "$base/packages/app/src"
 expect_root "a subdirectory of a git repository resolves to the repository root" "$base/packages/app/src" "$base"
 
 base="$TEST_ROOT/saved"
-mkdir -p "$base/.git" "$base/packages/app/.anjian/artifacts" "$base/packages/app/src"
+mkdir -p "$base/.git" "$base/packages/app/.artdekt/artifacts" "$base/packages/app/src"
 expect_root "the nearest directory with saved artifacts wins below the repository root" "$base/packages/app/src" "$base/packages/app"
 
 base="$TEST_ROOT/worktree"
@@ -42,11 +42,11 @@ printf 'gitdir: ../../.git/worktrees/feature\n' > "$base/worktrees/feature/.git"
 expect_root "a git worktree, whose .git is a file, is its own project" "$base/worktrees/feature/src" "$base/worktrees/feature"
 
 base="$TEST_ROOT/loose"
-mkdir -p "$base/.anjian/artifacts" "$base/dir"
+mkdir -p "$base/.artdekt/artifacts" "$base/dir"
 expect_root "outside any git repository the directory itself is the project" "$base/dir" "$base/dir"
 
 base="$TEST_ROOT/above"
-mkdir -p "$base/.anjian/artifacts" "$base/repo/.git" "$base/repo/src"
+mkdir -p "$base/.artdekt/artifacts" "$base/repo/.git" "$base/repo/src"
 expect_root "saved artifacts above the repository root are ignored" "$base/repo/src" "$base/repo"
 
 ln -s "$TEST_ROOT/repo/packages" "$TEST_ROOT/link"
@@ -54,17 +54,17 @@ expect_root "a symlinked directory resolves through its real path" "$TEST_ROOT/l
 
 home="$TEST_ROOT/home"
 mkdir -p "$home/.git" "$home/Desktop/demo"
-got="$(HOME="$home" anjian_project_root "$home/Desktop/demo")"
+got="$(HOME="$home" artdekt_project_root "$home/Desktop/demo")"
 if [ "$got" = "$home/Desktop/demo" ]; then pass "a home directory that is a git repository does not swallow the folders under it"; else
   fail "a home directory that is a git repository does not swallow the folders under it"
   echo "    got: $got"
 fi
-got="$(HOME="$home" anjian_project_root "$home")"
+got="$(HOME="$home" artdekt_project_root "$home")"
 if [ "$got" = "$home" ]; then pass "the home directory itself still resolves to itself"; else fail "the home directory itself still resolves to itself"; fi
 
 (
   set +e
-  PATH='' anjian_project_root "$TEST_ROOT/loose/dir" > "$TEST_ROOT/empty-path" 2> /dev/null
+  PATH='' artdekt_project_root "$TEST_ROOT/loose/dir" > "$TEST_ROOT/empty-path" 2> /dev/null
 ) &
 walker=$!
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
@@ -84,7 +84,7 @@ fi
 mkdir -p "$TEST_ROOT/bin"
 printf '#!/usr/bin/env bash\n[ "$1" = -m ] && printf "C:%%s\\n" "$2"\n' > "$TEST_ROOT/bin/cygpath"
 chmod +x "$TEST_ROOT/bin/cygpath"
-got="$(PATH="$TEST_ROOT/bin:$PATH" anjian_project_root "$TEST_ROOT/repo/packages/app/src")"
+got="$(PATH="$TEST_ROOT/bin:$PATH" artdekt_project_root "$TEST_ROOT/repo/packages/app/src")"
 if [ "$got" = "C:$TEST_ROOT/repo" ]; then pass "gives native node a Windows path under Git Bash"; else
   fail "gives native node a Windows path under Git Bash"
   echo "    got: $got"

@@ -5,7 +5,7 @@ export function parseNotes(text, strict = false) {
   const notes = { zh: [], en: [] };
   const blocks = [
     ...text.matchAll(
-      /<!-- anjian:zh -->([\s\S]*?)<!-- anjian:en -->([\s\S]*?)<!-- anjian:end -->/g,
+      /<!-- artdekt:zh -->([\s\S]*?)<!-- artdekt:en -->([\s\S]*?)<!-- artdekt:end -->/g,
     ),
   ];
   for (const match of blocks) {
@@ -19,7 +19,7 @@ export function parseNotes(text, strict = false) {
   }
   if (strict && (!blocks.length || !notes.zh.length || !notes.en.length)) {
     throw new Error(
-      'Each changeset requires Chinese and English notes with anjian language markers',
+      'Each changeset requires Chinese and English notes with artdekt language markers',
     );
   }
   return { zh: notes.zh.join('\n\n'), en: notes.en.join('\n\n') };
@@ -39,5 +39,5 @@ export function currentNotes(root, version) {
 
 export function releaseBody(version, notes) {
   if (!notes.zh || !notes.en) throw new Error(`Release ${version} requires both languages`);
-  return `# Anjian ${version}\n\n## 中文\n\n${notes.zh}\n\n## English\n\n${notes.en}\n`;
+  return `# Artdekt ${version}\n\n## 中文\n\n${notes.zh}\n\n## English\n\n${notes.en}\n`;
 }

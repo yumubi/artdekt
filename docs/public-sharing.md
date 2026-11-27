@@ -22,7 +22,7 @@ HTML、画板和文档动态块使用隔离预览地址与沙盒。公开预览�
 
 ## 当前存储与限制
 
-本版分享由统一 Hub 提供。快照位于 `ANJIAN_SERVER_HOME/shares`，标准容器对应 `/data/server/shares`；原作品仍在 `/data/project/.anjian/artifacts`。二者都需要持久化和备份。目前没有 S3 或成员数据库接入。
+本版分享由统一 Hub 提供。快照位于 `ARTDEKT_SERVER_HOME/shares`，标准容器对应 `/data/server/shares`；原作品仍在 `/data/project/.artdekt/artifacts`。二者都需要持久化和备份。目前没有 S3 或成员数据库接入。
 
 沿用作品传输限制：单份快照最多 32 MiB、1,000 个源文件；共享快照索引默认总预算 512 MiB。更新时会短暂同时保留旧、新快照，成功切换后清理旧副本。关闭分享清理对应快照；过期快照在后续发布时清理。
 

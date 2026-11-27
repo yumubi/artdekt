@@ -26,14 +26,14 @@
 
 独立 Agent `agent_skill_baseline` 仅阅读原 AGENTS.md、Skill 和 document.md 后，给出的流程为 `start → comment list → 编辑 → check → reply/resolve`，遗漏 remote status、pull、push。
 
-原文证据：“Their edits and yours merge live” 暗示文件实时同步；“Every artifacts command goes through ... app/anjian.cjs” 未说明已有绑定包装器。Agent 明确报告“没有定义远端状态查询、pull、push 或上传命令”，也找不到 watch 的唤醒边界、凭证位置和新机器授权步骤。
+原文证据：“Their edits and yours merge live” 暗示文件实时同步；“Every artifacts command goes through ... app/artdekt.cjs” 未说明已有绑定包装器。Agent 明确报告“没有定义远端状态查询、pull、push 或上传命令”，也找不到 watch 的唤醒边界、凭证位置和新机器授权步骤。
 
 修改范围：Skill 增加远程模式分流及 bundled remote.md；三种作品参考明确远程规则优先；仓库 AGENTS.md 与安装文档提供发现入口；当前工作区另有不含秘密的本机 AGENTS.md，指向已有包装器，未修改全局 Agent 配置。
 
 ## 主代理命令核验
 
 - 本地构建 CLI 的 push、comment reply、remote --help 与指引参数一致。
-- 按工作区入口实际执行 `bash .anjian-e2e/anjian remote status --json` 成功，返回目标 origin 与 projectId。
+- 按工作区入口实际执行 `bash .artdekt-e2e/artdekt remote status --json` 成功，返回目标 origin 与 projectId。
 - `comment list --artifact document/e2e-remote --all --json` 读取到线上已有批注及 Agent 回复；未执行写操作。
 - Skill 与安装文档的本地链接均存在，frontmatter 431 字符，git diff --check 通过。新文档只引用配置路径，不包含 token、访问 key 或带 key 的真实 URL。
 

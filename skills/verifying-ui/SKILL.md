@@ -11,7 +11,7 @@ browser measurement, a passing test, a glance at a screenshot, the project's
 own app-checking skill — is not the verdict. The work is done when every
 verify group on the page is passed.
 
-**REQUIRED BACKGROUND:** anjian:artifacts — its `artboard.md` covers image and
+**REQUIRED BACKGROUND:** artdekt:artifacts — its `artboard.md` covers image and
 video boards, verify groups and reading verdicts.
 
 Work with no visible change skips this skill: logic already proven by tests,
@@ -75,11 +75,11 @@ On their next message, run `comment list` and read `groups`.
 - `reject`: read the reason and any pins on its boards, and fix it inside
   that group:
   - Behaviour or state (wrong content, a disabled control, a broken flow):
-    under anjian:test-driven-development.
+    under artdekt:test-driven-development.
   - Look only (layout, spacing, color, type): the rejected screenshot is
     the failing reproduction and the new screenshot is the check.
   - One commit per fix; exploratory work stays uncommitted, as
-    anjian:executing-specs says.
+    artdekt:executing-specs says.
   - Replace the evidence (same file, or add a board to the group), reply on
     the reject thread with what changed and the commit, and leave the
     thread open.

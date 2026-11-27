@@ -23,9 +23,9 @@ description: 看技术方案、划词评论、直接改字，还能随时对比�
 
 ## 给 Agent 的文件约定 [#文档源文件]
 
-文档位于 `.anjian/artifacts/document/<id>/`（`doc.xml` LiteXML + `assets/`）。让 Agent 用 CLI 读取完整指引（配置见 [批注与 Agent](/zh/docs/agent)），编辑前先拉取最新内容并保留已有块 ID：
+文档位于 `.artdekt/artifacts/document/<id>/`（`doc.xml` LiteXML + `assets/`）。让 Agent 用 CLI 读取完整指引（配置见 [批注与 Agent](/zh/docs/agent)），编辑前先拉取最新内容并保留已有块 ID：
 
 ```bash
-anjian skills get artifacts
-anjian skills get artifacts --reference document.md
+artdekt skills get artifacts
+artdekt skills get artifacts --reference document.md
 ```

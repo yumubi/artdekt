@@ -11,8 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../..');
 const packageJsonPath = resolve(repoRoot, 'package.json');
-const extensionPath = resolve(repoRoot, '.pi/extensions/anjian.ts');
-const piToolsPath = resolve(repoRoot, 'skills/using-anjian/references/pi-tools.md');
+const extensionPath = resolve(repoRoot, '.pi/extensions/artdekt.ts');
+const piToolsPath = resolve(repoRoot, 'skills/using-artdekt/references/pi-tools.md');
 
 async function readPackageJson() {
   return JSON.parse(await readFile(packageJsonPath, 'utf8'));
@@ -60,16 +60,16 @@ function textOf(message) {
 test('package.json declares a pi package with skills and extension resources', async () => {
   const pkg = await readPackageJson();
 
-  assert.equal(pkg.name, 'anjian-workflow');
+  assert.equal(pkg.name, 'artdekt');
   assert.ok(pkg.keywords.includes('pi-package'));
   assert.deepEqual(pkg.pi.skills, ['./skills']);
-  assert.deepEqual(pkg.pi.extensions, ['./.pi/extensions/anjian.ts']);
+  assert.deepEqual(pkg.pi.extensions, ['./.pi/extensions/artdekt.ts']);
 });
 
 test('extension leaves package skill discovery to Pi and registers lifecycle hooks', async () => {
   const { handlers, commands, tools } = await loadExtension();
-  assert.ok(commands.has('anjian-open'));
-  assert.ok(tools.has('anjian_open'));
+  assert.ok(commands.has('artdekt-open'));
+  assert.ok(tools.has('artdekt_open'));
 
   assert.equal(
     (handlers.get('resources_discover') ?? []).length,
@@ -115,7 +115,7 @@ test('startup context injects the bootstrap as one user message until agent_end'
 
   assert.equal(result.messages.length, 2);
   assert.equal(result.messages[0].role, 'user');
-  assert.match(textOf(result.messages[0]), /You have Anjian/);
+  assert.match(textOf(result.messages[0]), /You have Artdekt/);
   assert.match(textOf(result.messages[0]), /Pi tool mapping/);
   assert.equal(result.messages[1], originalMessages[0]);
 
@@ -124,7 +124,7 @@ test('startup context injects the bootstrap as one user message until agent_end'
     {},
   );
   assert.equal(repeatedProviderRequest.messages.length, 2);
-  assert.match(textOf(repeatedProviderRequest.messages[0]), /You have Anjian/);
+  assert.match(textOf(repeatedProviderRequest.messages[0]), /You have Artdekt/);
 
   const alreadyInjected = await context({ type: 'context', messages: result.messages }, {});
   assert.equal(alreadyInjected, undefined, 'bootstrap should not duplicate when already present');
@@ -153,7 +153,7 @@ test('session_compact injects bootstrap after compaction summaries, not before c
   assert.equal(result.messages.length, 3);
   assert.equal(result.messages[0], summary);
   assert.equal(result.messages[1].role, 'user');
-  assert.match(textOf(result.messages[1]), /You have Anjian/);
+  assert.match(textOf(result.messages[1]), /You have Artdekt/);
   assert.equal(result.messages[2], user);
 });
 
@@ -176,12 +176,12 @@ test('pi tools reference documents pi-specific mappings', async () => {
 });
 
 test('removes a branch subscription and acknowledges only its own persisted notice', async (t) => {
-  const project = await mkdtemp(resolve(tmpdir(), 'anjian-pi-branch-'));
+  const project = await mkdtemp(resolve(tmpdir(), 'artdekt-pi-branch-'));
   t.after(() => rm(project, { force: true, recursive: true }));
   let branch = [
     {
       type: 'custom',
-      customType: 'anjian-opened-artifact',
+      customType: 'artdekt-opened-artifact',
       data: { project, artifact: 'document/plan' },
     },
   ];
@@ -198,13 +198,13 @@ test('removes a branch subscription and acknowledges only its own persisted noti
   await firstHandler(handlers, 'session_start')({}, ctx);
   const heartbeat = resolve(
     project,
-    '.anjian/artifacts/.state/pi-comment-watch/opened/document/plan/branch-session.alive',
+    '.artdekt/artifacts/.state/pi-comment-watch/opened/document/plan/branch-session.alive',
   );
   assert.ok(existsSync(heartbeat));
   branch = [];
   await firstHandler(handlers, 'session_tree')({}, ctx);
   assert.equal(existsSync(heartbeat), false);
-  const artifact = resolve(project, '.anjian/artifacts/document/plan');
+  const artifact = resolve(project, '.artdekt/artifacts/document/plan');
   await mkdir(artifact, { recursive: true });
   async function feedback(id) {
     await writeFile(
@@ -224,7 +224,7 @@ test('removes a branch subscription and acknowledges only its own persisted noti
   branch = [
     {
       type: 'custom',
-      customType: 'anjian-opened-artifact',
+      customType: 'artdekt-opened-artifact',
       data: { project, artifact: 'document/plan' },
     },
   ];
@@ -246,20 +246,20 @@ test('removes a branch subscription and acknowledges only its own persisted noti
 });
 
 test('Pi receipts leave inherited host subscriptions alone while ordinary explicit receipts still register', async (t) => {
-  const root = await mkdtemp(resolve(tmpdir(), 'anjian-pi-launcher-'));
+  const root = await mkdtemp(resolve(tmpdir(), 'artdekt-pi-launcher-'));
   t.after(() => rm(root, { force: true, recursive: true }));
-  for (const file of ['anjian.cjs', 'comment-subscriptions.cjs'])
+  for (const file of ['artdekt.cjs', 'comment-subscriptions.cjs'])
     await copyFile(resolve(repoRoot, 'skills/artifacts/app', file), resolve(root, file));
   await writeFile(resolve(root, 'cli.cjs'), '');
   const codex = '12345678-1111-4444-a111-abcdefabcdef';
-  const subscribed = resolve(root, '.anjian/artifacts/.state/codex-comment-watch', `${codex}.json`);
-  const env = { ...process.env, ANJIAN_ARTIFACTS_OWNER: '2', CODEX_THREAD_ID: codex };
+  const subscribed = resolve(root, '.artdekt/artifacts/.state/codex-comment-watch', `${codex}.json`);
+  const env = { ...process.env, ARTDEKT_ARTIFACTS_OWNER: '2', CODEX_THREAD_ID: codex };
   delete env.CLAUDE_CODE_SESSION_ID;
   const read = (session) =>
     spawnSync(
       process.execPath,
       [
-        resolve(root, 'anjian.cjs'),
+        resolve(root, 'artdekt.cjs'),
         'comment',
         'list',
         '--session',
@@ -278,10 +278,10 @@ test('Pi receipts leave inherited host subscriptions alone while ordinary explic
 });
 
 test('an embedded runtime uses Node on PATH instead of relaunching the host', async (t) => {
-  const root = await mkdtemp(resolve(tmpdir(), 'anjian-embedded-host-'));
+  const root = await mkdtemp(resolve(tmpdir(), 'artdekt-embedded-host-'));
   t.after(() => rm(root, { force: true, recursive: true }));
-  const launcher = resolve(root, 'anjian.cjs');
-  await copyFile(resolve(repoRoot, 'skills/artifacts/app/anjian.cjs'), launcher);
+  const launcher = resolve(root, 'artdekt.cjs');
+  await copyFile(resolve(repoRoot, 'skills/artifacts/app/artdekt.cjs'), launcher);
   await writeFile(resolve(root, 'cli.cjs'), 'process.stdout.write("CLI reached");');
   const embeddedHost = resolve(root, 'embedded-host');
   const result = spawnSync(

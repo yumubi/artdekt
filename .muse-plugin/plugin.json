@@ -26,8 +26,8 @@
         "path": "skills/using-git-worktrees/SKILL.md"
       },
       {
-        "id": "using-anjian",
-        "path": "skills/using-anjian/SKILL.md"
+        "id": "using-artdekt",
+        "path": "skills/using-artdekt/SKILL.md"
       },
       {
         "id": "verifying-ui",
@@ -54,8 +54,8 @@
     "manifestDir": ".muse-plugin"
   },
   "description": "Core skills library for Muse: TDD, debugging, collaboration patterns, and proven techniques",
-  "displayName": "Anjian",
-  "name": "anjian",
+  "displayName": "Artdekt",
+  "name": "artdekt",
   "schemaVersion": 1,
   "version": "0.18.23"
 }

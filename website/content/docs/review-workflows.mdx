@@ -5,7 +5,7 @@ description: 从白板、幻灯片和分镜开始，完成一轮文档评审与 
 
 ## 先看版本
 
-以下流程需要运行包含 [Ryugi 同步批次](https://github.com/yusixian/anjian/pull/81)及下方补充功能的案间构建。[正式更新记录](/docs/updates)随发行版更新。自托管实例和本机 CLI 分别升级，源码构建步骤见[本机安装与启动](/docs/local)。
+以下流程需要运行包含 [Ryugi 同步批次](https://github.com/yusixian/anjian/pull/81)及下方补充功能的Artdekt构建。[正式更新记录](/docs/updates)随发行版更新。自托管实例和本机 CLI 分别升级，源码构建步骤见[本机安装与启动](/docs/local)。
 
 ## 白板
 
@@ -27,7 +27,7 @@ description: 从白板、幻灯片和分镜开始，完成一轮文档评审与 
 2. 点选片段，在「属性」里调整时间线起点、素材入点和时长。保存新片段后，可以给它添加批注。
 3. 点「生成成片」或「保存并生成成片」，在「成片预览」确认画面和声音，再点「下载 MP4」。
 
-分镜由运行案间服务的机器渲染。本机源码和 macOS 安装包需要该机器提供 `ffmpeg` 和 `ffprobe`。案间的自托管 Docker 镜像已内置这两个工具。可将下载的 MP4 发给别人。
+分镜由运行Artdekt服务的机器渲染。本机源码和 macOS 安装包需要该机器提供 `ffmpeg` 和 `ffprobe`。Artdekt的自托管 Docker 镜像已内置这两个工具。可将下载的 MP4 发给别人。
 
 ## 恢复批注
 
@@ -48,31 +48,31 @@ description: 从白板、幻灯片和分镜开始，完成一轮文档评审与 
 
 可以把这句直接发给 Agent：
 
-> 在案间新建一份评审文档，引用我的设计画板和演示分镜。在文档里问我选哪个方案，并加一题确认是否批准这版设计实施。把浏览器链接发给我。
+> 在Artdekt新建一份评审文档，引用我的设计画板和演示分镜。在文档里问我选哪个方案，并加一题确认是否批准这版设计实施。把浏览器链接发给我。
 
-`anjian` 指本机构建的 CLI 或项目已有的包装器。命令示例和项目指引见[批注与 Agent](/docs/agent)和[文档](/docs/documents)。
+`artdekt` 指本机构建的 CLI 或项目已有的包装器。命令示例和项目指引见[批注与 Agent](/docs/agent)和[文档](/docs/documents)。
 
 ## 把反馈交给正在工作的 Agent
 
-使用本机 Hub 时，先从要接收反馈的会话打开具体作品，再在浏览器添加评论或回复。已订阅的 Claude Code、Codex、Pi 和案间启动的 Antigravity 会话会收到通知。Hub 重启后会自动重连并检查未读评论。
+使用本机 Hub 时，先从要接收反馈的会话打开具体作品，再在浏览器添加评论或回复。已订阅的 Claude Code、Codex、Pi 和Artdekt启动的 Antigravity 会话会收到通知。Hub 重启后会自动重连并检查未读评论。
 
 - **白板、幻灯片和分镜。** 先在作品的「Agent 反馈」连接目标 Lody 会话。给元素、页面或片段添加批注，选中要处理的批注后点「提交给 Agent」。结果回来后打开原批注和对应作品，核对再点「验收通过」。
-- **ChatGPT 桌面应用中的 Codex。** 安装或升级案间插件后，打开 ChatGPT 桌面应用并切到 Codex，然后在「设置 → 钩子」查看案间的待审 Hook，核对后批准。然后在要接收反馈的本地会话中，让案间插件打开该项目的具体作品。如果反馈没有出现，检查钩子是否已通过审核，也可以用 `anjian comment list` 读取该作品的批注。在该项目运行 `anjian doctor codex --json`，可以查看钩子是否缺失、停用或需要重新审核。如果桌面应用在自定义位置，或你希望检查命令行安装，用 `--codex-bin /path/to/codex` 选择对应可执行文件。使用自定义配置目录时，保留该会话的 `CODEX_HOME`。
+- **ChatGPT 桌面应用中的 Codex。** 安装或升级Artdekt插件后，打开 ChatGPT 桌面应用并切到 Codex，然后在「设置 → 钩子」查看Artdekt的待审 Hook，核对后批准。然后在要接收反馈的本地会话中，让Artdekt插件打开该项目的具体作品。如果反馈没有出现，检查钩子是否已通过审核，也可以用 `artdekt comment list` 读取该作品的批注。在该项目运行 `artdekt doctor codex --json`，可以查看钩子是否缺失、停用或需要重新审核。如果桌面应用在自定义位置，或你希望检查命令行安装，用 `--codex-bin /path/to/codex` 选择对应可执行文件。使用自定义配置目录时，保留该会话的 `CODEX_HOME`。
 - **本地 HTML 预览。** 在想接收反馈的 Codex 或 Claude Code 会话里运行下方命令。打开它返回的链接，在网页选中文字，点「发送选区」，然后选择接收会话。发送的是点击当时的选区和预览版本。
 - **另一工作区。** 从要接收反馈的 Codex 或 Claude Code 会话，用项目已有的启动器打开另一工作区里的具体作品。通知里的命令指向实际作品目录。不同会话的已读状态独立。用通知里的 `comment list --session <会话>` 读取该会话的反馈，或加 `--all` 查看历史并保留未读状态。
-- **Pi 或 Antigravity。** Pi 安装本地案间包后，用 `/anjian-open document/plan` 打开并订阅。Antigravity CLI 用案间的 `antigravity-session.cjs` 启动专用本地会话。安装和其他读取方式见[源码安装说明](https://github.com/yusixian/anjian/blob/integration/ryugi-local-workflows/docs/install.md)。
+- **Pi 或 Antigravity。** Pi 安装本地Artdekt包后，用 `/artdekt-open document/plan` 打开并订阅。Antigravity CLI 用Artdekt的 `antigravity-session.cjs` 启动专用本地会话。安装和其他读取方式见[源码安装说明](https://github.com/yusixian/anjian/blob/integration/ryugi-local-workflows/docs/install.md)。
 
 ```bash title="在当前 Codex 或 Claude Code 会话执行"
-anjian start --project-dir "$project" --artifact html/demo --json
+artdekt start --project-dir "$project" --artifact html/demo --json
 ```
 
 把 `$project` 设为实际作品目录，把 `demo` 换成 HTML 作品的目录名。自托管项目的连接方法见[设备与 CLI](/docs/remote-cli)。
 
 ## macOS 安装包
 
-Apple 芯片和 Intel 安装包已经通过候选测试。正式下载以[案间 Releases](https://github.com/yusixian/anjian/releases) 为准。正式发布提供制品后，Apple 芯片选择 `darwin-arm64`，Intel 选择 `darwin-x64`。下载对应的 `.tar.gz.sha256` 文件，在解压前运行 `shasum -a 256 -c <校验文件>`。也可以从源码构建案间。
+Apple 芯片和 Intel 安装包已经通过候选测试。正式下载以[Artdekt Releases](https://github.com/yusixian/anjian/releases) 为准。正式发布提供制品后，Apple 芯片选择 `darwin-arm64`，Intel 选择 `darwin-x64`。下载对应的 `.tar.gz.sha256` 文件，在解压前运行 `shasum -a 256 -c <校验文件>`。也可以从源码构建Artdekt。
 
 ## 手机样机和引用分享
 
-- **手机样机 [#84](https://github.com/yusixian/anjian/pull/84)。** 让 Agent 用 `anjian start --mockup --json --project-dir "$project" --artifact artboard/phone-review` 启动。Agent 读取返回的 `mockupGuide`，按同一手机尺寸和安全区制作多套方案，再把画板链接给你比较和批注。也可以运行 `anjian skills get artifacts --reference phone-mockups.md` 单独读取指南。
+- **手机样机 [#84](https://github.com/yusixian/anjian/pull/84)。** 让 Agent 用 `artdekt start --mockup --json --project-dir "$project" --artifact artboard/phone-review` 启动。Agent 读取返回的 `mockupGuide`，按同一手机尺寸和安全区制作多套方案，再把画板链接给你比较和批注。也可以运行 `artdekt skills get artifacts --reference phone-mockups.md` 单独读取指南。
 - **连同引用快照分享 [#85](https://github.com/yusixian/anjian/pull/85)。** 打开评审文档的「分享」，在「引用的作品」勾选允许访客打开的同项目作品，再点「创建公开链接」或「更新分享」。子文档里的下一层引用显示为标签。撤销主文档链接会同时关闭这次发布的引用快照；作品以前单独发布的链接各自管理。详见[公开分享](/docs/sharing)。

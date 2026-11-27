@@ -5,9 +5,9 @@ description: 作品库为空、链接打不开、同步冲突等常见排查。
 
 ## 作品库是空的？ [#作品库为什么是空的]
 
-1. 确认 `--project-dir` 指向的是你的作品项目（不是案间源码仓库）。
-2. 确认文件在 `.anjian/artifacts/<类型>/<名称>/` 下且入口文件正确（`index.html` / `doc.xml` / `canvas.json`）。
-3. 远程模式下保存后记得跑一次 `anjian push`。
+1. 确认 `--project-dir` 指向的是你的作品项目（不是Artdekt源码仓库）。
+2. 确认文件在 `.artdekt/artifacts/<类型>/<名称>/` 下且入口文件正确（`index.html` / `doc.xml` / `canvas.json`）。
+3. 远程模式下保存后记得跑一次 `artdekt push`。
 
 ## 朋友打不开我发的链接？ [#朋友打不开我的链接]
 
@@ -19,14 +19,14 @@ description: 作品库为空、链接打不开、同步冲突等常见排查。
 
 ## 留了评论，Agent 怎么没自动干活？ [#为什么评论没有自动让-agent-工作]
 
-远程模式下写评论只会保存不会自动唤醒会话，回到聊天窗口把链接发给 Agent 即可；本机模式可参考 [新功能上手指南](/zh/docs/review-workflows) 接入实时订阅，或搭配 `anjian watch --json` 写自己的脚本。
+远程模式下写评论只会保存不会自动唤醒会话，回到聊天窗口把链接发给 Agent 即可；本机模式可参考 [新功能上手指南](/zh/docs/review-workflows) 接入实时订阅，或搭配 `artdekt watch --json` 写自己的脚本。
 
 ## `push` 或 `pull` 冲突怎么办？ [#push-或-pull-冲突怎么办]
 
 说明本地和服务器都有改动。先备份本地副本再拉取，然后对比手动合并：
 
 ```bash
-anjian pull --artifact < 类型 > / < 名称 > --backup-local
+artdekt pull --artifact < 类型 > / < 名称 > --backup-local
 ```
 
 ## 文档提示「未同步」怎么办？ [#文档显示未保存怎么办]

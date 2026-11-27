@@ -27,7 +27,7 @@ async function until(check, explanation, timeout = 5000) {
 }
 
 function fixture(t) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'anjian-codex-watch-')));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-codex-watch-')));
   const project = path.join(root, "project with ' quote");
   const data = path.join(root, 'plugin-data');
   const bin = path.join(root, 'bin');
@@ -48,10 +48,10 @@ function fixture(t) {
     ...process.env,
     PLUGIN_ROOT: repo,
     PLUGIN_DATA: data,
-    ANJIAN_RUNTIME_DIR: path.join(root, 'runtime'),
-    ANJIAN_SERVER_HOME: path.join(root, 'server'),
+    ARTDEKT_RUNTIME_DIR: path.join(root, 'runtime'),
+    ARTDEKT_SERVER_HOME: path.join(root, 'server'),
     CODEX_THREAD_ID: inherited,
-    ANJIAN_CODEX_REMOTE: 'unix:///tmp/anjian-test.sock',
+    ARTDEKT_CODEX_REMOTE: 'unix:///tmp/artdekt-test.sock',
     PATH: `${bin}${path.delimiter}${process.env.PATH}`,
   };
   const input = {
@@ -77,7 +77,7 @@ if (args.includes('--foreground')) setInterval(() => {}, 1000);
 console.log(JSON.stringify({ type: 'server-started' }));
 `,
   );
-  const launcher = path.join(app, 'anjian.cjs');
+  const launcher = path.join(app, 'artdekt.cjs');
   const open = (artifact, session = id, target = project, extra = [], overrides = {}) => {
     const result = spawnSync(
       process.execPath,
@@ -96,7 +96,7 @@ console.log(JSON.stringify({ type: 'server-started' }));
           .map((line) => JSON.parse(line))
       : [];
   const write = (artifact, value, target = project) => {
-    const file = path.join(target, '.anjian/artifacts', artifact, 'comments.json');
+    const file = path.join(target, '.artdekt/artifacts', artifact, 'comments.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(value));
   };
@@ -197,14 +197,14 @@ test('a new comment is queued to the hook session rather than an inherited paren
   assert.equal(args[0], 'queue');
   assert.equal(args[args.indexOf('--thread') + 1], id);
   assert.ok(args.includes('--resume'));
-  assert.equal(args[args.indexOf('--remote') + 1], f.env.ANJIAN_CODEX_REMOTE);
+  assert.equal(args[args.indexOf('--remote') + 1], f.env.ARTDEKT_CODEX_REMOTE);
   const message = args[args.indexOf('--message') + 1];
   assert.ok(message.includes('document/plan'));
   assert.ok(message.includes('comment list --json'));
   assert.ok(!message.includes('Change it'));
   assert.ok(
     !fs.existsSync(
-      path.join(f.project, '.anjian/artifacts/.state/document/plan/comment-cursors.json'),
+      path.join(f.project, '.artdekt/artifacts/.state/document/plan/comment-cursors.json'),
     ),
   );
   await delay(1200);
@@ -276,7 +276,7 @@ test('an explicit successful worktree open queues only its exact artifact to the
   f.open('document/other-session', inherited, worktree);
   f.open('document/failed', id, worktree, ['--fail-start']);
   const rounds = (target, state) => {
-    const file = path.join(target, '.anjian/artifacts/.state/artboard/settings/rounds.json');
+    const file = path.join(target, '.artdekt/artifacts/.state/artboard/settings/rounds.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ rounds: [{ id: 'r1', state }] }));
   };
@@ -297,7 +297,7 @@ test('an explicit successful worktree open queues only its exact artifact to the
   f.children.push(foreground);
   const worktreeBeat = path.join(
     worktree,
-    '.anjian/artifacts/.state/codex-comment-watch/opened/document/plan',
+    '.artdekt/artifacts/.state/codex-comment-watch/opened/document/plan',
     `${id}.alive`,
   );
   f.start({}, false);
@@ -308,7 +308,7 @@ test('an explicit successful worktree open queues only its exact artifact to the
   assert.equal(foreground.exitCode, null);
   const broadBeat = path.join(
     worktree,
-    '.anjian/artifacts/.state/codex-comment-watch',
+    '.artdekt/artifacts/.state/codex-comment-watch',
     `${id}.alive`,
   );
   assert.equal(fs.existsSync(broadBeat), false, 'external wildcard must not appear active');
@@ -352,7 +352,7 @@ test('an unavailable external comment never blocks local delivery and can resume
   fs.writeFileSync(f.fail, 'offline');
   f.write('document/external', f.comments(), external);
   await until(() => f.read().length === 1, 'no first external delivery attempt');
-  fs.unlinkSync(path.join(external, '.anjian/artifacts/document/external/comments.json'));
+  fs.unlinkSync(path.join(external, '.artdekt/artifacts/document/external/comments.json'));
   f.write('document/plan', f.comments());
   fs.unlinkSync(f.fail);
   await until(() => f.read().length === 2, 'unavailable external comment blocked local notice');
@@ -368,10 +368,10 @@ test('an unavailable external comment never blocks local delivery and can resume
 
 test('an explicit open with a different Hub home still reaches the session watcher', async (t) => {
   const f = fixture(t);
-  f.env.ANJIAN_RUNTIME_DIR = path.relative(os.homedir(), f.env.ANJIAN_RUNTIME_DIR);
+  f.env.ARTDEKT_RUNTIME_DIR = path.relative(os.homedir(), f.env.ARTDEKT_RUNTIME_DIR);
   f.start({}, false);
   f.open('document/plan', id, f.project, [], {
-    ANJIAN_SERVER_HOME: path.join(f.root, 'other-hub'),
+    ARTDEKT_SERVER_HOME: path.join(f.root, 'other-hub'),
   });
   f.write('document/plan', f.comments());
   await until(() => f.read().length === 1, 'different Hub home hid the subscription');
@@ -393,7 +393,7 @@ test('an ambiguous launcher does not wake the inherited Codex session', async (t
   assert.equal(f.read().length, 0);
   f.open('document/plan', id, f.project, [], {
     CLAUDE_CODE_SESSION_ID: inherited,
-    ANJIAN_COMMENT_HOST: 'codex',
+    ARTDEKT_COMMENT_HOST: 'codex',
   });
   await until(() => f.read().length === 1, 'explicit host did not activate the watcher');
 });
@@ -480,7 +480,7 @@ test('the shipped lifecycle hooks invoke the portable watcher and stop it on ses
 test('queued submissions include only their own round summary, with a command for older rounds', async (t) => {
   const f = fixture(t);
   const rounds = (state) => {
-    const file = path.join(f.project, '.anjian/artifacts/.state/artboard/settings/rounds.json');
+    const file = path.join(f.project, '.artdekt/artifacts/.state/artboard/settings/rounds.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,
@@ -504,7 +504,7 @@ test('queued submissions include only their own round summary, with a command fo
   f.write('artboard/settings', { version: 1, threads: [] });
   rounds('open');
   f.start();
-  const alive = path.join(f.project, '.anjian/artifacts/.state/codex-comment-watch', `${id}.alive`);
+  const alive = path.join(f.project, '.artdekt/artifacts/.state/codex-comment-watch', `${id}.alive`);
   await until(() => fs.existsSync(alive), 'codex watcher never wrote a heartbeat');
   rounds('submitted');
   await until(() => f.read().length === 2, 'both submitted rounds must reach codex queue');
@@ -525,7 +525,7 @@ test('the heartbeat keeps beating while a queue call is in flight', async (t) =>
   const f = fixture(t);
   fs.writeFileSync(`${f.fail}.slow`, '');
   f.start();
-  const alive = path.join(f.project, '.anjian/artifacts/.state/codex-comment-watch', `${id}.alive`);
+  const alive = path.join(f.project, '.artdekt/artifacts/.state/codex-comment-watch', `${id}.alive`);
   await until(() => fs.existsSync(alive), 'codex watcher never wrote a heartbeat');
   f.write('document/plan', f.comments());
   await until(() => f.read().length > 0, 'comment never reached codex queue');
@@ -557,7 +557,7 @@ test('HTML selection sends use the subscribed Codex session, retry, and acknowle
   );
   const heartbeat = path.join(
     f.project,
-    '.anjian/artifacts/.state/codex-comment-watch/opened/html/mockup',
+    '.artdekt/artifacts/.state/codex-comment-watch/opened/html/mockup',
     `${id}.alive`,
   );
   assert.ok(Number(fs.readFileSync(heartbeat, 'utf8')) > Date.now() - 10_000);
@@ -581,7 +581,7 @@ test('HTML selection sends use the subscribed Codex session, retry, and acknowle
 
 test('local document answers wake the chosen Codex session and retry only a failed acknowledgment', async (t) => {
   const f = fixture(t);
-  const artifactRoot = path.join(f.project, '.anjian/artifacts');
+  const artifactRoot = path.join(f.project, '.artdekt/artifacts');
   const state = path.join(artifactRoot, '.state');
   fs.mkdirSync(state, { recursive: true });
   const projectId = 'a'.repeat(32);

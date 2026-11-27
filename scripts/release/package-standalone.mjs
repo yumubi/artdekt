@@ -44,9 +44,9 @@ const nodeLicense = path.join(distribution, 'LICENSE');
 if (!fs.existsSync(nodeLicense))
   throw new Error('Use an official Node.js binary distribution with its LICENSE.');
 
-const artifact = `anjian-v${info.version}-${platform}-${architecture}`;
+const artifact = `artdekt-v${info.version}-${platform}-${architecture}`;
 const directory = path.resolve(output);
-const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'anjian-package-'));
+const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-package-'));
 const bundle = path.join(temporary, artifact);
 const dist = path.join(root, 'artifacts/dist');
 
@@ -117,18 +117,18 @@ function diskImage(bundledNode) {
   ].join('\n'));
   run('/usr/bin/codesign', [
     '--force', '--sign', identity ?? '-', identity ? '--timestamp' : '--timestamp=none',
-    '--identifier', 'ren.cosine.anjian.cli', '--options', 'runtime',
+    '--identifier', 'ren.cosine.artdekt.cli', '--options', 'runtime',
     '--entitlements', entitlements, bundledNode,
   ]);
   run('/usr/bin/codesign', ['--verify', '--strict', bundledNode]);
   run('/usr/bin/hdiutil', [
-    'create', '-quiet', '-ov', '-format', 'UDZO', '-volname', `Anjian ${info.version}`,
+    'create', '-quiet', '-ov', '-format', 'UDZO', '-volname', `Artdekt ${info.version}`,
     '-srcfolder', bundle, image,
   ]);
   run('/usr/bin/hdiutil', ['verify', '-quiet', image]);
   if (identity) {
     run('/usr/bin/codesign', [
-      '--sign', identity, '--timestamp', '--identifier', 'ren.cosine.anjian.cli.disk-image', image,
+      '--sign', identity, '--timestamp', '--identifier', 'ren.cosine.artdekt.cli.disk-image', image,
     ]);
     const result = JSON.parse(run('/usr/bin/xcrun', [
       'notarytool', 'submit', image, '--keychain-profile', profile, '--wait', '--output-format', 'json',
@@ -157,15 +157,15 @@ try {
   fs.chmodSync(bundledNode, 0o755);
   fs.copyFileSync(nodeLicense, path.join(notices, 'Node.js.txt'));
   for (const [source, name] of [
-    ['LICENSE', 'Anjian-MIT.txt'],
-    ['artifacts/LICENSE', 'Anjian-AGPL-3.0.txt'],
+    ['LICENSE', 'Artdekt-MIT.txt'],
+    ['artifacts/LICENSE', 'Artdekt-AGPL-3.0.txt'],
     ['UPSTREAM.md', 'UPSTREAM.md'],
   ])
     fs.copyFileSync(path.join(root, source), path.join(notices, name));
   copyNotices(path.join(notices, 'dependencies'));
 
   fs.writeFileSync(
-    path.join(bundle, 'anjian'),
+    path.join(bundle, 'artdekt'),
     [
       '#!/bin/sh',
       'set -eu',
@@ -177,7 +177,7 @@ try {
   );
 
   const version = JSON.parse(
-    execFileSync(path.join(bundle, 'anjian'), ['version', '--json'], { encoding: 'utf8' }),
+    execFileSync(path.join(bundle, 'artdekt'), ['version', '--json'], { encoding: 'utf8' }),
   );
   if (version.version !== info.version || version.sha !== sha || version.state !== 'clean')
     throw new Error('Compiled CLI identity does not match the package source checkout');

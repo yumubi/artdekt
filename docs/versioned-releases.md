@@ -1,12 +1,12 @@
 # 统一版本与可验证发布
 
-Changesets 只计算私有根包 `anjian-workflow` 的版本。应用、CLI、内置 Skill 所属 CLI 和 `.version-bump.json` 中的插件清单同步同一版本；三个独立锁文件保留。根与应用始终 `private: true`，流程不执行 npm publish。
+Changesets 只计算私有根包 `artdekt` 的版本。应用、CLI、内置 Skill 所属 CLI 和 `.version-bump.json` 中的插件清单同步同一版本；三个独立锁文件保留。根与应用始终 `private: true`，流程不执行 npm publish。
 
 ## 提交变更与发布 PR
 
 1. 功能或修复附一个包含同一事实的中文 / English changeset，格式见 `.changeset/README.md`。当前初始 changeset 包含版本流程、CLI 内置指引及部署边界，不补造继承历史。
 2. `Version PR` workflow 在 main 更新后使用固定 Changesets Action v2.1.2 自动维护 `changeset-release/main` 发布分支与同一个 PR。`pnpm release:version` 消耗待发 changeset，生成 Changelog，再按根包结果同步全部声明清单；无待发变更则保持不变。旧 bump 脚本只支持检查或同步。
-3. 机器人明确对发布分支触发 `Anjian checks` 的 `workflow_dispatch`，传入实际 head SHA。检查入口拒绝 SHA 漂移。复核时执行 `node scripts/check-release.mjs <完整 head SHA> --pr-dispatch <PR 编号>`；没有实际成功运行不能视为通过。
+3. 机器人明确对发布分支触发 `Artdekt checks` 的 `workflow_dispatch`，传入实际 head SHA。检查入口拒绝 SHA 漂移。复核时执行 `node scripts/check-release.mjs <完整 head SHA> --pr-dispatch <PR 编号>`；没有实际成功运行不能视为通过。
 4. GitHub 当前规则允许 GITHUB_TOKEN 创建的 PR 产生待批准的 PR workflow；push 不自动触发其他 workflow，而 workflow_dispatch 可以。这里使用显式 dispatch，仍需核对首次实际运行。不要将“已派发”或旧 head 的成功视为当前 PR 成功。
 5. 发布 PR 合并后的 main push 必须重新通过 CI；PR 的检查不能替代合并提交检查。
 
@@ -32,15 +32,15 @@ Tag `v<版本>` 是指向此 SHA 的轻量 tag。相同版本、相同 SHA 的�
 
 The macOS packaging PR checks build a DMG on native Apple Silicon and Intel runners, then verify the CLI, embedded guide, HTML preview, and Hub from a read-only mount. The standard GitHub Release publishes the two tar.gz archives. The test DMG uses an ad hoc signed Node runtime with Hardened Runtime enabled.
 
-要生成正式候选，请用同一架构的官方 Node 构建干净提交，配置案间的 Developer ID Application 和本机 Notary Keychain profile，再执行以下两条命令。
+要生成正式候选，请用同一架构的官方 Node 构建干净提交，配置Artdekt的 Developer ID Application 和本机 Notary Keychain profile，再执行以下两条命令。
 
-To create a distribution candidate, build the clean commit with the official Node runtime for the target architecture. Configure Anjian's Developer ID Application identity and a local Notary Keychain profile before running these commands.
+To create a distribution candidate, build the clean commit with the official Node runtime for the target architecture. Configure Artdekt's Developer ID Application identity and a local Notary Keychain profile before running these commands.
 
 ```sh
 sha=$(git rev-parse HEAD)
 arch=$(node -p process.arch)
 image=$(node scripts/release/package-standalone.mjs "$release_output" "$sha" "$arch" \
-  --dmg --identity "$anjian_signing_identity" --notary-profile "$anjian_notary_profile")
+  --dmg --identity "$artdekt_signing_identity" --notary-profile "$artdekt_notary_profile")
 node scripts/release/smoke-standalone-package.mjs "$image" "$sha" "$arch" --notarized
 ```
 
@@ -56,12 +56,12 @@ The packager writes the candidate image and its SHA-256 checksum after Apple acc
 
 ```sh
 node scripts/release/build-info.mjs --export
-docker build -t "anjian:$(node -p "require('./package.json').version")-$(git rev-parse --short=12 HEAD)" .
+docker build -t "artdekt:$(node -p "require('./package.json').version")-$(git rev-parse --short=12 HEAD)" .
 ```
 
 身份导出仅要求干净源码，不依赖 CI、tag 或 GitHub Release，也不触发部署。普通功能提交可沿用当前产品版本，以 SHA 区分构建；版本号本身不证明该构建是正式 Release。
 
-导出文件 `.anjian-build.json` 被 Git 忽略，只应由该命令生成并随同 Docker build context 传入。它记录所有受 Git 管理文件的哈希；容器构建逐项校验，源码变化时拒绝借用旧身份。没有导出文件仍可构建，但身份为 unknown，不能用于声称可追溯的正式部署。不要手填 SHA 或复制另一版本的导出文件。`exported` 说明身份来自已校验源码导出，不代表线上健康已验证。
+导出文件 `.artdekt-build.json` 被 Git 忽略，只应由该命令生成并随同 Docker build context 传入。它记录所有受 Git 管理文件的哈希；容器构建逐项校验，源码变化时拒绝借用旧身份。没有导出文件仍可构建，但身份为 unknown，不能用于声称可追溯的正式部署。不要手填 SHA 或复制另一版本的导出文件。`exported` 说明身份来自已校验源码导出，不代表线上健康已验证。
 
 保留现有 main On Push 自动部署，不修改 Dokploy 配置，也不要求管理地址或凭据作为合并、发版前置。自动部署可能早于 main CI 或 GitHub Release 完成；Changesets 和发布检查只管理版本与 GitHub Release，不控制部署。容器没有 Git 或导出身份时如实显示 unknown，不推测线上 SHA。
 

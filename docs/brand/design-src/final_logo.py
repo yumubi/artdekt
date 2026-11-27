@@ -1,4 +1,4 @@
-"""Final Anjian logo (C2 · 三层作品). Single source for boards and handoff assets.
+"""Final Artdekt logo (C2 · 三层作品). Single source for boards and handoff assets.
 
 Geometry is on a 64×64 grid. Layers are offset by (6.5, -6.5):
   back  x23   y7    31×37 r6.5
@@ -32,7 +32,7 @@ def tile_body(c=LIGHT):
             f'<g transform="translate(6.4 6.4) scale(.8)">{color_body(c)}</g>')
 
 
-def mono_body(uid="anjian-mark"):
+def mono_body(uid="artdekt-mark"):
     """Single-color mark using currentColor; transparent pin. `uid` must be unique per document."""
     return (f'<defs><mask id="{uid}-pin" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">'
             f'<rect width="64" height="64" fill="#fff"/><path d="{PIN}" fill="#000"/></mask>'

@@ -32,7 +32,7 @@ export function buildInfo(
     state = git(['status', '--porcelain', '--untracked-files=normal']) ? 'dirty' : 'clean';
     sha = head;
   } catch {
-    const context = path.join(directory, '.anjian-build.json');
+    const context = path.join(directory, '.artdekt-build.json');
     if (fs.existsSync(context)) {
       const saved = JSON.parse(fs.readFileSync(context, 'utf8'));
       if (
@@ -71,7 +71,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         .map((file) => [file, hashFile(path.join(root, file))]),
     );
     fs.writeFileSync(
-      path.join(root, '.anjian-build.json'),
+      path.join(root, '.artdekt-build.json'),
       `${JSON.stringify({ ...info, files }, null, 2)}\n`,
     );
   } else console.info(JSON.stringify(info, null, 2));

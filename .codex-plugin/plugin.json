@@ -1,14 +1,14 @@
 {
   "author": {
-    "name": "Anjian contributors"
+    "name": "Artdekt contributors"
   },
   "description": "An agentic skills framework & software development methodology that works: planning, TDD, debugging, and collaboration workflows.",
   "hooks": "./skills/artifacts/app/codex-hooks.json",
   "interface": {
-    "displayName": "Anjian",
+    "displayName": "Artdekt",
     "shortDescription": "Brainstorm with mockups, approve a spec, build it under TDD",
-    "longDescription": "Use Anjian to guide agent work through brainstorming with Artboard mockups, building an approved spec inline under test-driven development, systematic debugging, and isolated worktrees.",
-    "developerName": "Anjian contributors",
+    "longDescription": "Use Artdekt to guide agent work through brainstorming with Artboard mockups, building an approved spec inline under test-driven development, systematic debugging, and isolated worktrees.",
+    "developerName": "Artdekt contributors",
     "category": "Developer Tools",
     "capabilities": [
       "Interactive",
@@ -20,8 +20,8 @@
       "Let's add a feature to this project."
     ],
     "brandColor": "#C65D3B",
-    "composerIcon": "./assets/anjian.svg",
-    "logo": "./assets/anjian.svg",
+    "composerIcon": "./assets/artdekt.svg",
+    "logo": "./assets/artdekt.svg",
     "screenshots": []
   },
   "keywords": [
@@ -34,7 +34,7 @@
     "workflow"
   ],
   "license": "MIT",
-  "name": "anjian",
+  "name": "artdekt",
   "skills": "./skills/",
   "version": "0.18.23"
 }

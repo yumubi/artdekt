@@ -22,8 +22,8 @@ export function releasePage(releases, language) {
   const english = language === 'en';
   const title = english ? 'Release notes' : '更新说明';
   const description = english
-    ? 'What changed in each Anjian release.'
-    : '了解案间每个正式版本的变化。';
+    ? 'What changed in each Artdekt release.'
+    : '了解Artdekt每个正式版本的变化。';
   const intro = english
     ? 'Release records do not indicate which version your server or local CLI is running.'
     : '发布记录不代表你的服务器或本机 CLI 已升级到相应版本。';
