@@ -25,6 +25,8 @@ Write `deck.json` under `.artdekt/artifacts/slides/<id>/`. Order the `slides` ar
 }
 ```
 
+A deck folder that has no `deck.json` but has a reveal.js `index.html` (`<div class="reveal"><div class="slides">` with one `<section id>` per slide) opens read-only: each leaf section becomes a slide, its first heading the title, the remaining text the body, and `<aside class="notes">` the notes. The viewer cannot save such a deck; edit `index.html` directly. Write new decks as `deck.json`.
+
 Reread the latest deck before saving a revision and preserve edits made by the human. For a self-hosted deck, pull before editing and use push to check the whole-deck revision. The viewer's Present action opens the audience view. Open the presenter window from there to control the deck while privately viewing your notes and the next slide.
 
 Set `project` to the project directory. Start the deck to get its private link and subscribe the current supported Agent session to human reviews.

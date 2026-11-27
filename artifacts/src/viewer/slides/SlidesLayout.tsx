@@ -9,9 +9,9 @@ import {
   MAX_SLIDE_TITLE,
   MAX_SLIDES,
   type Slide,
-  SLIDE_DECK_FILE,
   type SlideDeckSnapshot,
 } from '../../shared/slides';
+import { deckFilesChanged, deckLoadError } from '../../shared/slides-html';
 import { CommentRecovery } from '../comments/CommentRecovery';
 import { LibraryLink, LibraryNavigation } from '../components/LibraryNavigation';
 import { ShareButton } from '../components/ShareButton';
@@ -54,7 +54,7 @@ function Workbench({
     if (
       message.type === 'change' &&
       message.artifact === `slides/${sourceId}` &&
-      (message.files.length === 0 || message.files.includes(SLIDE_DECK_FILE))
+      deckFilesChanged(message.files)
     )
       refreshDeck();
   }, refreshDeck);
@@ -378,14 +378,20 @@ function LoadDeck({ id, sourceId }: { id: string; sourceId: string }) {
   const url = '/api/slides/' + encodeURIComponent(id);
   const [data, setData] = useState<SlideDeckSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
+  const [reason, setReason] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
     async function load() {
       setFailed(false);
+      setReason(null);
       try {
         const res = await fetch(url, { cache: 'no-store', signal: abort.signal });
-        if (!res.ok) throw new Error(res.statusText);
+        if (!res.ok) {
+          const detail = await deckLoadError(res);
+          if (!abort.signal.aborted) setReason(detail);
+          throw new Error(res.statusText);
+        }
         const snapshot: SlideDeckSnapshot = await res.json();
         if (!abort.signal.aborted) setData(snapshot);
       } catch {
@@ -400,6 +406,7 @@ function LoadDeck({ id, sourceId }: { id: string; sourceId: string }) {
     <main className="sd-root sd-loading">
       <LibraryLink />
       <p role={failed ? 'alert' : 'status'}>{failed ? c.loadFailed : c.load}</p>
+      {failed && reason && <p className="sd-load-reason">{reason}</p>}
       {failed && (
         <button type="button" onClick={() => setAttempt(attempt + 1)}>
           {c.retry}

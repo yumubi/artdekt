@@ -8,6 +8,7 @@ import {
   SLIDE_DECK_FILE,
   type SlideDeck,
 } from '../shared/slides';
+import { parseRevealDeck, REVEAL_STRUCTURE, SLIDE_HTML_FILE } from '../shared/slides-html';
 
 export class SlideDeckError extends Error {
   constructor(
@@ -32,8 +33,8 @@ function sourcePath(dir: string) {
   return path.join(dir, SLIDE_DECK_FILE);
 }
 
-export function readSlideDeck(dir: string) {
-  const file = sourcePath(dir);
+/** Reads a deck source without following links; null when the file does not exist. */
+function readSource(file: string) {
   let fd: number;
   try {
     fd = fs.openSync(
@@ -41,8 +42,7 @@ export function readSlideDeck(dir: string) {
       fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
     );
   } catch (error) {
-    if (isMissing(error))
-      return { bytes: 0, deck: defaultSlideDeck(path.basename(dir)), revision: 'empty' };
+    if (isMissing(error)) return null;
     if ((error as NodeJS.ErrnoException).code === 'ELOOP')
       throw new SlideDeckError(422, 'Unsafe slide deck source');
     throw error;
@@ -60,7 +60,23 @@ export function readSlideDeck(dir: string) {
     }
     if (bytes !== stat.size)
       throw new SlideDeckError(409, 'Slide deck changed while being read. Retry shortly.');
-    const source = contents.subarray(0, bytes);
+    return contents.subarray(0, bytes);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+export type SlideDeckSource = 'json' | 'html';
+
+export function readSlideDeck(dir: string): {
+  bytes: number;
+  deck: SlideDeck;
+  revision: string;
+  source: SlideDeckSource;
+} {
+  const file = sourcePath(dir);
+  const source = readSource(file);
+  if (source) {
     let deck: SlideDeck | null = null;
     try {
       deck = parseSlideDeck(JSON.parse(utf8.decode(source)));
@@ -68,10 +84,21 @@ export function readSlideDeck(dir: string) {
       // Leave malformed source text available for recovery.
     }
     if (!deck) throw new SlideDeckError(422, 'deck.json is not a valid slide deck');
-    return { bytes, deck, revision: revisionOf(source) };
-  } finally {
-    fs.closeSync(fd);
+    return { bytes: source.length, deck, revision: revisionOf(source), source: 'json' };
   }
+  const html = readSource(path.join(dir, SLIDE_HTML_FILE));
+  if (html) {
+    let deck: SlideDeck | null = null;
+    try {
+      deck = parseRevealDeck(utf8.decode(html), path.basename(dir));
+    } catch {
+      // Invalid UTF-8 is reported with the structure error below.
+    }
+    if (!deck)
+      throw new SlideDeckError(422, `${SLIDE_HTML_FILE} has no ${REVEAL_STRUCTURE}`);
+    return { bytes: html.length, deck, revision: revisionOf(html), source: 'html' };
+  }
+  return { bytes: 0, deck: defaultSlideDeck(path.basename(dir)), revision: 'empty', source: 'json' };
 }
 
 export function writeSlideDeck(
@@ -83,6 +110,11 @@ export function writeSlideDeck(
   const file = sourcePath(dir);
   const check = () => {
     const current = readSlideDeck(dir);
+    if (current.source === 'html')
+      throw new SlideDeckError(
+        409,
+        `This deck is written as ${SLIDE_HTML_FILE}. Edit ${SLIDE_HTML_FILE} directly; saving it from the viewer is not supported yet.`,
+      );
     if (current.revision !== expectedRevision)
       throw new SlideDeckError(409, 'Slide deck changed on disk. Reload before saving.');
     return current;
