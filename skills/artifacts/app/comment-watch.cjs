@@ -151,23 +151,26 @@ function createCommentWatch(project, key = cursorKey(process.env), session) {
   const root = path.join(project, '.artdekt/artifacts');
   const seen = new Map();
   const roundStates = new Map();
+  // The first sweep records what already happened; later, an unseen artboard or round counts as open.
+  let primed = false;
   return (artifacts) => {
     const events = [];
     for (const type of ['document', 'artboard', 'whiteboard', 'slides', 'storyboard']) {
       for (const id of ids(root, type)) {
         const artifact = `${type}/${id}`;
-        if (artifacts && !artifacts.has('*') && !artifacts.has(artifact)) continue;
         const rounds = type === 'artboard' ? choiceRounds(root, artifact) : [];
-        const known = roundStates.get(artifact);
+        const known = roundStates.get(artifact) ?? (primed ? new Map() : undefined);
         const records = new Map(rounds.map((round) => [round.id, round]));
         const states = new Map([...records].map(([id, { state }]) => [id, state]));
         // An empty list is a canvas being rewritten; keeping the last states stops a replayed submit.
-        if (states.size > 0 || !known) roundStates.set(artifact, states);
+        if (states.size > 0 || !roundStates.has(artifact)) roundStates.set(artifact, states);
+        // Round states of unsubscribed artboards are still recorded so a later subscription does not replay them.
+        if (artifacts && !artifacts.has('*') && !artifacts.has(artifact)) continue;
         const submittedRounds = [];
         for (const [round, record] of records) {
           const { state } = record;
-          const before = known?.get(round);
-          if (!known || before === undefined || before === state) continue;
+          const before = known?.get(round) ?? (known ? 'open' : undefined);
+          if (!known || before === state) continue;
           const submitted = state === 'submitted';
           if (!submitted && !(before === 'submitted' && state === 'open')) continue;
           if (submitted) submittedRounds.push(record);
@@ -211,6 +214,7 @@ function createCommentWatch(project, key = cursorKey(process.env), session) {
         });
       }
     }
+    primed = true;
     return events;
   };
 }

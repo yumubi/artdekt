@@ -481,6 +481,42 @@ test('a canvas that briefly yields no rounds does not replay the submit', (t) =>
   assert.deepEqual(poll(), []);
 });
 
+test('the first submit on an artboard without rounds.json yet is delivered', (t) => {
+  const f = choiceFixture(t);
+  const poll = watch(f.project);
+  assert.deepEqual(poll(), []);
+  f.rounds('submitted');
+  assert.deepEqual(
+    poll().map((event) => [event.type, event.round]),
+    [['artdekt-choices', 'r1']],
+  );
+  assert.deepEqual(poll(), []);
+});
+
+test('an artboard created after the watcher started delivers its first submit', (t) => {
+  const f = fixture(t);
+  f.save('document/plan', []);
+  const poll = watch(f.project);
+  assert.deepEqual(poll(), []);
+  f.save('artboard/fresh', []);
+  f.write('.state/artboard/fresh/rounds.json', {
+    rounds: [{ id: 'r1', page: 'p', state: 'submitted', groups: ['q1'], boards: ['q1-a'] }],
+  });
+  assert.deepEqual(
+    poll().map((event) => [event.type, event.artifact]),
+    [['artdekt-choices', 'artboard/fresh']],
+  );
+});
+
+test('subscribing to an artboard later does not replay its earlier submits', (t) => {
+  const f = choiceFixture(t);
+  f.rounds('submitted');
+  f.save('document/plan', []);
+  const poll = watch(f.project);
+  assert.deepEqual(poll(new Set(['document/plan'])), []);
+  assert.deepEqual(poll(new Set(['document/plan', 'artboard/pick'])), []);
+});
+
 test('a last comment and the submit in one tick wake once', (t) => {
   const f = choiceFixture(t);
   f.rounds('open');
