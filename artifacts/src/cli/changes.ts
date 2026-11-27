@@ -15,10 +15,12 @@ function changesText(value: Record<string, unknown>): string | null {
   if (result.shallow) lines.push('The server retains only part of this history.');
   if ('versions' in result) {
     lines.push(`Latest version ${result.latest}`, `Earliest version ${result.earliest}`);
-    for (const { version, source, timestamp } of result.versions)
+    for (const { version, source, timestamp, ...rest } of result.versions) {
+      const author = 'author' in rest && rest.author ? ` (${rest.author})` : '';
       lines.push(
-        `${version}  ${source}${timestamp ? `  ${new Date(timestamp * 1000).toISOString()}` : ''}`,
+        `${version}  ${source}${author}${timestamp ? `  ${new Date(timestamp * 1000).toISOString()}` : ''}`,
       );
+    }
   } else {
     lines.push(`From ${result.from}`, `To ${result.to}`);
     if (result.empty) lines.push('No recorded human changes in this range.');

@@ -2,6 +2,7 @@ import { createLoroBinding, TREE_NAME } from '@haklex/rich-collab-loro';
 import { createEditor, type CreateEditorArgs, type SerializedEditorState } from 'lexical';
 import type { Change, LoroDoc, LoroTreeNode, OpId, TreeID } from 'loro-crdt';
 
+import { isAgentRevision } from '../../shared/agent-revision';
 import { i18n } from '../i18n';
 
 export interface HistoryEntry {
@@ -46,7 +47,7 @@ export async function readHistory(doc: LoroDoc): Promise<History> {
       const source =
         change.message === 'human'
           ? 'human'
-          : change.message?.startsWith('agent:')
+          : isAgentRevision(change.message)
             ? 'agent'
             : change.message?.startsWith('session ')
               ? 'session'

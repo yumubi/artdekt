@@ -195,3 +195,36 @@ test('keeps concurrent human operations from both peers and locates moves under 
     doc.free();
   }
 });
+
+test('versions name the agent recorded in a revision and keep older unnamed revisions', async () => {
+  const { doc, block } = setup();
+  try {
+    block.data.set('text', 'older agent edit');
+    doc.commit({ timestamp: 300, message: 'agent: 1 changed' });
+    block.data.set('text', 'named agent edit');
+    doc.commit({ timestamp: 400, message: `agent(${encodeURIComponent('Claude Code')}): 1 changed` });
+    const result = await documentChanges(snapshot(doc), { versions: true });
+    if (!('versions' in result)) throw new Error('Expected a version list');
+    const agents = result.versions.filter((version) => version.source === 'agent');
+    expect(agents.map((version) => version.author ?? null)).toEqual(['Claude Code', null]);
+  } finally {
+    doc.free();
+  }
+});
+
+test('the changes text output names the agent of each version', async () => {
+  const { changesCommand } = await import('../src/cli/changes');
+  const text = changesCommand.text!({
+    type: 'document-changes',
+    artifact: 'document/plan',
+    latest: 'v1.b',
+    earliest: 'v1.a',
+    shallow: false,
+    versions: [
+      { version: 'v1.b', source: 'agent', author: 'Codex', timestamp: null },
+      { version: 'v1.a', source: 'agent', timestamp: null },
+    ],
+  });
+  expect(text).toContain('v1.b  agent (Codex)');
+  expect(text).toMatch(/v1\.a {2}agent$/m);
+});

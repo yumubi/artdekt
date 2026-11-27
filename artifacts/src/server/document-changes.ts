@@ -4,6 +4,7 @@ import { TREE_NAME } from '@haklex/rich-collab-loro';
 import { LoroDoc, VersionVector, type JsonOp, type OpId, type TreeID } from 'loro-crdt';
 
 import { RemoteTransferError } from './remote-transfer';
+import { agentAuthorOf, isAgentRevision } from '../shared/agent-revision';
 
 interface ChangesQuery {
   from?: string;
@@ -28,7 +29,7 @@ const ROOT_TREE = `cid:root-${TREE_NAME}:Tree`;
 
 function sourceOf(message: string | null | undefined) {
   if (message === 'human') return 'human';
-  if (message?.startsWith('agent:')) return 'agent';
+  if (isAgentRevision(message)) return 'agent';
   if (message?.startsWith('session ')) return 'session';
   return 'unknown';
 }
@@ -151,9 +152,11 @@ async function listVersions(doc: LoroDoc, lineage: TreeID, floor: VersionVector)
       const end = change.counter + change.length;
       if (end <= (prefix.get(change.peer) ?? 0)) continue;
       prefix.setEnd({ peer: change.peer, counter: end });
+      const author = agentAuthorOf(change.message);
       versions.push({
         version: versionToken(lineage, doc.vvToFrontiers(prefix)),
         source: sourceOf(change.message),
+        ...(author ? { author } : {}),
         timestamp: change.timestamp || null,
       });
       if (versions.length % 200 === 0) await setImmediate();

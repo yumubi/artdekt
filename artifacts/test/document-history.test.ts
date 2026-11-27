@@ -189,3 +189,15 @@ test('a block edited twice is attributed to its newest edit', async () => {
   expect(authors.get(before.ids[0]!)?.change.timestamp).toBe(300);
   dispose();
 });
+
+test('a named agent revision groups as an agent edit', async () => {
+  const doc = new LoroDoc();
+  doc.setPeerId('1');
+  doc.getMap('data').set('base', true);
+  doc.commit({ timestamp: 100, message: 'session start' });
+  doc.getMap('data').set('agent', 'named');
+  doc.commit({ timestamp: 200, message: `agent(${encodeURIComponent('Claude Code')}): 1 changed` });
+  const history = await readHistory(doc);
+  expect(history.groups.map((group) => group.source)).toEqual(['agent', 'session']);
+  doc.free();
+});

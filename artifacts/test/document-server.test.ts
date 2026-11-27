@@ -337,6 +337,31 @@ describe('live document', () => {
     binding.dispose();
   });
 
+  test('an agent edit of doc.xml is attributed to the agent in the version list', async () => {
+    const { server, root } = await start();
+    fs.writeFileSync(path.join(root, '.state', 'agent'), JSON.stringify({ AI_AGENT: 'codex' }));
+    writeDocument(root, 'signed', { 'doc.xml': '<doc><p>first</p></doc>' });
+    await waitFor(() => fs.readFileSync(docFile(root, 'signed'), 'utf8').includes(' id="'));
+    await api(server, '/api/document/signed/state');
+    fs.writeFileSync(docFile(root, 'signed'), '<doc><p>first</p><p>added by codex</p></doc>');
+    const versions = async () => {
+      const res = await post(
+        `${base(server)}/api/agent/document/signed/changes`,
+        Buffer.from(JSON.stringify({ versions: true })),
+        { 'Content-Type': 'application/json' },
+      );
+      return JSON.parse(res.body).versions as { source: string; author?: string }[];
+    };
+    let list = await versions();
+    for (let tries = 0; tries < 100 && !list.some((v) => v.source === 'agent'); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      list = await versions();
+    }
+    expect(list.filter((v) => v.source === 'agent')).toContainEqual(
+      expect.objectContaining({ author: 'Codex' }),
+    );
+  });
+
   test('a rejected agent edit is a warning in warnings.json', async () => {
     const { root } = await start();
     writeDocument(root, 'relay', { 'doc.xml': '<doc><p>one</p></doc>' });

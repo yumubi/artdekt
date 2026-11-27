@@ -25,6 +25,7 @@ import {
 import type { CommentAdmission } from './document-comments';
 import { createDocumentHeadlessEditor } from './document-headless';
 import { createPreparedStateFiles } from './storage/prepared-files';
+import { agentRevisionMessage } from '../shared/agent-revision';
 
 export type DocumentOutcome =
   | { kind: 'idle' }
@@ -38,6 +39,8 @@ export type DocumentEvent =
   | { type: 'saved' };
 
 export interface DocumentSessionOptions {
+  /** Display name of the agent writing this document, recorded in each agent revision. */
+  agentName?: () => string | undefined;
   enqueueWrite?: (work: (admit: CommentAdmission) => void) => void;
   file: string;
   log?: (line: string) => void;
@@ -255,6 +258,16 @@ export async function createDocumentSession(
       }
     });
 
+  const agentMessage = (stats: string) => {
+    let name: string | undefined;
+    try {
+      name = options.agentName?.();
+    } catch {
+      // An unreadable identity leaves the revision unnamed rather than failing the edit.
+    }
+    return agentRevisionMessage(stats, name);
+  };
+
   const loro = new LoroDoc();
   loro.setRecordTimestamp(true);
   const versionKey = () =>
@@ -335,7 +348,7 @@ export async function createDocumentSession(
       base,
       createDocumentHeadlessEditor,
       target as never,
-      `agent: ${stats}`,
+      agentMessage(stats),
     );
     const candidate = loro.fork();
     try {
@@ -675,7 +688,7 @@ export async function createDocumentSession(
         base,
         createDocumentHeadlessEditor,
         target as never,
-        `agent: ${stats}`,
+        agentMessage(stats),
       );
       const candidate = loro.fork();
       const candidateEditor = createDocumentHeadlessEditor();

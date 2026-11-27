@@ -168,6 +168,7 @@ export function createDocumentRegistry(options: RegistryOptions): DocumentRegist
     if (!fs.existsSync(docFile(id))) return null;
     const session = await createDocumentSession({
       file: docFile(id),
+      agentName: () => options.names?.agent({ type: 'document', id }),
       snapshotFile: path.join(options.stateDir, 'document', id, 'doc.loro'),
       stateRoot: options.stateDir,
       ...options.timing,
