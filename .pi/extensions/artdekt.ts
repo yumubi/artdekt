@@ -26,6 +26,18 @@ const run = promisify(execFile);
 
 let cachedBootstrap: string | null | undefined;
 
+/**
+ * Environment for the artifacts launcher: drop other hosts' session ids and name the writer Pi,
+ * unless the host already names itself or is OMP (a Pi fork that loads Pi extensions).
+ */
+export function launcherEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = { ...base };
+  delete env.CODEX_THREAD_ID;
+  delete env.CLAUDE_CODE_SESSION_ID;
+  if (!env.AI_AGENT && !env.OMPCODE) env.AI_AGENT = 'pi';
+  return env;
+}
+
 export default function artdektPiExtension(pi: ExtensionAPI) {
   let injectBootstrap = true;
   type Delivery = { id: string; finish: (accepted: boolean) => void };
@@ -128,9 +140,7 @@ export default function artdektPiExtension(pi: ExtensionAPI) {
     const scope = current;
     if (!scope || scope.id !== ctx.sessionManager.getSessionId())
       throw new Error('The Pi session is no longer active.');
-    const env = { ...process.env };
-    delete env.CODEX_THREAD_ID;
-    delete env.CLAUDE_CODE_SESSION_ID;
+    const env = launcherEnv(process.env);
     const { stdout } = await run(
       nodeRuntime(),
       [

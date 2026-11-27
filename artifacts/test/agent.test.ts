@@ -33,6 +33,9 @@ describe('detectAgent', () => {
     [{ CLINE_ACTIVE: 'true' }, 'Cline'],
     [{ ROO_ACTIVE: 'true' }, 'Roo Code'],
     [{ AI_AGENT: 'devin@1' }, 'Devin'],
+    [{ AI_AGENT: 'pi' }, 'Pi'],
+    [{ AI_AGENT: 'deepseek-harness' }, 'DeepSeek Harness'],
+    [{ AI_AGENT: 'deepseek' }, 'DeepSeek Harness'],
   ])('%o → %s', (env, name) => {
     expect(detectAgent(env)).toBe(name);
   });

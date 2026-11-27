@@ -31,6 +31,11 @@ test('omp is a pi fork, so it borrows the pi icon', () => {
   expect(agentIconOf('OMP')).toBe('Pi');
 });
 
+test('pi and DeepSeek Harness have their own icons', () => {
+  expect(agentIconOf('Pi')).toBe('Pi');
+  expect(agentIconOf('DeepSeek Harness')).toBe('DeepSeek');
+});
+
 test('an unknown agent has no icon', () => {
   expect(agentIconOf('my-bot')).toBeUndefined();
 });

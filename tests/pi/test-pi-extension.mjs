@@ -297,3 +297,14 @@ test('an embedded runtime uses Node on PATH instead of relaunching the host', as
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'CLI reached');
 });
+
+test('the launcher runs as Pi unless the host already names itself or is OMP', async () => {
+  const { launcherEnv } = await import(pathToFileURL(extensionPath).href + `?env=${Date.now()}`);
+  const plain = launcherEnv({ PATH: '/bin', CODEX_THREAD_ID: 'c', CLAUDE_CODE_SESSION_ID: 's' });
+  assert.equal(plain.AI_AGENT, 'pi');
+  assert.equal(plain.PATH, '/bin');
+  assert.equal(plain.CODEX_THREAD_ID, undefined);
+  assert.equal(plain.CLAUDE_CODE_SESSION_ID, undefined);
+  assert.equal(launcherEnv({ OMPCODE: '1' }).AI_AGENT, undefined);
+  assert.equal(launcherEnv({ AI_AGENT: 'custom' }).AI_AGENT, 'custom');
+});

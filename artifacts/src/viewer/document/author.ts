@@ -12,6 +12,7 @@ export type AgentIconKey =
   | 'KiloCode'
   | 'OpenCode'
   | 'Pi'
+  | 'DeepSeek'
   | 'Qwen'
   | 'Antigravity'
   | 'Goose'
@@ -33,6 +34,8 @@ const AGENT_ICONS: Record<string, AgentIconKey> = {
   'Kilo Code': 'KiloCode',
   'OMP': 'Pi',
   'OpenCode': 'OpenCode',
+  'Pi': 'Pi',
+  'DeepSeek Harness': 'DeepSeek',
   'Qwen Code': 'Qwen',
   'Antigravity': 'Antigravity',
   'Goose': 'Goose',
