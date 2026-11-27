@@ -104,6 +104,36 @@ describe('document state API', () => {
       (await get(`${base(server)}/api/document/empty/state`, { Cookie: cookie(server) })).status,
     ).toBe(404);
   });
+
+  test('is a 503, not a 404, when doc.xml exists but cannot be opened', async () => {
+    const { server, root } = await start();
+    writeDocument(root, 'locked', { 'doc.xml': '<doc><p id="b1">x</p></doc>' });
+    fs.chmodSync(docFile(root, 'locked'), 0o000);
+    try {
+      const res = await get(`${base(server)}/api/document/locked/state`, { Cookie: cookie(server) });
+      expect(res.status).toBe(503);
+      expect(JSON.parse(res.body).error).toMatch(/could not be opened/);
+    } finally {
+      fs.chmodSync(docFile(root, 'locked'), 0o644);
+    }
+  });
+
+  test('check does not report a document it cannot open as clean', async () => {
+    const { server, root } = await start();
+    writeDocument(root, 'locked', { 'doc.xml': '<doc><p id="b1">x</p></doc>' });
+    fs.chmodSync(docFile(root, 'locked'), 0o000);
+    try {
+      const res = await post(`${base(server)}/api/agent/document/locked/check`, Buffer.from('{}'), {
+        'Content-Type': 'application/json',
+      });
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body).warnings).toContainEqual(
+        expect.stringMatching(/doc\.xml could not be opened/),
+      );
+    } finally {
+      fs.chmodSync(docFile(root, 'locked'), 0o644);
+    }
+  });
 });
 
 describe('live document', () => {
@@ -289,6 +319,22 @@ describe('live document', () => {
     );
     otherBinding.dispose();
     ws.socket?.destroy();
+  });
+
+  test('an empty doc.xml read does not wipe the document blocks', async () => {
+    const { server, root } = await start();
+    writeDocument(root, 'relay', { 'doc.xml': '<doc><p>keep me</p></doc>' });
+    await waitFor(() => fs.readFileSync(docFile(root, 'relay'), 'utf8').includes(' id="'));
+    await api(server, '/api/document/relay/state');
+    fs.writeFileSync(docFile(root, 'relay'), '');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const state = await api(server, '/api/document/relay/state');
+    const doc = new LoroDoc();
+    doc.import(Buffer.from(state.snapshot, 'base64'));
+    const editor = createDocumentHeadlessEditor();
+    const binding = createLoroBinding(editor, doc);
+    expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toContain('keep me');
+    binding.dispose();
   });
 
   test('a rejected agent edit is a warning in warnings.json', async () => {

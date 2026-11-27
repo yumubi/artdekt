@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import type http from 'node:http';
+import path from 'node:path';
 
 import { DOCUMENT_FEATURES_HEADER } from '../../shared/document-features';
 import { resolveArtifactDir } from '../artifacts';
@@ -18,12 +20,22 @@ import type { HttpRoute } from './table';
 const API_DOCUMENT_STATE_ROUTE = /^\/api\/document\/([^/]+)\/state$/;
 const API_DOCUMENT_WRITE_ROUTE = /^\/api\/document\/([^/]+)\/(update|comments)$/;
 
+/** 503 when doc.xml exists but its session could not open; 404 when there is no doc.xml. */
+function sendMissingDocument(res: http.ServerResponse, ctx: ServerContext, id: string) {
+  const dir = resolveArtifactDir(ctx.root, 'document', id);
+  if (dir && fs.existsSync(path.join(dir, 'doc.xml')))
+    sendJson(res, 503, {
+      error: `document/${id} could not be opened. Retry shortly; the server log has the reason.`,
+    });
+  else sendJson(res, 404, { error: `document/${id} has no doc.xml` });
+}
+
 async function serveDocumentState(res: http.ServerResponse, ctx: ServerContext, id: string) {
   const session = resolveArtifactDir(ctx.root, 'document', id)
     ? await ctx.documents.open(id)
     : null;
   if (!session) {
-    sendJson(res, 404, { error: `document/${id} has no doc.xml` });
+    sendMissingDocument(res, ctx, id);
     return;
   }
   sendJson(res, 200, ctx.documentState(id, session));
@@ -58,7 +70,7 @@ async function serveDocumentUpdate(
     ? await ctx.documents.open(id)
     : null;
   if (!session) {
-    sendJson(res, 404, { error: `document/${id} has no doc.xml` });
+    sendMissingDocument(res, ctx, id);
     return;
   }
   if (Number(req.headers['content-length'] ?? 0) > MAX_DOCUMENT_UPDATE) {

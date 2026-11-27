@@ -217,9 +217,12 @@ async function serveAgentCheck(
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   let merging = false;
+  let unopened = false;
   if (ref.type === 'document') {
+    const source = path.join(dir, 'doc.xml');
     const session = await documents.open(ref.id);
-    const text = await fs.promises.readFile(path.join(dir, 'doc.xml'), 'utf8').catch(() => null);
+    const text = await fs.promises.readFile(source, 'utf8').catch(() => null);
+    unopened = (!session || text === null) && fs.existsSync(source);
     if (session && text !== null) {
       session.onFileText(text);
       const timeout = new Promise<'timeout'>((resolve) =>
@@ -230,7 +233,15 @@ async function serveAgentCheck(
   }
   ctx.writeState(ref, dir);
   const current = ctx.stateSnapshot(ref, dir);
-  const state = artifactStateWarnings(current.payload, current.extra);
+  let state = artifactStateWarnings(current.payload, current.extra);
+  if (unopened)
+    state = {
+      ...state,
+      warnings: [
+        'doc.xml could not be opened. Retry check; the server log has the reason.',
+        ...state.warnings.filter((warning) => warning !== 'doc.xml not found'),
+      ],
+    };
   sendJson(res, 200, merging ? { ...state, merging: true } : state);
 }
 

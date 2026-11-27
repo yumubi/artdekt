@@ -226,11 +226,13 @@ async function lastAgentWrite(activityFile: string, file: string) {
   }
 }
 
+/** null only when doc.xml is absent; an unreadable file must not open as an empty document. */
 async function readText(file: string) {
   try {
     return await fs.readFile(file, 'utf8');
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
   }
 }
 
@@ -297,15 +299,21 @@ export async function createDocumentSession(
     emitStatus();
   };
 
-  try {
-    const initial = parseDocument(lastFileText);
-    loro.setNextCommitMessage(`session ${new Date().toISOString()}`);
-    editor.update(() => $reconcileRoot(initial.root as never), { discrete: true });
-    loro.commit();
-    lastGoodText = lastFileText;
-    remember(lastFileText);
-  } catch (err) {
-    setOutcome({ kind: 'rejected', message: messageOf(err) });
+  // A blank doc.xml is a write in progress or a truncation, never an edit: keep the snapshot.
+  const blank = (text: string) => text.trim() === '';
+  if (blank(lastFileText) && persistedVersion !== null) {
+    log('doc.xml is blank; keeping the saved snapshot');
+  } else {
+    try {
+      const initial = parseDocument(lastFileText);
+      loro.setNextCommitMessage(`session ${new Date().toISOString()}`);
+      editor.update(() => $reconcileRoot(initial.root as never), { discrete: true });
+      loro.commit();
+      lastGoodText = lastFileText;
+      remember(lastFileText);
+    } catch (err) {
+      setOutcome({ kind: 'rejected', message: messageOf(err) });
+    }
   }
 
   let writeTimer: NodeJS.Timeout | undefined;
@@ -342,6 +350,10 @@ export async function createDocumentSession(
 
   const onFileText = (text: string) => {
     if (text === lastFileText) return;
+    if (blank(text)) {
+      log('ignored a blank doc.xml read');
+      return;
+    }
     lastFileText = text;
     revision++;
     agentActiveAt = Date.now();
