@@ -204,6 +204,32 @@ their official Cloud credentials.
   only documents in git; changing that is your human partner's call: leave
   `.gitignore` alone.
 
+## Document iteration and archiving
+
+When a document goes through rounds of questions and answers with your human
+partner (a design, plan or review), every round follows the same steps.
+
+1. **One file, updated in place.** `doc.xml` is the only source of truth.
+   Copy the current `doc.xml` as the base, edit the copy, then write it back
+   atomically:
+   `write-document --artifact document/<id> --base <base copy> --input <edited.xml>`.
+   If it refuses because `doc.xml` no longer matches the base, copy again, redo
+   the edit on the new copy and retry. Never skip the base check.
+2. **Decisions rise.** After each round, append every newly settled decision
+   to a "已经定了的" section near the top (create `<h2>已经定了的</h2>` and a
+   `<ul>` if it is missing). End each item with who settled it: （你的选择）,
+   （我的处理） or （你的决定，已完成）.
+3. **Process sinks.** Fold the previous round's questions and answers into a
+   `<details>` whose summary reads "第 N 轮问题与你的回答（记录）", with
+   `open="false"`. Put the new round's block above the older ones.
+4. **Facts go to the bottom.** Verified facts go into a "已确认的前提" section,
+   each marked （已核实） or （你确认）. Hard evidence (command output,
+   dependency trees, configuration key lists) goes into a collapsed
+   `<details summary="事实与出处">` at the end of the document.
+5. **Cross-references.** Point at another document's section with
+   `<ref type="document" target="<document address>" block="<block id>" label="…"/>`
+   and list every referenced document in a "用到的文档" section.
+
 ## After every change
 
 1. Write the files with your file-writing tool. For a remote binding, first pull
