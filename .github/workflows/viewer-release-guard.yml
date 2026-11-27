@@ -1,0 +1,100 @@
+name: Anjian checks
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact release PR head to check
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  release-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify dispatch identity
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - run: node scripts/release/version.mjs --check
+      - run: node --test tests/release-checks/*.test.mjs tests/versioning/*.test.mjs
+      - run: node --test tests/pi/test-*.mjs
+      - run: node --test tests/antigravity/test-session.mjs
+      - run: bash tests/antigravity/run-tests.sh
+      - name: Verify Claude and Codex feedback hooks
+        timeout-minutes: 3
+        run: node --test tests/hooks/test-*.cjs
+  artifacts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: artifacts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: artifacts/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Ensure ffmpeg and ffprobe
+        timeout-minutes: 5
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            # Bound index refreshes. Let dpkg finish within the step timeout so mirror retries can run.
+            apt_options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+            installed=false
+            for mirror in https://mirrors.edge.kernel.org/ubuntu/ https://archive.ubuntu.com/ubuntu/; do
+              if [ -f /etc/apt/apt-mirrors.txt ]; then
+                printf '%s\n' "$mirror" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+              fi
+              if sudo timeout --kill-after=5s 45s apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update &&
+                sudo apt-get "${apt_options[@]}" install -y --no-install-recommends ffmpeg; then
+                installed=true
+                break
+              fi
+              echo "Index update or package installation failed for $mirror; trying the next archive."
+            done
+            if [ "$installed" != true ]; then
+              echo "No Ubuntu archive completed ffmpeg installation." >&2
+              exit 1
+            fi
+          fi
+          ffmpeg -version
+          ffprobe -version
+      - run: pnpm test --maxWorkers 4
+      - name: Verify Linux systemd user service
+        working-directory: .
+        timeout-minutes: 5
+        run: bash tests/systemd/user-service.sh
+  website:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test

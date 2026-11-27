@@ -1,0 +1,20 @@
+{
+  "interface": {
+    "displayName": "Anjian Dev"
+  },
+  "name": "anjian-dev",
+  "plugins": [
+    {
+      "name": "anjian",
+      "source": {
+        "source": "url",
+        "url": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+    </script>
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Artdekt · Artdekt</title>
+    <meta name="application-name" content="Artdekt" />
+    <meta
+      name="description"
+      content="Artdekt是用于个人创作与讨论的画板、文档和 HTML 作品工作台。"
+    />
+    <meta property="og:site_name" content="Artdekt" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="Artdekt · Artdekt" />
+    <meta
+      property="og:description"
+      content="在自己的工作台查看画板、文档和 HTML 作品，记录反馈并继续创作。"
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Artdekt · Artdekt" />
+    <meta
+      name="twitter:description"
+      content="在自己的工作台查看画板、文档和 HTML 作品，记录反馈并继续创作。"
+    />
+    <link rel="icon" type="image/svg+xml" href="/artdekt.svg" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/viewer/main.tsx"></script>
+  </body>
+</html>

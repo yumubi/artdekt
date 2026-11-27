@@ -1,0 +1,95 @@
+.artdekt-doc .rich-editor {
+  --rc-font-family: var(--lobe-font-family);
+  --rc-font-family-sans: var(--lobe-font-family);
+  --rc-font-size-base: 14px;
+  --rc-font-size-small: 12px;
+  --rc-font-size-code: 12px;
+  --rc-font-size-caption: 11px;
+  --rc-line-height: 1.75;
+  padding-inline: 16px;
+}
+
+.artdekt-doc .rich-editor__content {
+  padding-inline: 0;
+}
+
+::highlight(artdekt-comment) {
+  background-color: color-mix(in srgb, var(--lobe-color-warning) 28%, transparent);
+}
+
+::highlight(artdekt-comment-draft),
+::highlight(artdekt-comment-active) {
+  background-color: color-mix(in srgb, var(--lobe-color-warning) 60%, transparent);
+}
+
+.artdekt-doc [data-comment-draft] {
+  background-color: color-mix(in srgb, var(--lobe-color-warning) 20%, transparent);
+  border-radius: 4px;
+}
+
+.artdekt-doc .rich-paragraph {
+  margin: 0 0 16px;
+}
+
+.artdekt-doc .rich-heading-h1 {
+  font-size: 24px;
+  line-height: 1.35;
+  font-weight: 700;
+  margin: 0 0 32px;
+}
+
+.artdekt-doc .rich-heading-h2 {
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 600;
+  margin: 36px 0 10px;
+}
+
+.artdekt-doc .rich-heading-h3 {
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+  margin: 24px 0 6px;
+}
+
+.artdekt-doc .rich-heading-h4,
+.artdekt-doc .rich-heading-h5,
+.artdekt-doc .rich-heading-h6 {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  margin: 20px 0 6px;
+}
+
+.artdekt-doc table {
+  font-size: 13px;
+}
+
+.artdekt-doc .artdekt-dynamic {
+  margin: 0 0 16px;
+}
+
+.artdekt-mermaid-viewer {
+  --artdekt-viewer-inset: 40px;
+}
+
+@media (max-width: 640px) {
+  .artdekt-mermaid-viewer {
+    --artdekt-viewer-inset: 12px;
+  }
+}
+
+.artdekt-mermaid-viewer > div {
+  height: calc(100dvh - 2 * var(--artdekt-viewer-inset));
+  max-height: none;
+  border: 1px solid var(--lobe-color-border-secondary);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .artdekt-doc .rich-editor {
+    --rc-font-size-base: 16px;
+    --rc-font-size-small: 14px;
+  }
+}

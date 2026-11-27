@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/dist
+**/.anjian
+**/.ryugi
+**/.vitest
+**/coverage
+**/.DS_Store
+.env
+.env.*
+
+website/.next
+website/.source
+website/out
+**/*.tsbuildinfo

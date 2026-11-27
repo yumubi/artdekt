@@ -1,0 +1,18 @@
+{
+  "author": {
+    "name": "Anjian contributors"
+  },
+  "description": "An agentic skills framework & software development methodology that works: planning, TDD, debugging, and collaboration workflows.",
+  "keywords": [
+    "brainstorming",
+    "skills",
+    "planning",
+    "tdd",
+    "debugging",
+    "code-review",
+    "workflow"
+  ],
+  "license": "MIT",
+  "name": "anjian",
+  "version": "0.18.23"
+}

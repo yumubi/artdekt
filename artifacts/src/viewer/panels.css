@@ -1,0 +1,25 @@
+/* StyleX cannot prefix a universal reset with its own hashed class, and these
+   panels host @lobehub/ui and BASE UI internals that assume border-box. */
+.artdekt-inspector *,
+.artdekt-parameters *,
+.rt-dialog * {
+  box-sizing: border-box;
+}
+
+.artdekt-inspector .lobe-color-picker > span,
+.artdekt-inspector .lobe-input-number__suffix {
+  color: var(--lobe-color-text-secondary);
+}
+
+/* Disabled controls remain non-editable in a public share, but their values must remain legible. */
+.artdekt-inspector-readonly :is(:disabled, [aria-disabled="true"], [data-disabled]) {
+  opacity: 1 !important;
+  color: var(--lobe-color-text-secondary) !important;
+  -webkit-text-fill-color: var(--lobe-color-text-secondary) !important;
+}
+
+.artdekt-inspector-readonly :is(:disabled, [aria-disabled="true"], [data-disabled]) :is(input, span, button) {
+  opacity: 1 !important;
+  color: var(--lobe-color-text-secondary) !important;
+  -webkit-text-fill-color: var(--lobe-color-text-secondary) !important;
+}

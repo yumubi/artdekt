@@ -1,0 +1,281 @@
+.artdekt-whiteboard {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--lobe-color-bg-container);
+  color: var(--lobe-color-text);
+  font: 14px/1.5 var(--lobe-font-family);
+}
+
+.artdekt-whiteboard-toolbar,
+.artdekt-whiteboard-actions,
+.artdekt-whiteboard-thread-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.artdekt-whiteboard-toolbar {
+  min-height: 52px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--lobe-color-border-secondary);
+}
+
+.artdekt-whiteboard-toolbar h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.artdekt-whiteboard-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.artdekt-whiteboard-actions > span {
+  color: var(--lobe-color-text-secondary);
+  font-size: 12px;
+}
+
+.artdekt-whiteboard-actions > button,
+.artdekt-whiteboard-frames button,
+.artdekt-whiteboard-frames input,
+.artdekt-whiteboard-frames select,
+.artdekt-whiteboard-pages button,
+.artdekt-whiteboard-pages input,
+.artdekt-whiteboard-pages select,
+.artdekt-whiteboard-comments button,
+.artdekt-whiteboard-notice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 9px;
+  border: 1px solid var(--lobe-color-border-secondary);
+  border-radius: 7px;
+  background: var(--lobe-color-bg-container);
+  color: var(--lobe-color-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.artdekt-whiteboard-actions > button:is(:hover, [aria-expanded='true']),
+.artdekt-whiteboard-frames button:hover,
+.artdekt-whiteboard-pages button:hover,
+.artdekt-whiteboard-comments button:hover,
+.artdekt-whiteboard-notice button:hover {
+  background: var(--lobe-color-fill-tertiary);
+}
+
+.artdekt-whiteboard-actions > button:disabled,
+.artdekt-whiteboard-pages button:disabled,
+.artdekt-whiteboard-comments button:disabled,
+.artdekt-whiteboard-notice button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.artdekt-whiteboard-workspace {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.artdekt-whiteboard-navigation,
+.artdekt-whiteboard-pages,
+.artdekt-whiteboard-frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--lobe-color-border-secondary);
+  background: var(--lobe-color-bg-container);
+  color: var(--lobe-color-text);
+  font: 12px/1.5 var(--lobe-font-family);
+}
+
+.artdekt-whiteboard-navigation > :is(.artdekt-whiteboard-pages, .artdekt-whiteboard-frames) {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.artdekt-whiteboard-pages label,
+.artdekt-whiteboard-frames label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.artdekt-whiteboard-pages select,
+.artdekt-whiteboard-frames select {
+  min-width: 0;
+  max-width: min(50vw, 320px);
+}
+
+.artdekt-whiteboard-pages form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.artdekt-whiteboard-pages input {
+  min-width: 0;
+  max-width: min(55vw, 240px);
+  cursor: text;
+}
+
+.artdekt-whiteboard-frames input {
+  display: block;
+  width: min(100%, 320px);
+  min-width: 0;
+  cursor: text;
+}
+
+.artdekt-whiteboard-shared {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.artdekt-whiteboard-shared .artdekt-whiteboard-canvas {
+  flex: 1;
+  height: auto;
+}
+
+.artdekt-whiteboard-with-comments {
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 320px);
+}
+
+.artdekt-whiteboard-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.artdekt-whiteboard-comments {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  border-inline-start: 1px solid var(--lobe-color-border-secondary);
+  background: var(--lobe-color-bg-container);
+}
+
+.artdekt-whiteboard-comments h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.artdekt-whiteboard-comments p {
+  color: var(--lobe-color-text-secondary);
+  font-size: 13px;
+}
+
+.artdekt-whiteboard-thread,
+.artdekt-whiteboard-new-comment {
+  margin-top: 12px;
+  padding: 8px;
+  border: 1px solid var(--lobe-color-border-secondary);
+  border-radius: 8px;
+}
+
+.artdekt-whiteboard-thread-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.artdekt-whiteboard-thread-bar span {
+  font-size: 12px;
+  color: var(--lobe-color-text-secondary);
+}
+
+.artdekt-whiteboard-compose {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.artdekt-whiteboard-compose label {
+  justify-self: start;
+}
+.artdekt-whiteboard-compose textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px;
+  border: 1px solid var(--lobe-color-border-secondary);
+  border-radius: 7px;
+  background: var(--lobe-color-bg-container);
+  color: var(--lobe-color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.artdekt-whiteboard-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--lobe-color-warning-bg);
+  color: var(--lobe-color-warning-text);
+  font-size: 13px;
+}
+
+.artdekt-whiteboard-loading {
+  display: grid;
+  min-height: 120px;
+  place-items: center;
+  color: var(--lobe-color-text-secondary);
+}
+
+@media (max-width: 759px) {
+  .artdekt-whiteboard-toolbar {
+    flex-wrap: wrap;
+  }
+  .artdekt-whiteboard-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+  .artdekt-whiteboard-actions > span {
+    margin-inline-end: auto;
+  }
+  .artdekt-whiteboard-with-comments {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
+  }
+  .artdekt-whiteboard-comments {
+    container-type: size;
+    --artdekt-comment-history-size: min(16rem, 24dvh, max(5rem, calc(100cqh - 9rem)));
+    border-inline-start: 0;
+    border-top: 1px solid var(--lobe-color-border-secondary);
+  }
+  .artdekt-whiteboard-actions > button,
+  .artdekt-whiteboard-pages button,
+  .artdekt-whiteboard-pages input,
+  .artdekt-whiteboard-pages select,
+  .artdekt-whiteboard-comments button,
+  .artdekt-whiteboard-notice button {
+    min-height: 44px;
+  }
+  .artdekt-whiteboard-pages input {
+    font-size: 16px;
+  }
+  .artdekt-whiteboard-compose textarea {
+    font-size: 16px;
+  }
+}

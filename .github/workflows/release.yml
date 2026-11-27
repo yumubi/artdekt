@@ -1,0 +1,76 @@
+name: Verified GitHub Release
+run-name: Verified GitHub Release (${{ github.event.workflow_run.head_sha }})
+on:
+  workflow_run:
+    workflows: [Anjian checks]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: verified-release
+  queue: max
+jobs:
+  version:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.version.outputs.changed }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Detect version commit
+        id: version
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const current=JSON.parse(fs.readFileSync('package.json')).version;
+          const previous=JSON.parse(execFileSync('git',['show','HEAD^:package.json'],{encoding:'utf8'})).version;
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,`changed=${current!==previous}\n`);
+          JS
+  macos:
+    needs: version
+    if: needs.version.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-package.yml
+    with:
+      sha: ${{ github.event.workflow_run.head_sha }}
+  linux:
+    needs: version
+    if: needs.version.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      sha: ${{ github.event.workflow_run.head_sha }}
+  release:
+    needs: [macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: anjian-standalone-*
+          path: ${{ runner.temp }}/anjian-packages
+          merge-multiple: true
+      - name: Publish the verified release and macOS packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/release/publish.mjs "$RELEASE_SHA" "$RUNNER_TEMP/anjian-packages"

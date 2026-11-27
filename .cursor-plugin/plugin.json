@@ -1,0 +1,20 @@
+{
+  "author": {
+    "name": "Anjian contributors"
+  },
+  "description": "Core skills library: TDD, debugging, collaboration patterns, and proven techniques",
+  "displayName": "Anjian",
+  "hooks": "./hooks/hooks-cursor.json",
+  "keywords": [
+    "skills",
+    "tdd",
+    "debugging",
+    "collaboration",
+    "best-practices",
+    "workflows"
+  ],
+  "license": "MIT",
+  "name": "anjian",
+  "skills": "./skills/",
+  "version": "0.18.23"
+}

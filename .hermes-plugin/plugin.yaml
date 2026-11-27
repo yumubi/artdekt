@@ -1,0 +1,6 @@
+name: anjian
+version: 0.18.23
+description: Anjian skills and workflow bootstrap for Hermes Agent
+author: Innei
+provides_hooks:
+  - pre_llm_call

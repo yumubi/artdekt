@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "artifact": "View {{type}} artifact “{{title}}” in {{project}}.",
+    "library": "Browse every artboard, document, and HTML artifact in {{project}}."
+  }
+}

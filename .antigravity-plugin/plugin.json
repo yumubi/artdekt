@@ -1,0 +1,24 @@
+{
+  "author": {
+    "name": "Anjian contributors"
+  },
+  "category": "Developer Tools",
+  "description": "Make your coding agent a better engineer",
+  "displayName": "Anjian",
+  "keywords": [
+    "skills",
+    "tdd",
+    "debugging",
+    "collaboration",
+    "best-practices",
+    "workflows"
+  ],
+  "license": "MIT",
+  "logo": "./assets/antigravity-logo.png",
+  "name": "anjian",
+  "suggestedPrompts": [
+    "I've got an idea for something I'd like to build",
+    "Let's figure out why this broke"
+  ],
+  "version": "0.18.23"
+}

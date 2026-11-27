@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "---开始使用---",
+    "index",
+    "local",
+    "first-artifact",
+    "review-workflows",
+    "---作品与反馈---",
+    "artboards",
+    "storyboards",
+    "documents",
+    "html",
+    "agent",
+    "---分享与协作---",
+    "sharing",
+    "members",
+    "remote-cli",
+    "---管理与部署---",
+    "library",
+    "storage",
+    "self-hosting",
+    "faq",
+    "---更多---",
+    "use-cases",
+    "updates",
+    "about"
+  ],
+  "title": "使用指南"
+}

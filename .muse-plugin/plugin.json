@@ -1,0 +1,61 @@
+{
+  "capabilities": {
+    "skills": [
+      {
+        "id": "artifacts",
+        "path": "skills/artifacts/SKILL.md"
+      },
+      {
+        "id": "brainstorming",
+        "path": "skills/brainstorming/SKILL.md"
+      },
+      {
+        "id": "executing-specs",
+        "path": "skills/executing-specs/SKILL.md"
+      },
+      {
+        "id": "systematic-debugging",
+        "path": "skills/systematic-debugging/SKILL.md"
+      },
+      {
+        "id": "test-driven-development",
+        "path": "skills/test-driven-development/SKILL.md"
+      },
+      {
+        "id": "using-git-worktrees",
+        "path": "skills/using-git-worktrees/SKILL.md"
+      },
+      {
+        "id": "using-anjian",
+        "path": "skills/using-anjian/SKILL.md"
+      },
+      {
+        "id": "verifying-ui",
+        "path": "skills/verifying-ui/SKILL.md"
+      }
+    ],
+    "commands": [],
+    "hooks": [
+      {
+        "id": "session-start",
+        "event": "SessionStart",
+        "command": [
+          "bash",
+          "hooks/session-start"
+        ],
+        "timeoutMs": 5000
+      }
+    ],
+    "mcpServers": [],
+    "reminders": []
+  },
+  "compat": {
+    "source": "native",
+    "manifestDir": ".muse-plugin"
+  },
+  "description": "Core skills library for Muse: TDD, debugging, collaboration patterns, and proven techniques",
+  "displayName": "Anjian",
+  "name": "anjian",
+  "schemaVersion": 1,
+  "version": "0.18.23"
+}

@@ -1,0 +1,40 @@
+{
+  "author": {
+    "name": "Anjian contributors"
+  },
+  "description": "An agentic skills framework & software development methodology that works: planning, TDD, debugging, and collaboration workflows.",
+  "hooks": "./skills/artifacts/app/codex-hooks.json",
+  "interface": {
+    "displayName": "Anjian",
+    "shortDescription": "Brainstorm with mockups, approve a spec, build it under TDD",
+    "longDescription": "Use Anjian to guide agent work through brainstorming with Artboard mockups, building an approved spec inline under test-driven development, systematic debugging, and isolated worktrees.",
+    "developerName": "Anjian contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "I've got an idea for something I'd like to build.",
+      "Let's add a feature to this project."
+    ],
+    "brandColor": "#C65D3B",
+    "composerIcon": "./assets/anjian.svg",
+    "logo": "./assets/anjian.svg",
+    "screenshots": []
+  },
+  "keywords": [
+    "brainstorming",
+    "skills",
+    "planning",
+    "tdd",
+    "debugging",
+    "code-review",
+    "workflow"
+  ],
+  "license": "MIT",
+  "name": "anjian",
+  "skills": "./skills/",
+  "version": "0.18.23"
+}

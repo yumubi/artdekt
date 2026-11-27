@@ -1,0 +1,18 @@
+{
+  "description": "Development marketplace for Anjian core skills library",
+  "name": "anjian-dev",
+  "owner": {
+    "name": "Anjian contributors"
+  },
+  "plugins": [
+    {
+      "name": "anjian",
+      "description": "Core skills library for Muse: TDD, debugging, collaboration patterns, and proven techniques",
+      "version": "0.18.23",
+      "source": "./",
+      "author": {
+        "name": "Anjian contributors"
+      }
+    }
+  ]
+}
