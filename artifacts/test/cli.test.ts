@@ -104,7 +104,7 @@ test('opens the library root and reuses its server for the next invocation', asy
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, ARTIFACTS_TEST_OPEN_LOG: log };
   const child = spawn(process.execPath, [entry, dir], { env });
   children.push(child);
-  await waitFor(() => fs.existsSync(log), 5000);
+  await waitFor(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('\n'), 5000);
   const info = readJson(path.join(dir, '.artdekt/artifacts/.state/server-info'));
   expect(fs.readFileSync(log, 'utf8').trim()).toBe(info.url);
   const pidFile = path.join(process.env.ARTDEKT_SERVER_HOME!, 'server.pid');
