@@ -1,0 +1,128 @@
+{
+  "cleanEnv": false,
+  "command": "/tmp/artdekt-m5-prefix.GeiE/bin/artdekt <fixture> --no-open",
+  "finishedAt": "2026-11-28T06:30:35.736Z",
+  "links": {
+    "html/tuner": "http://localhost:54991/html/L3ZqTwiqZt19HtcVQlHN1",
+    "document/plan": "http://localhost:54991/document/kAjO57AfzdgprCPqLJGOf",
+    "artboard/nav": "http://localhost:54991/artboard/kOnce2Ewg1DYDSRyf4s1k",
+    "slides/talk": "http://localhost:54991/slides/KLexzOcIoyxfAIAoBBokv"
+  },
+  "notes": [
+    "A page route for a missing artifact also answers 200; page status alone proves the viewer is served, not that an artifact opens."
+  ],
+  "passed": true,
+  "startedAt": "2026-11-28T06:30:34.114Z",
+  "steps": [
+    {
+      "name": "foreground start prints the viewer URL",
+      "ok": true,
+      "printed": "http://localhost:54991/"
+    },
+    {
+      "name": "viewer home answers HTTP 200",
+      "ok": true,
+      "url": "http://localhost:54991/",
+      "status": 200,
+      "type": "text/html; charset=utf-8"
+    },
+    {
+      "name": "html/tuner page answers HTTP 200 on the same server",
+      "ok": true,
+      "link": "http://localhost:54991/html/L3ZqTwiqZt19HtcVQlHN1",
+      "reused": true,
+      "status": 200
+    },
+    {
+      "name": "html/tuner check has no warnings",
+      "ok": true,
+      "code": 0,
+      "warnings": []
+    },
+    {
+      "name": "document/plan page answers HTTP 200 on the same server",
+      "ok": true,
+      "link": "http://localhost:54991/document/kAjO57AfzdgprCPqLJGOf",
+      "reused": true,
+      "status": 200
+    },
+    {
+      "name": "document/plan check has no warnings",
+      "ok": true,
+      "code": 0,
+      "warnings": []
+    },
+    {
+      "name": "artboard/nav page answers HTTP 200 on the same server",
+      "ok": true,
+      "link": "http://localhost:54991/artboard/kOnce2Ewg1DYDSRyf4s1k",
+      "reused": true,
+      "status": 200
+    },
+    {
+      "name": "artboard/nav check has no warnings",
+      "ok": true,
+      "code": 0,
+      "warnings": []
+    },
+    {
+      "name": "slides/talk page answers HTTP 200 on the same server",
+      "ok": true,
+      "link": "http://localhost:54991/slides/KLexzOcIoyxfAIAoBBokv",
+      "reused": true,
+      "status": 200
+    },
+    {
+      "name": "slides/talk check has no warnings",
+      "ok": true,
+      "code": 0,
+      "warnings": []
+    },
+    {
+      "name": "document/plan is listed with the title parsed from its file",
+      "ok": true,
+      "title": "M4 文档冒烟"
+    },
+    {
+      "name": "artboard/nav is listed with the title parsed from its file",
+      "ok": true,
+      "title": "M4 画板冒烟"
+    },
+    {
+      "name": "slides/talk is listed with the title parsed from its file",
+      "ok": true,
+      "title": "M4 幻灯片冒烟"
+    },
+    {
+      "name": "document state API answers HTTP 200",
+      "ok": true,
+      "url": "http://localhost:54991/api/document/plan/state",
+      "status": 200,
+      "type": "application/json; charset=utf-8"
+    },
+    {
+      "name": "a missing document state answers 404 (negative control)",
+      "ok": true,
+      "url": "http://localhost:54991/api/document/doesNotExist123/state",
+      "status": 404,
+      "type": "application/json; charset=utf-8"
+    },
+    {
+      "name": "a comment is added to the document",
+      "ok": true,
+      "code": 0,
+      "result": "comment-added"
+    },
+    {
+      "name": "the comment survives a server restart",
+      "ok": true,
+      "code": 0
+    }
+  ],
+  "version": {
+    "type": "cli-version",
+    "version": "0.18.23",
+    "sha": "28c939288e2f95805e16d88de351d11d3e2efefd",
+    "state": "clean"
+  }
+}
