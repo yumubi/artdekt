@@ -27,6 +27,8 @@ test('the published package holds the CLI, the server, the viewer under fixed en
       'dist/viewer-lib/types/src/viewer/library/index.d.ts',
       'package.json',
       'LICENSE',
+      // The CLI embeds the MIT-licensed skills, so their license ships too.
+      'dist/LICENSE-MIT',
       'README.md',
     ]),
   );
@@ -49,6 +51,7 @@ test('the published package holds the CLI, the server, the viewer under fixed en
         file !== 'dist/cli.cjs' &&
         file !== 'package.json' &&
         file !== 'LICENSE' &&
+        file !== 'dist/LICENSE-MIT' &&
         file !== 'README.md',
     ),
   ).toEqual([]);
@@ -121,4 +124,10 @@ test('the thumbnail entry is one self-contained module a Worker can bundle', asy
   expect(THUMBNAIL_PATH).toBe('_artdekt/thumbnail-v3.svg');
   expect(renderThumbnail({ id: 'a', type: 'html', title: 'Hi' }, null)).toMatch(/^<svg /);
   expect(renderBoardPlaceholder({ id: 'a', w: 10, h: 10 })).toMatch(/^<svg /);
+});
+
+test('the packaged MIT license is the repository root license', () => {
+  expect(fs.readFileSync(path.join(pkgDir, 'dist/LICENSE-MIT'), 'utf8')).toBe(
+    fs.readFileSync(path.join(repoRoot, 'LICENSE'), 'utf8'),
+  );
 });

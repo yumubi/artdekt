@@ -41,13 +41,15 @@
     "dist/cli.cjs",
     "dist/viewer",
     "dist/runtime",
-    "dist/viewer-lib"
+    "dist/viewer-lib",
+    "dist/LICENSE-MIT"
   ],
   "scripts": {
     "bench:zoom": "node bench/zoom/run.mjs",
-    "build": "pnpm run build:server && pnpm run build:cli && pnpm run build:viewer && pnpm run build:lib && pnpm run build:runtime",
+    "build": "pnpm run build:server && pnpm run build:cli && pnpm run build:viewer && pnpm run build:lib && pnpm run build:runtime && pnpm run build:license",
     "build:cli": "node scripts/build-cli.mjs",
     "build:lib": "NODE_ENV=production vite build -c vite.lib.config.ts && esbuild src/shared/thumbnail.ts --bundle --platform=neutral --format=esm --outfile=dist/viewer-lib/thumbnail.js && esbuild src/shared/ids.ts --bundle --platform=neutral --format=esm --outfile=dist/viewer-lib/ids.js && tsrs -p tsconfig.lib.json",
+    "build:license": "node -e \"require('node:fs').copyFileSync('../LICENSE', 'dist/LICENSE-MIT')\"",
     "build:runtime": "NODE_ENV=production vite build -c vite.runtime.config.ts && node scripts/inline-runtime-css.mjs && node scripts/build-icons.mjs",
     "build:server": "node scripts/build-server.mjs",
     "build:viewer": "NODE_ENV=production vite build && node -e \"const fs=require('node:fs');const to='../skills/artifacts/app/viewer';fs.rmSync(to,{recursive:true,force:true});fs.cpSync('dist/viewer',to,{recursive:true})\"",

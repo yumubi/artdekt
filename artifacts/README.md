@@ -17,7 +17,8 @@ required. Installation and packaging: `docs/install.md` in the Artdekt source.
 
 ## License
 
-AGPL-3.0-only — see [LICENSE](LICENSE). The corresponding source for this
+AGPL-3.0-only — see [LICENSE](LICENSE). The skill documents built into the CLI
+are MIT-licensed; their license is `dist/LICENSE-MIT`. The corresponding source for this
 package is the `artifacts/` directory of the Artdekt source at the commit that
 `artdekt version` prints. Artdekt has no public repository yet: whoever passes
 this package on must offer that source with it. Running a modified version as
