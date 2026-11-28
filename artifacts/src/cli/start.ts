@@ -312,11 +312,23 @@ export async function start(options: StartOptions, emit: Emit): Promise<number> 
         (info.boardOrigin ?? '') !== (process.env.ARTDEKT_BOARD_ORIGIN ?? '').replace(/\/+$/, '') ||
         (options.port !== undefined && String(info.port) !== options.port);
       const keepLocal = decision === 'keep-local-build';
-      if (decision !== 'replace' && (!mismatch || keepLocal) && (await answers(info, running))) {
+      // A newer Hub is never downgraded, not even to change how it listens.
+      const keepNewer = decision === 'keep-older-cli';
+      if (
+        decision !== 'replace' &&
+        (!mismatch || keepLocal || keepNewer) &&
+        (await answers(info, running))
+      ) {
         if (keepLocal && mismatch) {
           recordHubEvent(machine, { action: 'keep', reason: 'local-build-settings', pid: running });
           throw new CliError(
             `Kept the running local Artdekt Hub. Use \`${invocation()} stop\` before starting with different listening settings`,
+          );
+        }
+        if (keepNewer && mismatch) {
+          recordHubEvent(machine, { action: 'keep', reason: 'older-cli-settings', pid: running });
+          throw new CliError(
+            `Kept the running Artdekt Hub ${runningVersion}, newer than this CLI (${cliVersion}). Use \`${invocation()} stop\` before starting with different listening settings, or update this CLI`,
           );
         }
         recordHubEvent(machine, {

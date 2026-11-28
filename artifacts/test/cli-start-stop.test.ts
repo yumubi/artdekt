@@ -444,6 +444,20 @@ describe('artdekt start', () => {
     expect(() => process.kill(oldPid, 0)).toThrow();
   }, 40000);
 
+  test('an older CLI asking for other listening settings keeps the newer Hub and says so', async () => {
+    isolation.ARTDEKT_ARTIFACTS_PORTS = String(await freePort());
+    const project = newProject();
+    run(['start', '--project-dir', project, '--no-open'], { ARTDEKT_ARTIFACTS_VERSION: '9.9.8' });
+    const pid = serverPid();
+    const older = run(['start', '--project-dir', project, '--no-open', '--url-host', '127.0.0.1'], {
+      ARTDEKT_ARTIFACTS_VERSION: '9.9.7',
+    });
+    expect(older.code).toBe(1);
+    expect(older.out.error).toMatch(/Kept the running Artdekt Hub 9\.9\.8.*stop/);
+    expect(serverPid()).toBe(pid);
+    expect(hubEvents().at(-1)).toMatchObject({ action: 'keep', reason: 'older-cli-settings', pid });
+  }, 40000);
+
   test('a start with another host replaces the running server', () => {
     const project = newProject();
     run(['start', '--project-dir', project]);

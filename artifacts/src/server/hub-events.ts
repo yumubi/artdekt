@@ -5,7 +5,12 @@ import type { MachinePaths } from './machine';
 type HubEvent =
   | {
       action: 'keep';
-      reason: 'same-version' | 'older-cli' | 'local-build' | 'local-build-settings';
+      reason:
+        | 'same-version'
+        | 'older-cli'
+        | 'older-cli-settings'
+        | 'local-build'
+        | 'local-build-settings';
       pid: number;
     }
   | {
