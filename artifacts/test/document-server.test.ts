@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { type ArtifactsServer, startArtifactsServer } from '../src/server/app';
 import { createDocumentHeadlessEditor } from '../src/server/document-headless';
+import { recordDocumentWrite } from '../src/server/document-writers';
 import { type Fetched, get, openWs, readJson, tempRoot, waitFor, writeDocument } from './helpers';
 
 let running: ArtifactsServer[] = [];
@@ -110,7 +111,9 @@ describe('document state API', () => {
     writeDocument(root, 'locked', { 'doc.xml': '<doc><p id="b1">x</p></doc>' });
     fs.chmodSync(docFile(root, 'locked'), 0o000);
     try {
-      const res = await get(`${base(server)}/api/document/locked/state`, { Cookie: cookie(server) });
+      const res = await get(`${base(server)}/api/document/locked/state`, {
+        Cookie: cookie(server),
+      });
       expect(res.status).toBe(503);
       expect(JSON.parse(res.body).error).toMatch(/could not be opened/);
     } finally {
@@ -195,60 +198,88 @@ describe('live document', () => {
     expect(fs.readFileSync(docFile(root, 'relay'), 'utf8')).toContain('one, by hand');
   });
 
-  test.each([false, true])('browser acknowledgement waits for persistence, including retry after failure=%s', async (fail) => {
-    const { server, root } = await start();
-    writeDocument(root, 'relay', { 'doc.xml': '<doc><p>one</p></doc>' });
-    await api(server, '/api/document/relay/state');
-    await server.settleDocument('relay');
-    const state = await api(server, '/api/document/relay/state');
-    const peer = new LoroDoc(); peer.import(Buffer.from(state.snapshot, 'base64'));
-    const editor = createDocumentHeadlessEditor();
-    const binding = createLoroBinding(editor, peer);
-    const from = peer.oplogVersion();
-    editor.update(() => $findText($getRoot(), 'one')!.setTextContent('durable change'), { discrete: true });
-    const bytes = Buffer.from(peer.export({ mode: 'update', from }));
-    const target = docFile(root, 'relay');
-    let entered = false; let responded = false;
-    const rename = fs.renameSync.bind(fs);
-    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((source, destination) => {
-      if (destination === target && String(source).endsWith('.tmp')) {
-        entered = true;
-        expect(responded).toBe(false);
-        if (fail) throw new Error('private disk failure detail');
-      }
-      return rename(source, destination);
-    });
-    const headers = { Cookie: cookie(server), Origin: base(server) };
-    const uploading = post(`${base(server)}/api/document/relay/update`, bytes, headers).then((result) => { responded = true; return result; });
-    const response = await uploading;
-    spy.mockRestore(); binding.dispose();
-    expect(entered).toBe(true);
-    expect(response.status).toBe(fail ? 503 : 204);
-    expect(response.body).not.toContain('private disk');
-    if (fail) expect((await post(`${base(server)}/api/document/relay/update`, bytes, headers)).status).toBe(204);
-    expect(fs.readFileSync(target, 'utf8')).toContain('durable change');
-    const snapshot = new LoroDoc();
-    snapshot.import(fs.readFileSync(path.join(root, '.state/document/relay/doc.loro')));
-    const restoredEditor = createDocumentHeadlessEditor();
-    const restoredBinding = createLoroBinding(restoredEditor, snapshot);
-    expect(restoredEditor.getEditorState().read(() => $findText($getRoot(), 'durable change') !== null)).toBe(true);
-    restoredBinding.dispose();
-  });
+  test.each([false, true])(
+    'browser acknowledgement waits for persistence, including retry after failure=%s',
+    async (fail) => {
+      const { server, root } = await start();
+      writeDocument(root, 'relay', { 'doc.xml': '<doc><p>one</p></doc>' });
+      await api(server, '/api/document/relay/state');
+      await server.settleDocument('relay');
+      const state = await api(server, '/api/document/relay/state');
+      const peer = new LoroDoc();
+      peer.import(Buffer.from(state.snapshot, 'base64'));
+      const editor = createDocumentHeadlessEditor();
+      const binding = createLoroBinding(editor, peer);
+      const from = peer.oplogVersion();
+      editor.update(() => $findText($getRoot(), 'one')!.setTextContent('durable change'), {
+        discrete: true,
+      });
+      const bytes = Buffer.from(peer.export({ mode: 'update', from }));
+      const target = docFile(root, 'relay');
+      let entered = false;
+      let responded = false;
+      const rename = fs.renameSync.bind(fs);
+      const spy = vi.spyOn(fs, 'renameSync').mockImplementation((source, destination) => {
+        if (destination === target && String(source).endsWith('.tmp')) {
+          entered = true;
+          expect(responded).toBe(false);
+          if (fail) throw new Error('private disk failure detail');
+        }
+        return rename(source, destination);
+      });
+      const headers = { Cookie: cookie(server), Origin: base(server) };
+      const uploading = post(`${base(server)}/api/document/relay/update`, bytes, headers).then(
+        (result) => {
+          responded = true;
+          return result;
+        },
+      );
+      const response = await uploading;
+      spy.mockRestore();
+      binding.dispose();
+      expect(entered).toBe(true);
+      expect(response.status).toBe(fail ? 503 : 204);
+      expect(response.body).not.toContain('private disk');
+      if (fail)
+        expect(
+          (await post(`${base(server)}/api/document/relay/update`, bytes, headers)).status,
+        ).toBe(204);
+      expect(fs.readFileSync(target, 'utf8')).toContain('durable change');
+      const snapshot = new LoroDoc();
+      snapshot.import(fs.readFileSync(path.join(root, '.state/document/relay/doc.loro')));
+      const restoredEditor = createDocumentHeadlessEditor();
+      const restoredBinding = createLoroBinding(restoredEditor, snapshot);
+      expect(
+        restoredEditor
+          .getEditorState()
+          .read(() => $findText($getRoot(), 'durable change') !== null),
+      ).toBe(true);
+      restoredBinding.dispose();
+    },
+  );
 
   test('an invalid external source cannot receive a successful browser save acknowledgement', async () => {
     const { server, root } = await start();
     writeDocument(root, 'relay', { 'doc.xml': '<doc><p>one</p></doc>' });
     const state = await api(server, '/api/document/relay/state');
-    const peer = new LoroDoc(); peer.import(Buffer.from(state.snapshot, 'base64'));
+    const peer = new LoroDoc();
+    peer.import(Buffer.from(state.snapshot, 'base64'));
     const editor = createDocumentHeadlessEditor();
     const binding = createLoroBinding(editor, peer);
     const from = peer.oplogVersion();
-    editor.update(() => $findText($getRoot(), 'one')!.setTextContent('new edit'), { discrete: true });
+    editor.update(() => $findText($getRoot(), 'one')!.setTextContent('new edit'), {
+      discrete: true,
+    });
     fs.writeFileSync(docFile(root, 'relay'), '<doc><invalid');
     await server.settleDocument('relay', '<doc><invalid');
-    const response = await post(`${base(server)}/api/document/relay/update`, Buffer.from(peer.export({ mode: 'update', from })), {
-      Cookie: cookie(server), Origin: base(server),
-    });
+    const response = await post(
+      `${base(server)}/api/document/relay/update`,
+      Buffer.from(peer.export({ mode: 'update', from })),
+      {
+        Cookie: cookie(server),
+        Origin: base(server),
+      },
+    );
     binding.dispose();
     expect(response.status).toBe(409);
     expect(fs.readFileSync(docFile(root, 'relay'), 'utf8')).toBe('<doc><invalid');
@@ -360,6 +391,51 @@ describe('live document', () => {
     expect(list.filter((v) => v.source === 'agent')).toContainEqual(
       expect.objectContaining({ author: 'Codex' }),
     );
+  });
+
+  const agentVersions = async (server: Awaited<ReturnType<typeof start>>['server'], id: string) => {
+    const read = async () => {
+      const res = await post(
+        `${base(server)}/api/agent/document/${id}/changes`,
+        Buffer.from(JSON.stringify({ versions: true })),
+        { 'Content-Type': 'application/json' },
+      );
+      return (JSON.parse(res.body).versions as { source: string; author?: string }[]).filter(
+        (v) => v.source === 'agent',
+      );
+    };
+    let list = await read();
+    for (let tries = 0; tries < 100 && !list.length; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      list = await read();
+    }
+    return list;
+  };
+
+  test('an edit saved by write-document is attributed to its caller, not the registered agent', async () => {
+    const { server, root } = await start();
+    fs.writeFileSync(path.join(root, '.state', 'agent'), JSON.stringify({ AI_AGENT: 'codex' }));
+    writeDocument(root, 'caller', { 'doc.xml': '<doc><p>first</p></doc>' });
+    await waitFor(() => fs.readFileSync(docFile(root, 'caller'), 'utf8').includes(' id="'));
+    await api(server, '/api/document/caller/state');
+    const edited = '<doc><p>first</p><p>added by pi</p></doc>';
+    recordDocumentWrite(path.join(root, '.state', 'document', 'caller'), edited, 'Pi');
+    fs.writeFileSync(docFile(root, 'caller'), edited);
+    expect(await agentVersions(server, 'caller')).toEqual([
+      expect.objectContaining({ author: 'Pi' }),
+    ]);
+  });
+
+  test('a document created by write-document is attributed to the agent that created it', async () => {
+    const { server, root } = await start();
+    const text = '<doc><p>created by pi</p></doc>';
+    recordDocumentWrite(path.join(root, '.state', 'document', 'fresh'), text, 'Pi');
+    writeDocument(root, 'fresh', { 'doc.xml': text });
+    await waitFor(() => fs.readFileSync(docFile(root, 'fresh'), 'utf8').includes(' id="'));
+    await api(server, '/api/document/fresh/state');
+    expect(await agentVersions(server, 'fresh')).toEqual([
+      expect.objectContaining({ author: 'Pi' }),
+    ]);
   });
 
   test('a rejected agent edit is a warning in warnings.json', async () => {
@@ -583,24 +659,37 @@ describe('comments', () => {
       status: 'resolved',
       statusAt,
       statusBy: 'human',
-      messages: [{
-        id: 'offline', author: 'human', text: '', name: 'Offline reader',
-        at: statusAt, editedAt: statusAt, deleted: true,
-      }],
+      messages: [
+        {
+          id: 'offline',
+          author: 'human',
+          text: '',
+          name: 'Offline reader',
+          at: statusAt,
+          editedAt: statusAt,
+          deleted: true,
+        },
+      ],
     };
     const target = `${base(server)}/api/document/relay/comments/restore`;
     const sendBackup = (payload: unknown, Origin = base(server)) =>
       post(target, Buffer.from(JSON.stringify(payload)), {
-        Cookie: cookie(server), Origin, 'Content-Type': 'application/json',
+        'Cookie': cookie(server),
+        Origin,
+        'Content-Type': 'application/json',
       });
     const backup = { version: 1, threads: [imported] };
     expect((await sendBackup(backup, 'https://example.invalid')).status).toBe(403);
-    expect((await sendBackup({ version: 1, threads: [{ ...imported, messages: [null] }] })).status).toBe(400);
+    expect(
+      (await sendBackup({ version: 1, threads: [{ ...imported, messages: [null] }] })).status,
+    ).toBe(400);
     expect(readJson(commentsFile(root, 'relay'))).toEqual(current);
     expect((await sendBackup(backup)).status).toBe(200);
     const saved = readJson(commentsFile(root, 'relay')).threads[0];
     expect(saved.anchor).toEqual(thread.anchor);
-    expect(saved.messages).toEqual(expect.arrayContaining([...thread.messages, ...imported.messages]));
+    expect(saved.messages).toEqual(
+      expect.arrayContaining([...thread.messages, ...imported.messages]),
+    );
     expect((await sendBackup(backup)).status).toBe(200);
     expect(readJson(commentsFile(root, 'relay')).threads[0].messages).toHaveLength(2);
   });
@@ -613,14 +702,22 @@ describe('comments', () => {
     const [first] = readJson(file).threads;
     const at = '2026-11-15T00:00:00.000Z';
     const second = {
-      ...first, id: 'workspace-thread', statusAt: at,
+      ...first,
+      id: 'workspace-thread',
+      statusAt: at,
       messages: [{ id: 'workspace-message', at, author: 'human', text: 'Saved on a branch' }],
     };
     fs.writeFileSync(file, JSON.stringify({ version: 1, threads: [first, second] }));
     const call = (action: string, payload: unknown, Origin = base(server)) =>
-      post(`${base(server)}/api/document/relay/comments/recovery/${action}`, Buffer.from(JSON.stringify(payload)), {
-        Cookie: cookie(server), Origin, 'Content-Type': 'application/json',
-      });
+      post(
+        `${base(server)}/api/document/relay/comments/recovery/${action}`,
+        Buffer.from(JSON.stringify(payload)),
+        {
+          'Cookie': cookie(server),
+          Origin,
+          'Content-Type': 'application/json',
+        },
+      );
     expect((await call('review', {}, 'https://unrelated.example')).status).toBe(403);
     const review = await call('review', {});
     expect(review.status).toBe(200);

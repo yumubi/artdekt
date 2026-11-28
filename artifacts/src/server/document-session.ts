@@ -11,6 +11,7 @@ import {
 import { $getRoot, type SerializedEditorState } from 'lexical';
 import { decodeImportBlobMeta, LoroDoc, type OpId } from 'loro-crdt';
 
+import { agentRevisionMessage } from '../shared/agent-revision';
 import { approvalViewKey } from '../shared/approval-view';
 import { validateArtifactReference } from '../shared/artifact-reference';
 import { DOCUMENT_FEATURES } from '../shared/document-features';
@@ -24,8 +25,8 @@ import {
 } from './document-codec';
 import type { CommentAdmission } from './document-comments';
 import { createDocumentHeadlessEditor } from './document-headless';
+import { documentWriterOf } from './document-writers';
 import { createPreparedStateFiles } from './storage/prepared-files';
-import { agentRevisionMessage } from '../shared/agent-revision';
 
 export type DocumentOutcome =
   | { kind: 'idle' }
@@ -258,10 +259,14 @@ export async function createDocumentSession(
       }
     });
 
-  const agentMessage = (stats: string) => {
+  const stateDir = path.dirname(options.snapshotFile);
+  // The caller recorded by write-document names the revision; otherwise the agent registered for the document.
+  const agentMessage = (stats: string, text?: string) => {
     let name: string | undefined;
     try {
-      name = options.agentName?.();
+      name =
+        (text === undefined ? undefined : documentWriterOf(stateDir, text)) ??
+        options.agentName?.();
     } catch {
       // An unreadable identity leaves the revision unnamed rather than failing the edit.
     }
@@ -319,7 +324,14 @@ export async function createDocumentSession(
   } else {
     try {
       const initial = parseDocument(lastFileText);
-      loro.setNextCommitMessage(`session ${new Date().toISOString()}`);
+      // A new document whose text write-document recorded is the agent's creation, not a session load.
+      const creator =
+        persistedVersion === null ? documentWriterOf(stateDir, lastFileText) : undefined;
+      loro.setNextCommitMessage(
+        creator
+          ? agentRevisionMessage(blockStats(parseDocument('<doc></doc>'), initial), creator)
+          : `session ${new Date().toISOString()}`,
+      );
       editor.update(() => $reconcileRoot(initial.root as never), { discrete: true });
       loro.commit();
       lastGoodText = lastFileText;
@@ -348,7 +360,7 @@ export async function createDocumentSession(
       base,
       createDocumentHeadlessEditor,
       target as never,
-      agentMessage(stats),
+      agentMessage(stats, text),
     );
     const candidate = loro.fork();
     try {
@@ -688,7 +700,7 @@ export async function createDocumentSession(
         base,
         createDocumentHeadlessEditor,
         target as never,
-        agentMessage(stats),
+        agentMessage(stats, text),
       );
       const candidate = loro.fork();
       const candidateEditor = createDocumentHeadlessEditor();

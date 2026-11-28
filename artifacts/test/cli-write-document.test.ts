@@ -34,14 +34,22 @@ function run(args: string[]) {
   const result = spawnSync(
     process.execPath,
     [entry, 'write-document', '--json', '--project-dir', project, ...args],
-    { encoding: 'utf8', env: { ...process.env, ARTDEKT_SERVER_HOME: path.join(scratch, 'server') } },
+    {
+      encoding: 'utf8',
+      env: { ...process.env, ARTDEKT_SERVER_HOME: path.join(scratch, 'server') },
+    },
   );
   const last = result.stdout.trim().split('\n').pop() ?? '{}';
   return { status: result.status, out: JSON.parse(last) as Record<string, unknown> };
 }
 
 test('creates a document from --input when it does not exist yet', () => {
-  const { status, out } = run(['--artifact', 'document/plan', '--input', file('new.xml', ORIGINAL)]);
+  const { status, out } = run([
+    '--artifact',
+    'document/plan',
+    '--input',
+    file('new.xml', ORIGINAL),
+  ]);
   expect(status).toBe(0);
   expect(out).toMatchObject({ type: 'document-written', artifact: 'document/plan', created: true });
   expect(fs.readFileSync(docFile(), 'utf8')).toBe(ORIGINAL);
@@ -60,9 +68,12 @@ test('saves an edit when the document still matches --base', () => {
   fs.mkdirSync(path.dirname(docFile()), { recursive: true });
   fs.writeFileSync(docFile(), ORIGINAL);
   const { status, out } = run([
-    '--artifact', 'document/plan',
-    '--base', file('base.xml', ORIGINAL),
-    '--input', file('edited.xml', EDITED),
+    '--artifact',
+    'document/plan',
+    '--base',
+    file('base.xml', ORIGINAL),
+    '--input',
+    file('edited.xml', EDITED),
   ]);
   expect(status).toBe(0);
   expect(out).toMatchObject({ type: 'document-written', created: false });
@@ -74,9 +85,12 @@ test('refuses an edit when the document changed after --base was copied', () => 
   const human = '<doc><p id="b1">hello, edited by a human</p></doc>\n';
   fs.writeFileSync(docFile(), human);
   const { status, out } = run([
-    '--artifact', 'document/plan',
-    '--base', file('base.xml', ORIGINAL),
-    '--input', file('edited.xml', EDITED),
+    '--artifact',
+    'document/plan',
+    '--base',
+    file('base.xml', ORIGINAL),
+    '--input',
+    file('edited.xml', EDITED),
   ]);
   expect(status).toBe(1);
   expect(out.error).toMatch(/changed since --base/);
@@ -84,7 +98,12 @@ test('refuses an edit when the document changed after --base was copied', () => 
 });
 
 test('rejects input that is not a valid document and leaves the file untouched', () => {
-  const { status, out } = run(['--artifact', 'document/plan', '--input', file('bad.xml', '<html>nope</html>')]);
+  const { status, out } = run([
+    '--artifact',
+    'document/plan',
+    '--input',
+    file('bad.xml', '<html>nope</html>'),
+  ]);
   expect(status).toBe(1);
   expect(out.error).toMatch(/not a valid document/);
   expect(fs.existsSync(docFile())).toBe(false);
@@ -95,4 +114,33 @@ test('accepts only document artifacts and requires --input', () => {
     /document\/<id>/,
   );
   expect(run(['--artifact', 'document/plan']).out.error).toMatch(/--input/);
+});
+
+test('records the calling agent for the text it wrote', () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      entry,
+      'write-document',
+      '--json',
+      '--project-dir',
+      project,
+      '--artifact',
+      'document/plan',
+      '--input',
+      file('new.xml', ORIGINAL),
+    ],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, ARTDEKT_SERVER_HOME: path.join(scratch, 'server'), AI_AGENT: 'pi' },
+    },
+  );
+  expect(result.status).toBe(0);
+  const record = JSON.parse(
+    fs.readFileSync(
+      path.join(project, '.artdekt/artifacts/.state/document/plan/agent-writes.json'),
+      'utf8',
+    ),
+  );
+  expect(record.writes).toEqual([expect.objectContaining({ agent: 'Pi' })]);
 });
