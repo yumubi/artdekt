@@ -193,9 +193,9 @@ function createCommentWatch(project, key = cursorKey(process.env), session) {
             round,
             ...(submitted ? {} : { withdrawn: true }),
             ...(summary ? { summary } : {}),
-            command: command(project, artifact, session),
+            command: command(project, artifact, session, submitted),
             instruction: submitted
-              ? 'Read artdekt:artifacts and its artboard guide, then run command: groups holds each choice and rounds the submitted round. Draw the next round from these answers and the threads.'
+              ? 'Read artdekt:artifacts and its artboard guide, then run command: groups holds each choice and rounds the submitted round. Draw the next round from these answers and the threads, then run comment ack --receipt <receipt> with the receipt it printed.'
               : 'Your human partner withdrew this round. If you have not written the next round, stop and wait for a new submit.',
           });
         }

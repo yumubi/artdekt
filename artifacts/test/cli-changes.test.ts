@@ -195,3 +195,65 @@ test('with no ack and no agent write, the baseline is the document as created, n
     after: '<p id="b1">按批次推送</p>',
   });
 });
+
+test('a cursor survives another start that reuses the running server', async () => {
+  const dir = await project();
+  const first = await changes(dir, '--all', '--limit', '1');
+  const more = first.out.next.find((step: { label: string }) => step.label === 'More')
+    .command as string;
+  const cursor = /--cursor (\S+)/.exec(more)![1]!;
+  expect(
+    (await run(['start', '--project-dir', dir, '--background', '--artifact', 'document/relay']))
+      .code,
+  ).toBe(0);
+  const second = await changes(dir, '--all', '--limit', '1', '--cursor', cursor);
+  expect(second.code).toBe(0);
+  expect(second.out.page).toMatchObject({ hasMore: false });
+});
+
+function raw(args: string[]) {
+  return spawnSync(process.execPath, [cli, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, ...launcher, ARTIFACTS_OPEN: '0', CODEX_THREAD_ID: 't1' },
+  });
+}
+
+test('jsonl, table and --fields keep the receipt, next steps and page', async () => {
+  const dir = await project();
+  const target = ['--project-dir', dir, '--artifact', 'document/relay'];
+  const jsonl = raw(['changes', '--detail', ...target, '--format', 'jsonl']);
+  expect(jsonl.status).toBe(0);
+  const meta = JSON.parse(jsonl.stdout.trim().split('\n')[0]!);
+  expect(meta).toMatchObject({
+    kind: 'meta',
+    receipt: expect.any(String),
+    next: [{ label: 'Acknowledge' }],
+  });
+  const table = raw(['changes', ...target, '--all', '--limit', '1', '--format', 'table']);
+  expect(table.stdout).toMatch(/blockId/);
+  expect(table.stdout).toMatch(/More: /);
+  const fields = raw(['changes', '--detail', ...target, '--fields', 'blockId', '--json']);
+  const line = JSON.parse(fields.stdout.trim().split('\n').pop()!);
+  const data = line.data ?? line;
+  expect(data).toMatchObject({ items: [{ blockId: 'b1' }], receipt: expect.any(String) });
+});
+
+test('--fields on an empty list returns no items instead of failing', async () => {
+  const dir = await project();
+  const empty = raw([
+    'comment',
+    'list',
+    '--project-dir',
+    dir,
+    '--artifact',
+    'document/relay',
+    '--section',
+    'threads',
+    '--fields',
+    'id,status',
+    '--json',
+  ]);
+  expect(empty.status).toBe(0);
+  const line = JSON.parse(empty.stdout.trim().split('\n').pop()!);
+  expect((line.data ?? line).items).toEqual([]);
+});

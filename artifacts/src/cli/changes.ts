@@ -11,6 +11,7 @@ import {
   saveSeenVersion,
   saveSnapshot,
   seenVersion,
+  serverInstance,
 } from './comment-deliveries';
 import { CliError, invocation } from './paths';
 import { serverClient } from './server';
@@ -278,15 +279,19 @@ export const changesCommand: CommandSpec = {
       throw new CliError('--limit must be a whole number from 1 to 100');
     let offset = 0;
     let captured: Captured;
+    let instanceOf: Promise<string> | undefined;
+    const instance = () => (instanceOf ??= serverInstance(server));
     if (typeof values.cursor === 'string') {
+      const current = await instance();
       const position = readSnapshot<{ snapshot: string; offset: number }>(
         projectDir,
         artifact,
         session,
+        current,
         values.cursor,
       );
       offset = position.offset;
-      captured = readSnapshot<Captured>(projectDir, artifact, session, position.snapshot);
+      captured = readSnapshot<Captured>(projectDir, artifact, session, current, position.snapshot);
     } else {
       const history = await call({ versions: true });
       const read = async (start: string) => call({ from: start, sources: true });
@@ -350,7 +355,10 @@ export const changesCommand: CommandSpec = {
         .slice(offset, offset + limit)
         .map(({ before: _before, after: _after, ...item }) => item);
       const hasMore = offset + limit < captured.items.length;
-      const snapshot = hasMore ? saveSnapshot(projectDir, artifact, session, captured) : null;
+      const current = hasMore ? await instance() : '';
+      const snapshot = hasMore
+        ? saveSnapshot(projectDir, artifact, session, current, captured)
+        : null;
       value = {
         type: 'changes-preview',
         artifact,
@@ -372,7 +380,7 @@ export const changesCommand: CommandSpec = {
                     '--limit',
                     String(limit),
                     '--cursor',
-                    saveSnapshot(projectDir, artifact, session, {
+                    saveSnapshot(projectDir, artifact, session, current, {
                       snapshot,
                       offset: offset + limit,
                     }),

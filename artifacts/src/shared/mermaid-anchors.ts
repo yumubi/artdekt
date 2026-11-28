@@ -7,19 +7,34 @@ export interface DiagramTargets {
   nodes: string[];
 }
 
-const ID = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*/u;
-// Flowchart links: -->, ---, -.->, ==>, --o, --x, <-->, with an optional |label| after them.
-const LINK = /^\s*(?:<?(?:-{2,}|={2,}|-\.+-?)[->ox]?|--\s[^-]*?\s-->)\s*(?:\|[^|]*\|)?\s*/;
+// A node id may hold - and . between its characters, but never where a link symbol starts.
+const ID = /^[\p{L}\p{N}_](?:[\p{L}\p{N}_]|[.-](?=[\p{L}\p{N}_]))*/u;
+// A link with its text inside it: -- yes -->, == yes ==>, -. yes .->.
+const TEXT_LINK = /^\s*<?(?:--|==|-\.)(?![->=.])[^|]+?(?:-{2,}[->ox]|={2,}[=>]|\.-+>)\s*/;
+// Flowchart links: -->, ---, -.->, ==>, --o, --x, <-->, ~~~, with an optional |label| after them.
+const LINK = /^\s*<?(?:-{2,}|={2,}|-\.+-?|~{3,})[->ox]?\s*(?:\|[^|]*\|)?\s*/;
 // Sequence messages: ->, ->>, -->, -->>, -x, --x, -), --).
 const MESSAGE = /^\s*(\S+?)\s*-{1,2}(?:>>|[>x)])\s*(?:[+-]\s*)?([^:\s]+)\s*:/;
 
 function skipShape(text: string): string {
+  // Mermaid 11 shapes: A@{ shape: rect }.
+  if (text.startsWith('@{')) {
+    const end = text.indexOf('}');
+    return end === -1 ? '' : text.slice(end + 1);
+  }
   const open = text[0];
   const close = { '[': ']', '(': ')', '{': '}', '>': ']' }[open ?? ''];
   if (!close) return text;
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
+    // A quoted label may hold brackets of its own.
+    if (ch === '"') {
+      const end = text.indexOf('"', i + 1);
+      if (end === -1) return '';
+      i = end;
+      continue;
+    }
     if (ch === open && open !== '>') depth++;
     else if (ch === close && --depth <= 0) return text.slice(i + 1);
     if (open === '>' && ch === ']') return text.slice(i + 1);
@@ -66,7 +81,7 @@ function flowchart(lines: string[]): DiagramTargets {
       if (!group) continue;
       group.ids.forEach(see);
       for (;;) {
-        const link = LINK.exec(group.rest);
+        const link = TEXT_LINK.exec(group.rest) ?? LINK.exec(group.rest);
         if (!link) break;
         const next = readGroup(group.rest.slice(link[0].length));
         if (!next) break;
@@ -120,11 +135,16 @@ export function diagramTargets(source: string): DiagramTargets | null {
 
 /** Reads `A->B` or `A->B#2` (repeats count from 1) into a 0-based index. */
 export function parseEdgeRef(value: string): { from: string; to: string; index: number } | null {
-  const match = /^\s*(\S+?)\s*->\s*(\S+?)\s*(?:#\s*(\d+)\s*)?$/.exec(value);
-  if (!match) return null;
-  const nth = match[3] ? Number(match[3]) : 1;
+  // The first run of dashes ending in > is the arrow: A->B, A-->B.
+  const arrow = /-+>/.exec(value);
+  if (!arrow) return null;
+  const from = value.slice(0, arrow.index).trim();
+  const [, to, count] =
+    /^\s*([^\s#]+)\s*(?:#\s*(\d+)\s*)?$/.exec(value.slice(arrow.index + arrow[0].length)) ?? [];
+  if (!from || /\s/.test(from) || !to) return null;
+  const nth = count ? Number(count) : 1;
   if (!Number.isSafeInteger(nth) || nth < 1) return null;
-  return { from: match[1]!, to: match[2]!, index: nth - 1 };
+  return { from, to, index: nth - 1 };
 }
 
 const edgeName = (from: string, to: string, nth: number, repeated: boolean) =>

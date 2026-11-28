@@ -7,7 +7,13 @@ import { isSlideId, type SlideAnchor } from '../shared/slides';
 import { isStoryboardId, type StoryboardAnchor } from '../shared/storyboard';
 import { isWhiteboardPageId, type WhiteboardAnchor } from '../shared/whiteboard';
 import type { CommandSpec } from './command';
-import { createDelivery, deliveryFor, readSnapshot, saveSnapshot } from './comment-deliveries';
+import {
+  createDelivery,
+  deliveryFor,
+  readSnapshot,
+  saveSnapshot,
+  serverInstance,
+} from './comment-deliveries';
 import { CliError, invocation } from './paths';
 import { serverClient } from './server';
 import type { Emit } from './start';
@@ -364,6 +370,19 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
     return 0;
   }
 
+  // An older CLI's peek: the full list with read tokens, marking nothing read, for read --snapshot.
+  if (
+    action === 'list' &&
+    options.peek &&
+    !options.section &&
+    !options.sections &&
+    !options.detail
+  ) {
+    const listed = await call({ op: 'receipt-list', session: options.session, all: !!options.all });
+    emit({ ...listed, type: 'comments', artifact, session: options.session });
+    return 0;
+  }
+
   if (supportsReceipts && (action === 'list' || action === 'read' || action === 'ack')) {
     const session = readerSession(options);
     const projectDir = options.projectDir;
@@ -438,18 +457,21 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       throw new CliError('--waiting-on must be agent, human or any');
     let offset = 0;
     let snapshotId = options.snapshot;
+    let instanceOf: Promise<string> | undefined;
+    const instance = () => (instanceOf ??= serverInstance(server()));
     if (options.cursor) {
       const position = readSnapshot<{ snapshot: string; offset: number }>(
         projectDir,
         artifact,
         session,
+        await instance(),
         options.cursor,
       );
       snapshotId = position.snapshot;
       offset = position.offset;
     }
     const captured: Captured = snapshotId
-      ? readSnapshot<Captured>(projectDir, artifact, session, snapshotId)
+      ? readSnapshot<Captured>(projectDir, artifact, session, await instance(), snapshotId)
       : await (async () => {
           const listed = await fetchList(!!options.all);
           return {
@@ -484,9 +506,10 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
         ...(captured.rounds ? { rounds: captured.rounds } : {}),
       });
     if (options.section === 'threads' || (options.section === undefined && options.sections)) {
-      const snapshot = snapshotId ?? saveSnapshot(projectDir, artifact, session, captured);
+      const current = await instance();
+      const snapshot = snapshotId ?? saveSnapshot(projectDir, artifact, session, current, captured);
       const position = (at: number) =>
-        saveSnapshot(projectDir, artifact, session, { snapshot, offset: at });
+        saveSnapshot(projectDir, artifact, session, current, { snapshot, offset: at });
       const readArgs = [
         'list',
         '--section',
@@ -554,14 +577,15 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       type: 'comment-summary',
       artifact,
       session,
-      threads: {
+      // Counts live under summary: threads, groups and rounds stay the arrays older callers read.
+      summary: {
         unread: unread.length,
         waitingOnAgent: unread.filter((thread) => thread.waitingOn === 'agent').length,
         ...(options.all ? { total: captured.threads.length } : {}),
         ...(filtering ? { matched: filtered.length } : {}),
+        ...(captured.groups ? { groups: captured.groups.length } : {}),
+        ...(captured.rounds ? { rounds: captured.rounds.length } : {}),
       },
-      ...(captured.groups ? { groups: captured.groups.length } : {}),
-      ...(captured.rounds ? { rounds: captured.rounds.length } : {}),
       next: [
         {
           label: 'Threads',
@@ -830,7 +854,7 @@ function nextLines(value: Record<string, unknown>) {
 
 export function commentText(value: Record<string, unknown>): string | null {
   if (value.type === 'comment-summary') {
-    const threads = value.threads as { unread: number; waitingOnAgent: number; total?: number };
+    const threads = value.summary as { unread: number; waitingOnAgent: number; total?: number };
     const head = threads.unread
       ? `${plural(threads.unread, 'unread thread')}, ${threads.waitingOnAgent} waiting on you`
       : 'nothing unread';

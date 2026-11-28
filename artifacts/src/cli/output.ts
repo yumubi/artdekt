@@ -34,6 +34,25 @@ function pick(item: Record<string, unknown>, fields: string[]) {
   );
 }
 
+// What a reader needs besides the items to finish a read: acknowledge it, page on, or continue.
+const CONTINUATION = ['receipt', 'snapshot', 'page', 'next'] as const;
+
+function continuation(value: Record<string, unknown>) {
+  return Object.fromEntries(
+    CONTINUATION.filter((key) => value[key] !== undefined).map((key) => [key, value[key]]),
+  );
+}
+
+function continuationLines(value: Record<string, unknown>) {
+  const lines: string[] = [];
+  const page = value.page as { returned?: number; total?: number; hasMore?: boolean } | undefined;
+  if (page?.hasMore) lines.push(`Showing ${page.returned} of ${page.total}.`);
+  if (typeof value.receipt === 'string') lines.push(`Receipt ${value.receipt}`);
+  for (const step of (value.next as { label: string; command: string }[] | undefined) ?? [])
+    lines.push(`${step.label}: ${step.command}`);
+  return lines;
+}
+
 function cell(value: unknown) {
   if (value === undefined || value === null) return '';
   return typeof value === 'string' ? value : JSON.stringify(value);
@@ -82,18 +101,25 @@ export function renderResult(
         code: 'E_ARGUMENT_INVALID',
       });
     const known = new Set(items.flatMap((item) => Object.keys(item)));
-    const unknown = output.fields.filter((field) => !known.has(field));
+    // An empty list has no field names to check against, and nothing to pick.
+    const unknown = items.length ? output.fields.filter((field) => !known.has(field)) : [];
     if (unknown.length)
       throw new CliError(
         `Unknown field for these items: ${unknown.join(', ')}. Fields: ${[...known].join(', ')}`,
         { code: 'E_ARGUMENT_INVALID' },
       );
     items = items.map((item) => pick(item, output.fields!));
-    data = { items };
+    data = { ...continuation(value), items };
   }
   if (format === 'raw') return [JSON.stringify(data, null, 2)];
   if (format === 'jsonl') {
-    const meta = JSON.stringify({ schema: CLI_SCHEMA, command: name, seq: 0, kind: 'meta' });
+    const meta = JSON.stringify({
+      schema: CLI_SCHEMA,
+      command: name,
+      seq: 0,
+      kind: 'meta',
+      ...continuation(value),
+    });
     if (!items) return [meta, JSON.stringify({ schema: CLI_SCHEMA, seq: 1, kind: 'result', data })];
     return [
       meta,
@@ -108,7 +134,8 @@ export function renderResult(
       ),
     ];
   }
-  if (format === 'table') return items?.length ? [tableText(items)] : [text(value)];
+  if (format === 'table')
+    return items?.length ? [tableText(items), ...continuationLines(value)] : [text(value)];
   if (format === 'json') return output.fields ? [JSON.stringify(envelope(name, data))] : null;
   if (format === 'brief') return [text(value)];
   return output.fields ? [JSON.stringify(data)] : null;

@@ -157,7 +157,7 @@ describe('artdekt comment', () => {
     expect((await run(['comment', 'list', ...doc(dir)])).out).toMatchObject({
       type: 'comment-summary',
       artifact: 'document/relay',
-      threads: { unread: 0 },
+      summary: { unread: 0 },
     });
     const all = (await run(['comment', 'list', ...doc(dir), '--section', 'threads', '--all'])).out;
     expect(all.items).toHaveLength(1);
@@ -262,9 +262,9 @@ describe('artdekt comment', () => {
       [{ CLAUDE_CODE_SESSION_ID: uuid }, 'claude'],
     ] as const) {
       const first = await run(args, { agent });
-      expect(first.out).toMatchObject({ session: `${host}:${uuid}`, threads: { unread: 1 } });
+      expect(first.out).toMatchObject({ session: `${host}:${uuid}`, summary: { unread: 1 } });
       await deliver(doc(dir), { agent });
-      expect((await run([...args, '--session', `${host}:${uuid}`])).out.threads.unread).toBe(0);
+      expect((await run([...args, '--session', `${host}:${uuid}`])).out.summary.unread).toBe(0);
     }
     const nested = { CODEX_THREAD_ID: uuid, CLAUDE_CODE_SESSION_ID: uuid };
     expect((await run(args, { agent: nested })).out.error).toContain('--session');
@@ -322,7 +322,7 @@ describe('artdekt comment', () => {
     const first = await deliver(args);
     expect(first.code).toBe(0);
     expect(first.out.threads[0].messages).toHaveLength(1450);
-    expect((await run(['comment', 'list', ...args])).out.threads.unread).toBe(0);
+    expect((await run(['comment', 'list', ...args])).out.summary.unread).toBe(0);
   });
 
   test('rejects a missing message, a non-document artifact and an unknown action', async () => {
@@ -562,6 +562,22 @@ describe('artboard comments', () => {
         (g: { id: string }) => g.id,
       ),
     ).toEqual(['q1']);
+  }, 20_000);
+
+  test('the old peek-then-read flow still works, and the summary does not reuse threads', async () => {
+    const dir = await project();
+    const created = await run(['comment', 'add', ...doc(dir), '--block', 'b1', '--text', 'q?']);
+    await humanReply(dir, created.out.threadId, '离线怎么办？');
+    const S = ['--session', 'codex:legacy'];
+    const peek = await run(['comment', 'list', ...doc(dir), ...S, '--peek']);
+    expect(peek.out).toMatchObject({ type: 'comments', session: 'codex:legacy' });
+    expect(Array.isArray(peek.out.threads)).toBe(true);
+    const file = path.join(dir, 'peek.json');
+    fs.writeFileSync(file, peek.stdout.trim().split('\n').pop()!);
+    expect((await run(['comment', 'read', ...doc(dir), ...S, '--snapshot', file])).code).toBe(0);
+    const summary = (await run(['comment', 'list', ...doc(dir), ...S])).out;
+    expect(summary.threads).toBeUndefined();
+    expect(summary.summary).toMatchObject({ unread: 0, waitingOnAgent: 0 });
   }, 20_000);
 
   test('a comment can point at a Mermaid node or edge, and the target must exist', async () => {
@@ -946,9 +962,9 @@ describe('the review protocol: preview, read, acknowledge', () => {
     const summary = await run(['comment', 'list', ...doc(dir), ...session]);
     expect(summary.out).toMatchObject({
       type: 'comment-summary',
-      threads: { unread: 2, waitingOnAgent: 2 },
+      summary: { unread: 2, waitingOnAgent: 2 },
     });
-    expect((await run(['comment', 'list', ...doc(dir), ...session])).out.threads.unread).toBe(2);
+    expect((await run(['comment', 'list', ...doc(dir), ...session])).out.summary.unread).toBe(2);
 
     const section = await run(['comment', 'list', ...doc(dir), ...session, '--section', 'threads']);
     expect(section.out.items.map((item: { id: string }) => item.id).sort()).toEqual(
@@ -1036,7 +1052,7 @@ describe('the review protocol: preview, read, acknowledge', () => {
     ).toEqual([ids[0]]);
     expect(
       (await run(['comment', 'list', ...doc(dir), ...session, '--all', '--status', 'resolved'])).out
-        .threads,
+        .summary,
     ).toMatchObject({ matched: 1 });
 
     await run(['stop', '--project-dir', dir]);
@@ -1061,7 +1077,7 @@ describe('the review protocol: preview, read, acknowledge', () => {
     ]);
     expect(delivered.out.threads).toHaveLength(2);
     await run(['comment', 'ack', ...doc(dir), ...session, '--receipt', delivered.out.receipt]);
-    expect((await run(['comment', 'list', ...doc(dir), ...session])).out.threads.unread).toBe(0);
+    expect((await run(['comment', 'list', ...doc(dir), ...session])).out.summary.unread).toBe(0);
   }, 20_000);
 });
 
@@ -1099,13 +1115,13 @@ describe('the review protocol on whiteboards and artboard groups', () => {
     );
     expect(created.status).toBe(200);
     const wb = ['--project-dir', dir, '--artifact', 'whiteboard/flow', '--session', 'claude:wb'];
-    expect((await run(['comment', 'list', ...wb])).out.threads.unread).toBe(1);
+    expect((await run(['comment', 'list', ...wb])).out.summary.unread).toBe(1);
     const delivered = await run(['comment', 'list', ...wb, '--sections', 'all', '--detail']);
     expect(delivered.out.threads[0]).toMatchObject({ anchor: { elementIds: ['a'] } });
     expect(
       (await run(['comment', 'ack', ...wb, '--receipt', delivered.out.receipt])).out.result,
     ).toBe('acknowledged');
-    expect((await run(['comment', 'list', ...wb])).out.threads.unread).toBe(0);
+    expect((await run(['comment', 'list', ...wb])).out.summary.unread).toBe(0);
     const added = await run(['comment', 'add', ...wb, '--element', 'a', '--text', '已放大']);
     expect(added.code).toBe(0);
     const whiteboardComments = JSON.parse(

@@ -130,7 +130,7 @@ test('custom host routes the configured project, retries failure and keeps recei
     const session = 'custom:terminal:session-1';
     const read = ['comment', 'list', '--artifact', 'document/keep', '--session', session];
     // A preview reads nothing; a delivery acknowledged by its receipt does, for this session only.
-    expect((await run(project, ...read)).threads.unread).toBe(1);
+    expect((await run(project, ...read)).summary.unread).toBe(1);
     const delivered = await run(project, ...read, '--sections', 'all', '--detail');
     expect(delivered.threads).toHaveLength(1);
     await run(
@@ -144,7 +144,7 @@ test('custom host routes the configured project, retries failure and keeps recei
       '--receipt',
       delivered.receipt,
     );
-    expect((await run(project, ...read)).threads.unread).toBe(0);
+    expect((await run(project, ...read)).summary.unread).toBe(0);
     expect(
       (
         await run(
@@ -156,7 +156,7 @@ test('custom host routes the configured project, retries failure and keeps recei
           '--session',
           'custom:different',
         )
-      ).threads.unread,
+      ).summary.unread,
     ).toBe(1);
     expect(rows()).toHaveLength(2);
     await run(project, 'stop');

@@ -452,6 +452,9 @@ test('open round group and board comments notify immediately, and submit still s
   assert.equal(event.round, 'r1');
   assert.deepEqual(event.summary, summary);
   assert.ok(event.command.includes('comment list --json'));
+  // The command delivers groups and rounds, not their counts.
+  assert.ok(event.command.includes('--sections all --detail'));
+  assert.ok(event.instruction.includes('comment ack --receipt'));
   assert.ok(!event.withdrawn);
   assert.deepEqual(poll(), []);
 });

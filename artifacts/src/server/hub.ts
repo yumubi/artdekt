@@ -416,7 +416,8 @@ export async function startHub(options: HubOptions): Promise<Hub> {
           try {
             remoteEvents.append(projectId(project), '', 'resync', {
               reason: 'project-mounted',
-              action: 'Read current comments with comment list --all',
+              action:
+                'Read current comments with comment list --sections all --detail, then comment ack --receipt',
             });
           } catch (error) {
             console.error('Remote event persistence failed:', (error as Error).message);

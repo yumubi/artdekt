@@ -26,7 +26,9 @@ node skills/artifacts/app/artdekt.cjs stop --json
 
 Codex 和 Claude Code 的 `comment list` 使用当前会话的已读状态。其他客户端可传 `--session <id>`。相同作品的不同会话独立确认，远程调用同时按已授权设备隔离。无会话的调用沿用旧游标。
 
-`list --all` 查看完整线程并保留未读状态。需要先看变更、再确认某个线程时，使用 `--peek` 保存 JSON 快照，随后用 `comment read` 确认。快照后新到或修改的消息仍待阅读。
+读取分三步：`comment list` 只给摘要，什么都不标已读；`comment list --sections all --detail` 交付全部未读线程，并给一个回执；处理完交付的每条消息后，运行 `comment ack --receipt <回执>`，这些消息才算已读。没确认就中断的话，下次还会读到；回执之后新到或修改的消息仍待阅读。`--all` 包含已读线程。
+
+旧客户端的做法仍可用：`--peek --session <id> --json` 保存完整线程列表（不标已读），随后 `comment read --snapshot <文件>` 确认。
 文档和画板中的「Agent 已读」表明有会话确认过消息的当前版本。修改消息后会清除该提示，直到新版本被确认。
 
 ## 从本地 HTML 预览发送选区
@@ -36,8 +38,8 @@ Codex 和 Claude Code 的 `comment list` 使用当前会话的已读状态。其
 Agent 收到作品名和快照路径，可以读取点击时的选区、元素位置及预览版本。预览刷新、失焦切换到别的标签页或内容版本更新后，需要重新选择。发送提示表示快照已交给宿主队列或监听器。
 
 ```bash
-node skills/artifacts/app/artdekt.cjs comment list --artifact document/design --session review-1 --peek --json > comments.json
-node skills/artifacts/app/artdekt.cjs comment read --artifact document/design --snapshot comments.json --thread < 线程ID > --json
+node skills/artifacts/app/artdekt.cjs comment list --artifact document/design --session review-1 --sections all --detail --json
+node skills/artifacts/app/artdekt.cjs comment ack --artifact document/design --session review-1 --receipt < 回执 > --json
 ```
 
 本项目不提供官方云登录、`publish`、云链接 `get`、自动发布配置或上游 `update` 命令。更新由用户从本项目源码构建并自行部署。

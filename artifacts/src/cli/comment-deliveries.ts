@@ -26,7 +26,7 @@ interface Delivery {
 export interface Snapshot<T> {
   artifact: string;
   createdAt: number;
-  instance: number;
+  instance: string;
   session: string;
   value: T;
 }
@@ -36,13 +36,20 @@ function reviewDir(projectDir: string, artifact: string) {
   return path.join(state, artifact, 'review');
 }
 
-/** Changes whenever the server restarts: it rewrites server-info on every start. */
-export function serverInstance(projectDir: string) {
-  try {
-    return Math.floor(fs.statSync(projectPaths(projectDir).info).mtimeMs);
-  } catch {
-    return 0;
-  }
+/**
+ * The running server process: its pid and start time. A Hub rewrites server-info whenever a
+ * project registers, so that file's age says nothing about a restart; the status endpoint does.
+ */
+export async function serverInstance(server: {
+  call: (
+    method: string,
+    route: string,
+  ) => Promise<{ status: number; json: Record<string, unknown> }>;
+}): Promise<string> {
+  const { status, json } = await server.call('GET', '/api/status');
+  if (status < 200 || status >= 300 || typeof json.startedAt !== 'number')
+    throw new CliError('The running artifacts server did not report its status; run start again.');
+  return `${json.pid ?? ''}:${json.startedAt}`;
 }
 
 function write(file: string, value: unknown) {
@@ -121,21 +128,33 @@ export function deliveryFor(
   };
 }
 
-export function saveSnapshot<T>(projectDir: string, artifact: string, session: string, value: T) {
+export function saveSnapshot<T>(
+  projectDir: string,
+  artifact: string,
+  session: string,
+  instance: string,
+  value: T,
+) {
   const dir = path.join(reviewDir(projectDir, artifact), 'snapshots');
   prune(dir);
   const id = randomUUID();
   write(path.join(dir, `${id}.json`), {
     artifact,
     createdAt: Date.now(),
-    instance: serverInstance(projectDir),
+    instance,
     session,
     value,
   } satisfies Snapshot<T>);
   return id;
 }
 
-export function readSnapshot<T>(projectDir: string, artifact: string, session: string, id: string) {
+export function readSnapshot<T>(
+  projectDir: string,
+  artifact: string,
+  session: string,
+  instance: string,
+  id: string,
+) {
   if (!RECEIPT.test(id)) throw expired();
   const snapshot = read<Snapshot<T>>(
     path.join(reviewDir(projectDir, artifact), 'snapshots', `${id}.json`),
@@ -144,7 +163,7 @@ export function readSnapshot<T>(projectDir: string, artifact: string, session: s
     !snapshot ||
     snapshot.artifact !== artifact ||
     snapshot.session !== session ||
-    snapshot.instance !== serverInstance(projectDir)
+    snapshot.instance !== instance
   )
     throw expired();
   return snapshot.value;

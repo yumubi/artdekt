@@ -138,7 +138,9 @@ pi install /绝对路径/artdekt
 反馈保存在作品中。通知里的命令可手工读取。也可以在 Pi 中用 `/session` 查看会话 ID。运行命令前将它设为 `PI_SESSION_ID`。
 
 ```bash
-artdekt comment list --artifact document/plan --session "pi:$PI_SESSION_ID" --json
+artdekt comment list --artifact document/plan --session "pi:$PI_SESSION_ID" --sections all --detail --json
+# 处理完后用输出里的回执确认：
+artdekt comment ack --artifact document/plan --session "pi:$PI_SESSION_ID" --receipt < 回执 > --json
 ```
 
 ## GitHub Copilot CLI

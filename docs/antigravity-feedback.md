@@ -13,7 +13,8 @@ node /绝对路径/artdekt/skills/artifacts/app/antigravity-session.cjs \
 
 ```bash
 node /绝对路径/artdekt/skills/artifacts/app/artdekt.cjs comment list \
-  --project-dir /绝对路径/作品项目 --artifact document/plan --session agy:UUID --json
+  --project-dir /绝对路径/作品项目 --artifact document/plan --session agy:UUID --sections all --detail --json
+# 处理完后：comment ack … --session agy:UUID --receipt <输出里的回执>
 ```
 
 这一入口接收本地Artdekt Hub 的反馈，适用于由它启动的 Antigravity 会话。已有的普通 `agy` 交互终端仍可主动读取批注。自托管项目继续使用[设备绑定和远程反馈](../skills/artifacts/remote.md)。
