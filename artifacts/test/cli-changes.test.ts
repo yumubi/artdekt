@@ -25,8 +25,16 @@ afterEach(() => {
   projects = [];
 });
 
+// What the launcher sets, so printed next steps name a command that runs.
+const launcher = { ARTDEKT_ARTIFACTS_COMMAND: `node "${cli}"` };
+
 function run(args: string[]) {
-  const env: NodeJS.ProcessEnv = { ...process.env, ARTIFACTS_OPEN: '0', CODEX_THREAD_ID: 't1' };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    ...launcher,
+    ARTIFACTS_OPEN: '0',
+    CODEX_THREAD_ID: 't1',
+  };
   for (const key of AGENT_MARKERS) if (key !== 'CODEX_THREAD_ID') delete env[key];
   return new Promise<{ code: number | null; out: Record<string, any> }>((resolve) => {
     const child = spawn(process.execPath, [cli, ...args, '--json'], { env });
@@ -95,6 +103,14 @@ test('changes previews the blocks a human changed since the agent last wrote', a
   });
   expect(preview.out.receipt).toBeUndefined();
   expect(preview.out.next.map((step: { label: string }) => step.label)).toContain('Read');
+  // A printed next step runs as is in a shell.
+  const read = preview.out.next.find((step: { label: string }) => step.label === 'Read').command;
+  const ran = spawnSync('sh', ['-c', `${read} --json`], {
+    encoding: 'utf8',
+    env: { ...process.env, ...launcher, CODEX_THREAD_ID: 't1' },
+  });
+  expect(ran.status).toBe(0);
+  expect(JSON.parse(ran.stdout.trim().split('\n').pop()!).type).toBe('changes-delivery');
 });
 
 test('--detail delivers each changed block before and after with a receipt; ack moves the baseline', async () => {
@@ -146,4 +162,23 @@ test('--all pages with --limit and --cursor, and --save writes a new private fil
   const again = await changes(dir, '--detail', '--save', file);
   expect(again.code).toBe(1);
   expect(again.out.code).toBe('E_FILE_EXISTS');
+});
+
+test('the next steps comment list prints run as is in a shell', async () => {
+  const dir = await project();
+  const summary = await run([
+    'comment',
+    'list',
+    '--project-dir',
+    dir,
+    '--artifact',
+    'document/relay',
+  ]);
+  for (const { command } of summary.out.next as { command: string }[]) {
+    const ran = spawnSync('sh', ['-c', `${command} --json`], {
+      encoding: 'utf8',
+      env: { ...process.env, ...launcher, CODEX_THREAD_ID: 't1' },
+    });
+    expect(ran.status).toBe(0);
+  }
 });

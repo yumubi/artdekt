@@ -107,6 +107,7 @@ function changesText(value: Record<string, unknown>): string | null {
   return lines.join('\n');
 }
 
+// invocation() is already a shell-ready prefix; only the arguments after it need quoting.
 const commandLine = (
   artifact: string,
   projectDir: string,
@@ -116,18 +117,18 @@ const commandLine = (
 ) =>
   [
     invocation(),
-    'changes',
-    ...(action ? [action] : []),
-    '--artifact',
-    artifact,
-    '--project-dir',
-    projectDir,
-    '--session',
-    session,
-    ...args,
-  ]
-    .map(quoted)
-    .join(' ');
+    ...[
+      'changes',
+      ...(action ? [action] : []),
+      '--artifact',
+      artifact,
+      '--project-dir',
+      projectDir,
+      '--session',
+      session,
+      ...args,
+    ].map(quoted),
+  ].join(' ');
 
 function saveFile(file: string, value: unknown) {
   let fd: number;

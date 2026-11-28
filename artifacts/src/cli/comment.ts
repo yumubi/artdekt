@@ -268,20 +268,21 @@ export const quoted = (value: string) =>
   /^[\w./:@=,-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 
 function commandLine(artifact: string, projectDir: string, session: string, ...args: string[]) {
+  // invocation() is already a shell-ready prefix; only the arguments after it need quoting.
   return [
     invocation(),
-    'comment',
-    ...args.slice(0, 1),
-    '--artifact',
-    artifact,
-    '--project-dir',
-    projectDir,
-    '--session',
-    session,
-    ...args.slice(1),
-  ]
-    .map(quoted)
-    .join(' ');
+    ...[
+      'comment',
+      ...args.slice(0, 1),
+      '--artifact',
+      artifact,
+      '--project-dir',
+      projectDir,
+      '--session',
+      session,
+      ...args.slice(1),
+    ].map(quoted),
+  ].join(' ');
 }
 
 function threadPreview(thread: ReceiptThread) {
