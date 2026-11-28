@@ -33,6 +33,7 @@ import {
 } from '../shared/whiteboard';
 import { createCommentCursors } from './comment-cursors';
 import { commentNames } from './comment-names';
+import { type CommentReader, createCommentReceipts } from './comment-receipts';
 import type { ServerContext } from './context';
 import {
   asAgentOp,
@@ -458,8 +459,32 @@ function createWhiteboardComments(dir: string, stateDir: string) {
     },
   );
   const cursors = createCommentCursors(stateDir, 'whiteboard');
+  const receipts = createCommentReceipts(stateDir, 'whiteboard');
+  const id = path.basename(dir);
   return {
     current: store.current,
+    receiptSnapshot(reader: CommentReader, all: boolean) {
+      store.sync();
+      const { entries, baseline } = receipts.snapshot(id, reader, store.current().threads, all);
+      return {
+        baseline,
+        entries: entries.filter(({ thread }) => !all || thread.messages.some((m) => !m.deleted)),
+      };
+    },
+    confirmReads(
+      reader: CommentReader,
+      tokens: string[],
+      admit?: CommentAdmission,
+      initialize?: boolean,
+    ) {
+      store.sync();
+      return receipts.confirm(id, reader, store.current().threads, tokens, admit, initialize)
+        .confirmed;
+    },
+    readMessageIds(reader: CommentReader, threadId: string) {
+      const thread = store.current().threads.find((candidate) => candidate.id === threadId);
+      return thread ? receipts.readMessageIds(id, reader, thread) : [];
+    },
     sync(admit?: CommentAdmission) {
       if (admit) revision = editableRevision();
       return store.sync(admit);

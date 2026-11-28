@@ -51,7 +51,10 @@ function changes<A>(
   return delta.changes.length ? { ...thread, ...delta } : undefined;
 }
 
-export function createCommentReceipts(stateDir: string, type: 'document' | 'artboard') {
+export function createCommentReceipts(
+  stateDir: string,
+  type: 'document' | 'artboard' | 'whiteboard',
+) {
   const fileFor = (artifact: string) =>
     path.join(stateDir, type, artifact, 'comment-receipts.json');
   const tokenFor = (

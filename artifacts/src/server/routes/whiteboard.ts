@@ -38,6 +38,9 @@ import {
 import { readCommentBody } from './comments';
 import type { HttpRoute } from './table';
 
+const COMMENT_SESSION = /^[A-Z0-9][\w.:-]{0,127}$/i;
+const RECEIPT_TOKEN = /^[\w-]{43}$/;
+
 const SCENE = new RegExp(`^/api/whiteboard/(${ARTIFACT_LOCATOR_SOURCE})$`);
 const PAGES = new RegExp(`^/api/whiteboard/(${ARTIFACT_LOCATOR_SOURCE})/pages$`);
 const COMMENTS = new RegExp(`^/api/(agent/)?whiteboard/(${ARTIFACT_LOCATOR_SOURCE})/comments$`);
@@ -264,6 +267,45 @@ export const whiteboardAgentCommentRoute: HttpRoute<ServerContext> = {
           : undefined;
       const store = whiteboardCommentsOf(ctx, dir);
       const admit = requestStorageAdmission(req);
+      const session =
+        typeof body.session === 'string' && COMMENT_SESSION.test(body.session)
+          ? body.session
+          : undefined;
+      const reader = session ? { scope: remoteCommentCursor(req, 'local'), session } : undefined;
+      const forAgentThread = <T extends { messages: { avatar?: string }[] }>(thread: T) => ({
+        ...thread,
+        waitingOn: waitingOn(thread as never),
+        messages: thread.messages.map(({ avatar: _avatar, ...message }) => message),
+      });
+      if (body.op === 'receipt-list' || body.op === 'confirm-read') {
+        if (!reader) throw new WhiteboardError(400, 'A valid comment session is required');
+        if (body.op === 'receipt-list') {
+          const { entries, baseline } = store.receiptSnapshot(reader, body.all === true);
+          sendJson(res, 200, {
+            baseline,
+            threads: entries.map(({ thread, ...state }) => ({
+              ...forAgentThread(thread),
+              ...state,
+            })),
+          });
+          return;
+        }
+        const tokens = body.receipts;
+        if (
+          !Array.isArray(tokens) ||
+          !tokens.every((token) => typeof token === 'string' && RECEIPT_TOKEN.test(token))
+        )
+          throw new WhiteboardError(400, 'Expected comment receipt tokens');
+        sendJson(res, 200, {
+          confirmed: store.confirmReads(
+            reader,
+            tokens as string[],
+            admit,
+            body.initialize === true,
+          ),
+        });
+        return;
+      }
       if (body.op === 'list') {
         sendJson(res, 200, {
           type: 'comments',
@@ -278,7 +320,12 @@ export const whiteboardAgentCommentRoute: HttpRoute<ServerContext> = {
         });
         return;
       }
-      const op = asWhiteboardAgentOp(body);
+      const parsed = asWhiteboardAgentOp(body);
+      // A reply cites what its session had read, as on documents and artboards.
+      const op =
+        parsed?.op === 'reply' && reader
+          ? { ...parsed, answers: store.readMessageIds(reader, parsed.threadId) }
+          : parsed;
       if (!op) throw new WhiteboardError(400, 'Invalid whiteboard agent comment operation');
       if (op.op === 'add') assertWhiteboardElements(dir, op);
       else {

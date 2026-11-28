@@ -29,12 +29,14 @@ export interface CommentOptions {
   artifact?: string;
   block?: string;
   board?: string;
+  choiceState?: string;
   clear?: boolean;
   clip?: string;
   cursor?: string;
   detail?: boolean;
   elements?: string;
   group?: string;
+  kind?: string;
   limit?: string;
   page?: string;
   peek?: boolean;
@@ -297,7 +299,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       '--artifact must be document/<id>, artboard/<id>, slides/<id>, storyboard/<id> or whiteboard/<id>',
     );
   const [type, id] = artifact.split('/') as [string, string];
-  const supportsReceipts = type === 'document' || type === 'artboard';
+  const supportsReceipts = type === 'document' || type === 'artboard' || type === 'whiteboard';
   if (
     !supportsReceipts &&
     (action === 'read' ||
@@ -305,7 +307,9 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       (action === 'list' &&
         (options.peek || options.session || options.section || options.sections || options.detail)))
   )
-    throw new CliError('Session read receipts are supported on documents and artboards');
+    throw new CliError(
+      'Session read receipts are supported on documents, artboards and whiteboards',
+    );
   // Arguments are checked before the server is looked up, so a bad call says what is wrong with it.
   let connected: ReturnType<typeof serverClient> | undefined;
   const server = () => (connected ??= serverClient(options.projectDir));
@@ -505,13 +509,21 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       return 0;
     }
     if (options.section === 'groups' || options.section === 'rounds') {
-      emit({
-        type: 'comment-section',
-        artifact,
-        session,
-        section: options.section,
-        items: (captured[options.section] as Record<string, unknown>[] | undefined) ?? [],
-      });
+      if (options.kind && !['verify', 'choose'].includes(options.kind))
+        throw new CliError('--kind must be verify or choose');
+      if (options.choiceState && !['chosen', 'empty'].includes(options.choiceState))
+        throw new CliError('--choice-state must be chosen or empty');
+      const items = (
+        (captured[options.section] as Record<string, unknown>[] | undefined) ?? []
+      ).filter(
+        (item) =>
+          options.section !== 'groups' ||
+          ((!options.kind || (item.kind ?? 'verify') === options.kind) &&
+            (!options.choiceState ||
+              (item.kind === 'choose' &&
+                (options.choiceState === 'chosen') === (item.choice != null)))),
+      );
+      emit({ type: 'comment-section', artifact, session, section: options.section, items });
       return 0;
     }
     const unread = filtered.filter((thread) => thread.unread !== false);
@@ -826,10 +838,10 @@ export const commentCommand: CommandSpec = {
   name: 'comment',
   summary: 'Read and answer artifact comments',
   usage: [
-    'list    --artifact <slides|storyboard|whiteboard>/<id> [--all]',
-    'list    --artifact <document|artboard>/<id> [--section threads|groups|rounds | --sections all] [--detail] [--all] [--session <id>]',
-    'read    --artifact <document|artboard>/<id> --thread <threadId> [--session <id>]',
-    'ack     --artifact <document|artboard>/<id> --receipt <receipt> [--session <id>]',
+    'list    --artifact <slides|storyboard>/<id> [--all]',
+    'list    --artifact <document|artboard|whiteboard>/<id> [--section threads|groups|rounds | --sections all] [--detail] [--all] [--session <id>]',
+    'read    --artifact <document|artboard|whiteboard>/<id> --thread <threadId> [--session <id>]',
+    'ack     --artifact <document|artboard|whiteboard>/<id> --receipt <receipt> [--session <id>]',
     'add     --artifact document/<id> --block <blockId> [--quote <text>] [--text <text>]',
     'add     --artifact artboard/<id> --board <boardId> [--x <px> --y <px>] [--text <text>]',
     'add     --artifact storyboard/<id> --clip <clipId> [--text <text>]',
@@ -878,6 +890,16 @@ export const commentCommand: CommandSpec = {
       type: 'string',
       value: '<agent|human|any>',
       help: 'list: only threads waiting on this side',
+    },
+    'kind': {
+      type: 'string',
+      value: '<verify|choose>',
+      help: 'list --section groups: only this kind of artboard group',
+    },
+    'choice-state': {
+      type: 'string',
+      value: '<chosen|empty>',
+      help: 'list --section groups: only choice groups with or without an answer',
     },
     'receipt': {
       type: 'string',
@@ -946,6 +968,8 @@ export const commentCommand: CommandSpec = {
         limit: values.limit as string | undefined,
         status: values.status as string | undefined,
         waitingOn: values['waiting-on'] as string | undefined,
+        kind: values.kind as string | undefined,
+        choiceState: values['choice-state'] as string | undefined,
         receipt: values.receipt as string | undefined,
         section: values.section as string | undefined,
         sections: values.sections as string | undefined,

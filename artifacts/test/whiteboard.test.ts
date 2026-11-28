@@ -339,3 +339,35 @@ test('rejects malformed and unsafe scene inputs and never overwrites a failed sa
   expect(fs.readFileSync(f.file, 'utf8')).toBe('incomplete agent edit');
   expect(() => readWhiteboardScene(f.dir)).toThrow('not a valid Excalidraw scene');
 });
+
+test('keeps read receipts per session, like documents and artboards', async () => {
+  const f = await setup();
+  fs.writeFileSync(f.file, JSON.stringify(scene('a')));
+  const created = await (
+    await f.browser({ op: 'create', elementIds: ['a'], text: 'Bigger.' })
+  ).json();
+  const threadId = created.threads[0].id as string;
+  const list = async (session: string) =>
+    (await (await f.agent({ op: 'receipt-list', session })).json()) as {
+      baseline: string[] | null;
+      threads: { id: string; receipts: string[]; unread: boolean }[];
+    };
+  const first = await list('claude:one');
+  expect(first.threads).toMatchObject([{ id: threadId, unread: true }]);
+  const confirmed = await (
+    await f.agent({
+      op: 'confirm-read',
+      session: 'claude:one',
+      receipts: first.threads[0]!.receipts,
+      initialize: Array.isArray(first.baseline),
+    })
+  ).json();
+  // One token for the human message and one for the thread status.
+  expect(confirmed).toEqual({ confirmed: 2 });
+  expect((await list('claude:one')).threads).toEqual([]);
+  expect((await list('codex:two')).threads).toHaveLength(1);
+  await f.browser({ op: 'reply', threadId, text: 'Even bigger.' });
+  expect((await list('claude:one')).threads).toMatchObject([
+    { id: threadId, changes: ['new-message'] },
+  ]);
+});

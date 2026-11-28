@@ -534,6 +534,36 @@ describe('artboard comments', () => {
     ).toContain('no board zz');
   });
 
+  test('artboard groups filter by kind and by whether a choice was made', async () => {
+    const dir = await artboardProject({
+      boards: {
+        a: { file: 'pages/a.html', page: 'p', x: 0, y: 0, w: 640, h: 400 },
+        b: { file: 'pages/a.html', page: 'p', x: 720, y: 0, w: 640, h: 400 },
+      },
+      groups: {
+        q1: { boards: ['a'], choose: true },
+        q2: { boards: ['b'], choose: true },
+        g: { title: '验收', boards: ['a'], verify: true },
+      },
+    });
+    await run(['comment', 'choose', ...board(dir), '--group', 'q1', '--board', 'a']);
+    const groups = (...extra: string[]) =>
+      run(['comment', 'list', ...board(dir), '--section', 'groups', '--all', ...extra]);
+    expect((await groups('--kind', 'verify')).out.items.map((g: { id: string }) => g.id)).toEqual([
+      'g',
+    ]);
+    expect(
+      (await groups('--kind', 'choose', '--choice-state', 'empty')).out.items.map(
+        (g: { id: string }) => g.id,
+      ),
+    ).toEqual(['q2']);
+    expect(
+      (await groups('--kind', 'choose', '--choice-state', 'chosen')).out.items.map(
+        (g: { id: string }) => g.id,
+      ),
+    ).toEqual(['q1']);
+  }, 20_000);
+
   test('choose and submit record a terminal answer on the board', async () => {
     const dir = await artboardProject({
       boards: {
@@ -915,5 +945,49 @@ describe('the review protocol: preview, read, acknowledge', () => {
     expect(delivered.out.threads).toHaveLength(2);
     await run(['comment', 'ack', ...doc(dir), ...session, '--receipt', delivered.out.receipt]);
     expect((await run(['comment', 'list', ...doc(dir), ...session])).out.threads.unread).toBe(0);
+  }, 20_000);
+});
+
+describe('the review protocol on whiteboards and artboard groups', () => {
+  test('a whiteboard comment is delivered with a receipt and acknowledged once', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'comment-whiteboard-'));
+    projects.push(dir);
+    const board = path.join(dir, '.artdekt', 'artifacts', 'whiteboard', 'flow');
+    fs.mkdirSync(board, { recursive: true });
+    fs.writeFileSync(
+      path.join(board, 'scene.excalidraw'),
+      JSON.stringify({
+        type: 'excalidraw',
+        version: 2,
+        elements: [{ id: 'a', type: 'rectangle', x: 0, y: 0, width: 10, height: 10 }],
+        appState: {},
+        files: {},
+      }),
+    );
+    expect((await run(['start', '--project-dir', dir, '--background'])).out.type).toBe(
+      'server-started',
+    );
+    const url = new URL(
+      JSON.parse(
+        fs.readFileSync(path.join(dir, '.artdekt', 'artifacts', '.state', 'server-info'), 'utf8'),
+      ).url,
+    );
+    const created = await fetch(
+      `${url.origin}/api/whiteboard/flow/comments?key=${url.searchParams.get('key')}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Origin': url.origin },
+        body: JSON.stringify({ op: 'create', elementIds: ['a'], text: '放大一点' }),
+      },
+    );
+    expect(created.status).toBe(200);
+    const wb = ['--project-dir', dir, '--artifact', 'whiteboard/flow', '--session', 'claude:wb'];
+    expect((await run(['comment', 'list', ...wb])).out.threads.unread).toBe(1);
+    const delivered = await run(['comment', 'list', ...wb, '--sections', 'all', '--detail']);
+    expect(delivered.out.threads[0]).toMatchObject({ anchor: { elementIds: ['a'] } });
+    expect(
+      (await run(['comment', 'ack', ...wb, '--receipt', delivered.out.receipt])).out.result,
+    ).toBe('acknowledged');
+    expect((await run(['comment', 'list', ...wb])).out.threads.unread).toBe(0);
   }, 20_000);
 });
