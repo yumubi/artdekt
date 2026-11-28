@@ -31,14 +31,30 @@ function changedEvents(events, read) {
   return events.filter(({ key, version }) => !Object.hasOwn(read, key) || read[key] !== version);
 }
 
+// A human message that any agent replied to after its last edit is answered, so other sessions skip it.
+function answeredIds(thread) {
+  const replies = thread.messages
+    .filter((message) => message.author === 'agent' && !message.deleted)
+    .map((message) => message.at);
+  if (!replies.length) return new Set();
+  const latest = replies.reduce((a, b) => (a > b ? a : b));
+  return new Set(
+    thread.messages
+      .filter((message) => message.author === 'human' && (message.editedAt || message.at) < latest)
+      .map((message) => message.id),
+  );
+}
+
 function receiptChanges(thread, read) {
   const changes = new Set();
   const messageIds = [];
+  const answered = answeredIds(thread);
   for (const event of changedEvents(threadEvents(thread), read)) {
     if (!('id' in event)) {
       changes.add(event.kind);
       continue;
     }
+    if (answered.has(event.id) && !event.deleted) continue;
     const previouslyRead = Object.hasOwn(read, event.key);
     if (event.deleted) {
       if (previouslyRead) changes.add('deleted');

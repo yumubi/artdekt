@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 
 import { createCommentReceipts } from '../src/server/comment-receipts';
-import { applyHumanOp, emptyComments } from '../src/shared/comments';
+import { applyAgentOp, applyHumanOp, emptyComments } from '../src/shared/comments';
 
 const { unreadReceiptCount } = createRequire(import.meta.url)(
   '../../skills/artifacts/app/comment-threads.cjs',
@@ -165,4 +165,46 @@ test('initializing an empty or quiet list preserves later closed threads as unre
   expect(
     receipts.snapshot('existing', owner, [...quiet.threads, ...closed.threads]).entries,
   ).toMatchObject([{ thread: { id: closed.threads[0]!.id, changes: ['new-thread', 'resolved'] } }]);
+});
+
+test('a message another agent already answered is no longer unread for this session', () => {
+  const home = stateDir();
+  const receipts = createCommentReceipts(home, 'document');
+  const first = { scope: 'local', session: 'claude:first' };
+  const second = { scope: 'local', session: 'codex:second' };
+  const file = comments();
+  for (const reader of [first, second]) {
+    const [entry] = receipts.snapshot('demo', reader, file.threads).entries;
+    receipts.confirm('demo', reader, file.threads, entry!.receipts);
+  }
+  const asked = applyHumanOp(
+    file,
+    { op: 'reply', threadId: file.threads[0]!.id, text: 'Can you shorten it?' },
+    '2026-11-22T10:01:00.000Z',
+    id,
+  );
+  const answered = applyAgentOp(
+    asked,
+    { op: 'reply', threadId: file.threads[0]!.id, text: 'Shortened.' },
+    '2026-11-22T10:02:00.000Z',
+    id,
+    'Claude Code',
+  ).file;
+  const book = () =>
+    JSON.parse(fs.readFileSync(path.join(home, 'document/demo/comment-receipts.json'), 'utf8'));
+  expect(unreadReceiptCount(answered, book(), second.session)).toBe(0);
+  expect(receipts.snapshot('demo', second, answered.threads).entries).toEqual([]);
+  // A human edit after the answer is new feedback again.
+  const edited = {
+    ...answered,
+    threads: answered.threads.map((thread) => ({
+      ...thread,
+      messages: thread.messages.map((message) =>
+        message.text === 'Can you shorten it?'
+          ? { ...message, text: 'Shorten it more', editedAt: '2026-11-22T10:03:00.000Z' }
+          : message,
+      ),
+    })),
+  };
+  expect(unreadReceiptCount(edited, book(), second.session)).toBe(1);
 });
