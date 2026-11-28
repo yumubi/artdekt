@@ -15,8 +15,17 @@ import {
   storyboardAssetKind,
 } from '../shared/storyboard';
 import type { ArtifactType } from '../shared/types';
-import { MAX_WHITEBOARD_SCENE_BYTES, MAX_WHITEBOARD_SOURCE_BYTES, WHITEBOARD_PAGES_FILE, WHITEBOARD_SCENE_FILE } from '../shared/whiteboard';
-import { declaredWhiteboardPageFiles, isWhiteboardSourceFile, whiteboardSourceProblem } from '../shared/whiteboard-source';
+import {
+  MAX_WHITEBOARD_SCENE_BYTES,
+  MAX_WHITEBOARD_SOURCE_BYTES,
+  WHITEBOARD_PAGES_FILE,
+  WHITEBOARD_SCENE_FILE,
+} from '../shared/whiteboard';
+import {
+  declaredWhiteboardPageFiles,
+  isWhiteboardSourceFile,
+  whiteboardSourceProblem,
+} from '../shared/whiteboard-source';
 import { CliError, projectPaths } from './paths';
 import { remoteGuide } from './skills';
 
@@ -70,15 +79,30 @@ export function backupHome() {
   return dir;
 }
 const configFile = () => path.join(clientHome(), 'connections.json');
+// The client home is the user's choice, so links on the way to it (macOS /var, a /home on another
+// disk) are resolved and trusted. Only a link inside it could redirect a write, and is refused.
+function realPath(target: string): string {
+  const resolved = path.resolve(target);
+  if (fs.existsSync(resolved)) return fs.realpathSync(resolved);
+  const parent = path.dirname(resolved);
+  return parent === resolved ? resolved : path.join(realPath(parent), path.basename(resolved));
+}
 function safeParents(target: string) {
-  for (
-    let current = path.resolve(target);
-    current !== path.dirname(current);
-    current = path.dirname(current)
-  ) {
-    if (!fs.existsSync(current)) continue;
-    if (fs.lstatSync(current).isSymbolicLink())
-      throw new CliError(`Refusing symlink in client state path: ${current}`);
+  const home = path.resolve(clientHome());
+  const relative = path.relative(home, path.resolve(target));
+  if (relative.startsWith('..') || path.isAbsolute(relative))
+    throw new CliError(`Client state path is outside the client home: ${target}`);
+  let current = realPath(home);
+  for (const part of relative ? relative.split(path.sep) : []) {
+    current = path.join(current, part);
+    // lstat, not existsSync: a dangling link would otherwise slip through and create its target.
+    let link = false;
+    try {
+      link = fs.lstatSync(current).isSymbolicLink();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    if (link) throw new CliError(`Refusing symlink in client state path: ${current}`);
   }
 }
 function ensureHome() {
@@ -299,7 +323,9 @@ export async function authenticatedRequest(
 }
 export function artifactRoute(binding: RemoteBinding, artifact: string) {
   if (!KEY.test(artifact))
-    throw new CliError('--artifact must be document/<id>, artboard/<id>, html/<id>, slides/<id>, storyboard/<id> or whiteboard/<id>');
+    throw new CliError(
+      '--artifact must be document/<id>, artboard/<id>, html/<id>, slides/<id>, storyboard/<id> or whiteboard/<id>',
+    );
   return `/api/remote/projects/${encodeURIComponent(binding.projectId)}/artifacts/${artifact}`;
 }
 function validName(name: string, type: ArtifactType): boolean {
@@ -376,7 +402,8 @@ export function validateFiles(artifact: string, files: Record<string, string>) {
 
 function checkStoryboardSize(type: string, name: string, size: number) {
   if (type !== 'storyboard') return;
-  const limit = name === STORYBOARD_FILE ? MAX_STORYBOARD_TIMELINE_BYTES : MAX_STORYBOARD_ASSET_BYTES;
+  const limit =
+    name === STORYBOARD_FILE ? MAX_STORYBOARD_TIMELINE_BYTES : MAX_STORYBOARD_ASSET_BYTES;
   if (size > limit) throw new CliError(`${name} exceeds the storyboard file limit`);
 }
 
@@ -402,7 +429,7 @@ function validateManifest(artifact: string, files: Record<string, string>) {
     const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
     if (/[^A-Z0-9+/]/i.test(encoded.slice(0, encoded.length - padding)))
       throw new CliError(`Invalid artifact file: ${name}`);
-    const size = encoded.length / 4 * 3 - padding;
+    const size = (encoded.length / 4) * 3 - padding;
     checkStoryboardSize(type, name, size);
     names.add(name.toLowerCase());
     if (type === 'whiteboard' && size > MAX_WHITEBOARD_SCENE_BYTES)
@@ -418,7 +445,8 @@ function readWhiteboardManifest(dir: string) {
   const file = path.join(dir, WHITEBOARD_PAGES_FILE);
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return undefined;
-  if (!stat.isFile()) throw new CliError(`Expected a whiteboard source file: ${WHITEBOARD_PAGES_FILE}`);
+  if (!stat.isFile())
+    throw new CliError(`Expected a whiteboard source file: ${WHITEBOARD_PAGES_FILE}`);
   if (stat.size > MAX_WHITEBOARD_SCENE_BYTES)
     throw new CliError(`${WHITEBOARD_PAGES_FILE} exceeds the 16 MiB whiteboard file limit`);
   return fs.readFileSync(file);
@@ -452,8 +480,13 @@ export function localFiles(projectDir: string, artifact: string): Record<string,
           continue;
         }
       }
-      if (type !== 'whiteboard' && type !== 'slides' && entry.isDirectory() && ['assets', 'pages'].includes(name) &&
-          (type !== 'storyboard' || name === 'assets')) {
+      if (
+        type !== 'whiteboard' &&
+        type !== 'slides' &&
+        entry.isDirectory() &&
+        ['assets', 'pages'].includes(name) &&
+        (type !== 'storyboard' || name === 'assets')
+      ) {
         visit(name);
         continue;
       }
@@ -469,16 +502,19 @@ export function localFiles(projectDir: string, artifact: string): Record<string,
       if (declared && name.startsWith('pages/') && !declared.has(name)) continue;
       const file = path.join(dir, name);
       if (type === 'storyboard') {
-        if (count >= MAX_STORYBOARD_ASSETS + 1) throw new CliError('Storyboard has too many media files');
+        if (count >= MAX_STORYBOARD_ASSETS + 1)
+          throw new CliError('Storyboard has too many media files');
         const size = fs.statSync(file).size;
         checkStoryboardSize(type, name, size);
-        if (size > maxBytes - bytes) throw new CliError('Artifact exceeds the 32 MiB transfer limit');
+        if (size > maxBytes - bytes)
+          throw new CliError('Artifact exceeds the 32 MiB transfer limit');
       }
       if (type === 'whiteboard') {
         const size = fs.statSync(file).size;
         if (size > MAX_WHITEBOARD_SCENE_BYTES)
           throw new CliError(`${name} exceeds the 16 MiB whiteboard file limit`);
-        if (size > maxBytes - bytes) throw new CliError('Artifact exceeds the 32 MiB transfer limit');
+        if (size > maxBytes - bytes)
+          throw new CliError('Artifact exceeds the 32 MiB transfer limit');
       }
       const data = name === WHITEBOARD_PAGES_FILE && manifest ? manifest : fs.readFileSync(file);
       if (++count > MAX_FILES || (bytes += data.length) > maxBytes)
@@ -537,8 +573,10 @@ export function applyLocalFiles(
       throw new CliError(`${artifact} changed locally during transfer; no files were replaced`);
     if (artifact.startsWith('whiteboard/')) {
       for (const relative of Object.keys(files)) {
-        if (!Object.hasOwn(before, relative) &&
-            fs.lstatSync(path.join(dir, relative), { throwIfNoEntry: false }))
+        if (
+          !Object.hasOwn(before, relative) &&
+          fs.lstatSync(path.join(dir, relative), { throwIfNoEntry: false })
+        )
           throw new CliError(`Unlisted whiteboard file already exists: ${relative}`);
       }
     }
