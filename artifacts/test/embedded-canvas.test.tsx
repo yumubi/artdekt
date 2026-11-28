@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// @vitest-environment-options {"happyDOM":{"settings":{"disableIframePageLoading":true}}}
+// The per-file options are the happy-dom window options themselves, not nested under "happyDOM".
+// @vitest-environment-options {"settings":{"disableIframePageLoading":true}}
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';

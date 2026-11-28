@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+// The tests fire iframe load events themselves; real page loads only reach hosts that do not exist.
+// @vitest-environment-options {"settings":{"disableIframePageLoading":true}}
 import { act, type ComponentProps, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
