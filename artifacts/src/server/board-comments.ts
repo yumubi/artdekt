@@ -511,6 +511,12 @@ export function createBoardCommentRegistry(options: Options) {
       return threads.filter(comment).map(format);
     },
     viewerComments,
+    readMessageIds: (id: string, reader: CommentReader, threadId: string) => {
+      const thread = store(id)
+        .current()
+        .threads.find((t) => t.id === threadId);
+      return thread ? receipts.readMessageIds(id, reader, thread) : [];
+    },
     receiptSnapshot: (
       id: string,
       reader: CommentReader,

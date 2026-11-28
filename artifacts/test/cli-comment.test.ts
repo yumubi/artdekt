@@ -247,6 +247,25 @@ describe('artdekt comment', () => {
     ).toBe(`claude:${uuid}`);
   });
 
+  test('a reply from a session cites only the messages that session had read', async () => {
+    const dir = await project();
+    const threadId = (await run(['comment', 'add', ...doc(dir), '--block', 'b1', '--text', 'q?']))
+      .out.threadId;
+    await humanReply(dir, threadId, 'Shorten it');
+    const agent = { CLAUDE_CODE_SESSION_ID: '8f46e9e2-96ca-4489-aa20-caf3f3e516f6' };
+    await run(['comment', 'list', ...doc(dir)], { agent });
+    await humanReply(dir, threadId, 'And rename it');
+    await run(['comment', 'reply', ...doc(dir), '--thread', threadId, '--text', 'Shortened.'], {
+      agent,
+    });
+    const file = JSON.parse(
+      fs.readFileSync(path.join(dir, '.artdekt/artifacts/document/relay/comments.json'), 'utf8'),
+    );
+    const messages = file.threads[0].messages as { id: string; text: string; answers?: string[] }[];
+    const asked = messages.find((m) => m.text === 'Shorten it')!;
+    expect(messages.at(-1)).toMatchObject({ text: 'Shortened.', answers: [asked.id] });
+  });
+
   test('large comment histories are acknowledged in separate requests', async () => {
     const dir = await project({ running: false });
     const time = '2026-11-22T10:00:00.000Z';
@@ -625,16 +644,24 @@ test('reads document changes and saved review evidence without consuming comment
   const snapshotFile = path.join(state, 'doc.loro');
   const original = fs.readFileSync(source, 'utf8');
   const at = '2026-01-01T00:00:00.000Z';
-  const saved = `${JSON.stringify({
-    version: 1,
-    threads: [{
-      id: 'review',
-      anchor: { blockId: 'b1', quote: '事件' },
-      status: 'open',
-      statusAt: at,
-      messages: [{ id: 'initial', author: 'human', name: 'Reviewer', text: 'Please verify.', at }],
-    }],
-  }, null, 2)}\n`;
+  const saved = `${JSON.stringify(
+    {
+      version: 1,
+      threads: [
+        {
+          id: 'review',
+          anchor: { blockId: 'b1', quote: '事件' },
+          status: 'open',
+          statusAt: at,
+          messages: [
+            { id: 'initial', author: 'human', name: 'Reviewer', text: 'Please verify.', at },
+          ],
+        },
+      ],
+    },
+    null,
+    2,
+  )}\n`;
   const loro = new LoroDoc();
   loro.setPeerId('1');
   const block = loro.getTree(TREE_NAME).createNode().createNode();
@@ -648,28 +675,45 @@ test('reads document changes and saved review evidence without consuming comment
   fs.mkdirSync(state, { recursive: true });
   fs.writeFileSync(commentFile, saved);
   fs.writeFileSync(snapshotFile, snapshot);
-  expect((await run(['start', '--project-dir', dir, '--background'])).out.type).toBe('server-started');
+  expect((await run(['start', '--project-dir', dir, '--background'])).out.type).toBe(
+    'server-started',
+  );
 
   const versions = await run(['changes', ...doc(dir), '--versions']);
   expect(versions.code).toBe(0);
-  expect(versions.out).toMatchObject({ type: 'document-changes', versions: [
-    { source: 'human', version: expect.any(String) },
-    { source: 'session', version: expect.any(String) },
-  ] });
+  expect(versions.out).toMatchObject({
+    type: 'document-changes',
+    versions: [
+      { source: 'human', version: expect.any(String) },
+      { source: 'session', version: expect.any(String) },
+    ],
+  });
   const from = versions.out.versions[1].version;
   const latest = versions.out.latest;
   const changes = await run(['changes', ...doc(dir), '--from', from]);
   expect(changes.code).toBe(0);
-  expect(changes.out).toMatchObject({ from, to: latest, empty: false, changes: [{
-    author: { source: 'human', peer: '1' },
-    blocks: [{ blockId: 'b1' }],
-  }] });
-  expect((await run(['changes', ...doc(dir), '--from', latest])).out).toMatchObject({ empty: true });
+  expect(changes.out).toMatchObject({
+    from,
+    to: latest,
+    empty: false,
+    changes: [
+      {
+        author: { source: 'human', peer: '1' },
+        blocks: [{ blockId: 'b1' }],
+      },
+    ],
+  });
+  expect((await run(['changes', ...doc(dir), '--from', latest])).out).toMatchObject({
+    empty: true,
+  });
   expect((await run(['changes', ...doc(dir), '--from', 'invalid'])).code).toBe(1);
 
   const review = await run(['review', ...doc(dir)]);
   expect(review.code).toBe(0);
-  expect(review.out).toMatchObject({ type: 'review', threads: [{ id: 'review', messages: [{ id: 'initial' }] }] });
+  expect(review.out).toMatchObject({
+    type: 'review',
+    threads: [{ id: 'review', messages: [{ id: 'initial' }] }],
+  });
   expect((await run(['review', ...doc(dir)])).out).toEqual(review.out);
   const address = 'AbCdEfGhIjKlMnOpQrStU';
   fs.writeFileSync(path.join(root, 'document', 'relay', '.artifact-id'), address + '\n');

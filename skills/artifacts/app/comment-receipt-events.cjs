@@ -31,18 +31,21 @@ function changedEvents(events, read) {
   return events.filter(({ key, version }) => !Object.hasOwn(read, key) || read[key] !== version);
 }
 
-// A human message that any agent replied to after its last edit is answered, so other sessions skip it.
+// A human message an agent replied to after its last edit is answered, so other sessions skip it.
+// A reply that lists `answers` (what its session had read) answers only those; an older reply
+// without the list answers every human message before it.
 function answeredIds(thread) {
-  const replies = thread.messages
-    .filter((message) => message.author === 'agent' && !message.deleted)
-    .map((message) => message.at);
-  if (!replies.length) return new Set();
-  const latest = replies.reduce((a, b) => (a > b ? a : b));
-  return new Set(
-    thread.messages
-      .filter((message) => message.author === 'human' && (message.editedAt || message.at) < latest)
-      .map((message) => message.id),
-  );
+  const answered = new Set();
+  const stampOf = (message) => message.editedAt || message.at;
+  const humans = thread.messages.filter((message) => message.author === 'human');
+  for (const reply of thread.messages) {
+    if (reply.author !== 'agent' || reply.deleted) continue;
+    const cited = Array.isArray(reply.answers) ? new Set(reply.answers) : null;
+    for (const message of humans)
+      if (stampOf(message) < reply.at && (!cited || cited.has(message.id)))
+        answered.add(message.id);
+  }
+  return answered;
 }
 
 function receiptChanges(thread, read) {

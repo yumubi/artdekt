@@ -98,6 +98,15 @@ export function createCommentReceipts(stateDir: string, type: 'document' | 'artb
       });
       return { ...file, threads };
     },
+    // The human messages this reader has read in their current version, for an agent reply to cite.
+    readMessageIds<A>(artifact: string, reader: CommentReader, thread: Thread<A>): string[] {
+      const state = own(readBook(fileFor(artifact)), readerKey(reader.scope, reader.session));
+      if (!state) return [];
+      const read = { ...own(state.baseline, thread.id), ...own(state.read, thread.id) };
+      return threadEvents(thread).flatMap((event) =>
+        'id' in event && !event.deleted && own(read, event.key) === event.version ? [event.id] : [],
+      );
+    },
     snapshot<A>(artifact: string, reader: CommentReader, threads: Thread<A>[], all = false) {
       const key = readerKey(reader.scope, reader.session);
       const previous = own(readBook(fileFor(artifact)), key);

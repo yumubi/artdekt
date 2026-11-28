@@ -58,6 +58,8 @@ export interface DocumentRegistry {
   ) => AgentThread[];
   open: (id: string) => Promise<DocumentSession | null>;
   quiesce: (prepare?: () => Promise<CommentAdmission>) => Promise<() => void>;
+  /** Human messages in a thread that a reader has read in their current version. */
+  readMessageIds: (id: string, reader: CommentReader, threadId: string) => string[];
   receiptSnapshot: (
     id: string,
     reader: CommentReader,
@@ -307,6 +309,12 @@ export function createDocumentRegistry(options: RegistryOptions): DocumentRegist
       const { threads, newest } = unreadThreads(file, cursors.get(id, agent));
       if (newest) cursors.set(id, agent, newest, admit);
       return threads.map(forAgent);
+    },
+    readMessageIds: (id, reader, threadId) => {
+      const thread = commentStore(id)
+        .current()
+        .threads.find((t) => t.id === threadId);
+      return thread ? receipts.readMessageIds(id, reader, thread) : [];
     },
     receiptSnapshot: (id, reader, all, admit) => {
       syncComments(id, admit);

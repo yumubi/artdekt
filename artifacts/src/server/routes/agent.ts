@@ -1,7 +1,5 @@
 import fs from 'node:fs';
 import type http from 'node:http';
-import { requestStorageAdmission } from '../storage/request-admission';
-import { RemoteTransferError } from '../remote-transfer';
 import path from 'node:path';
 
 import { artifactKeyOf, artifactSignature, resolveArtifactDir } from '../artifacts';
@@ -9,9 +7,11 @@ import { agentAddOnBoard, asBoardAgentOp, boardFiles, boardSpecs } from '../boar
 import type { ServerContext } from '../context';
 import { parseDocument } from '../document-codec';
 import { asAgentOp, isId } from '../document-comments';
-import { artifactStateWarnings } from '../state';
 import { sendJson } from '../http';
 import { remoteCommentCursor } from '../remote-identity';
+import { RemoteTransferError } from '../remote-transfer';
+import { artifactStateWarnings } from '../state';
+import { requestStorageAdmission } from '../storage/request-admission';
 import { readCommentBody } from './comments';
 import type { HttpRoute } from './table';
 
@@ -20,19 +20,37 @@ const API_AGENT_BOARD_COMMENTS_ROUTE = /^\/api\/agent\/artboard\/([^/]+)\/commen
 const API_AGENT_CHECK_ROUTE = /^\/api\/agent\/([^/]+)\/([^/]+)\/check$/;
 const CHECK_WATCH_WAIT_MS = 2_000;
 const CHECK_MERGE_WAIT_MS = 60_000;
-const COMMENT_SESSION = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-const RECEIPT_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const COMMENT_SESSION = /^[A-Z0-9][\w.:-]{0,127}$/i;
+const RECEIPT_TOKEN = /^[\w-]{43}$/;
 
 function receiptInput(req: http.IncomingMessage, fields: Record<string, unknown>) {
   if (fields.op !== 'receipt-list' && fields.op !== 'confirm-read') return null;
   if (typeof fields.session !== 'string' || !COMMENT_SESSION.test(fields.session))
-    throw new RemoteTransferError(400, 'invalid_comment_session', 'A valid comment session is required');
+    throw new RemoteTransferError(
+      400,
+      'invalid_comment_session',
+      'A valid comment session is required',
+    );
   const reader = { scope: remoteCommentCursor(req, 'local'), session: fields.session };
   if (fields.op === 'receipt-list') return { reader, tokens: null };
   const tokens = fields.receipts;
-  if (!Array.isArray(tokens) || !tokens.every((token) => typeof token === 'string' && RECEIPT_TOKEN.test(token)))
-    throw new RemoteTransferError(400, 'invalid_comment_receipts', 'Expected comment receipt tokens');
+  if (
+    !Array.isArray(tokens) ||
+    !tokens.every((token) => typeof token === 'string' && RECEIPT_TOKEN.test(token))
+  )
+    throw new RemoteTransferError(
+      400,
+      'invalid_comment_receipts',
+      'Expected comment receipt tokens',
+    );
   return { reader, tokens: tokens as string[], initialize: fields.initialize === true };
+}
+
+// A reply names the session that wrote it; the server cites what that session had read.
+function replyReader(req: http.IncomingMessage, fields: Record<string, unknown>) {
+  return typeof fields.session === 'string' && COMMENT_SESSION.test(fields.session)
+    ? { scope: remoteCommentCursor(req, 'local'), session: fields.session }
+    : undefined;
 }
 
 const agentName = (fields: Record<string, unknown>) =>
@@ -68,20 +86,42 @@ async function serveAgentComments(
   const receipt = receiptInput(req, fields);
   if (receipt) {
     const admit = requestStorageAdmission(req);
-    sendJson(res, 200, receipt.tokens
-      ? { confirmed: documents.confirmCommentReads(id, receipt.reader, receipt.tokens, admit, receipt.initialize) }
-      : documents.receiptSnapshot(id, receipt.reader, fields.all === true, admit));
+    sendJson(
+      res,
+      200,
+      receipt.tokens
+        ? {
+            confirmed: documents.confirmCommentReads(
+              id,
+              receipt.reader,
+              receipt.tokens,
+              admit,
+              receipt.initialize,
+            ),
+          }
+        : documents.receiptSnapshot(id, receipt.reader, fields.all === true, admit),
+    );
     return;
   }
   if (fields.op === 'list') {
     sendJson(res, 200, {
       type: 'comments',
       artifact: `document/${id}`,
-      threads: documents.listComments(id, remoteCommentCursor(req, agent ?? 'Agent'), fields.all === true, requestStorageAdmission(req)),
+      threads: documents.listComments(
+        id,
+        remoteCommentCursor(req, agent ?? 'Agent'),
+        fields.all === true,
+        requestStorageAdmission(req),
+      ),
     });
     return;
   }
-  const op = asAgentOp(body);
+  const parsed = asAgentOp(body);
+  const reader = replyReader(req, fields);
+  const op =
+    parsed?.op === 'reply' && reader
+      ? { ...parsed, answers: documents.readMessageIds(id, reader, parsed.threadId) }
+      : parsed;
   if (!op) {
     sendJson(res, 400, {
       error:
@@ -107,7 +147,8 @@ async function serveAgentComments(
     sendJson(res, 200, documents.applyAgentCommentOp(id, op, agent, requestStorageAdmission(req)));
   } catch (err) {
     sendJson(res, err instanceof RemoteTransferError ? err.status : 400, {
-      ...(err instanceof RemoteTransferError ? { code: err.code } : {}), error: (err as Error).message,
+      ...(err instanceof RemoteTransferError ? { code: err.code } : {}),
+      error: (err as Error).message,
     });
   }
 }
@@ -130,17 +171,34 @@ async function serveAgentBoardComments(
   const receipt = receiptInput(req, fields);
   if (receipt) {
     const admit = requestStorageAdmission(req);
-    sendJson(res, 200, receipt.tokens
-      ? { confirmed: boardComments.confirmCommentReads(id, receipt.reader, receipt.tokens, admit, receipt.initialize) }
-      : {
-          ...boardComments.receiptSnapshot(id, receipt.reader, fields.all === true, admit),
-          groups: boardComments.groups(id),
-          rounds: boardComments.rounds(id),
-        });
+    sendJson(
+      res,
+      200,
+      receipt.tokens
+        ? {
+            confirmed: boardComments.confirmCommentReads(
+              id,
+              receipt.reader,
+              receipt.tokens,
+              admit,
+              receipt.initialize,
+            ),
+          }
+        : {
+            ...boardComments.receiptSnapshot(id, receipt.reader, fields.all === true, admit),
+            groups: boardComments.groups(id),
+            rounds: boardComments.rounds(id),
+          },
+    );
     return;
   }
   if (fields.op === 'list') {
-    const threads = boardComments.list(id, remoteCommentCursor(req, agent ?? 'Agent'), fields.all === true, requestStorageAdmission(req));
+    const threads = boardComments.list(
+      id,
+      remoteCommentCursor(req, agent ?? 'Agent'),
+      fields.all === true,
+      requestStorageAdmission(req),
+    );
     sendJson(res, 200, {
       type: 'comments',
       artifact: `artboard/${id}`,
@@ -155,15 +213,36 @@ async function serveAgentBoardComments(
       if (fields.op === 'choose') {
         if (!isId(fields.group) || (fields.board !== null && !isId(fields.board)))
           throw new Error('choose needs {group, board} with board a board id or null');
-        sendJson(res, 200, boardComments.agentChoose(id, fields.group, fields.board, agent, requestStorageAdmission(req)));
+        sendJson(
+          res,
+          200,
+          boardComments.agentChoose(
+            id,
+            fields.group,
+            fields.board,
+            agent,
+            requestStorageAdmission(req),
+          ),
+        );
       } else {
         if (!isId(fields.round) || typeof fields.submit !== 'boolean')
           throw new Error('submit needs {round, submit: true | false}');
-        sendJson(res, 200, boardComments.agentSubmit(id, fields.round, fields.submit, agent, requestStorageAdmission(req)));
+        sendJson(
+          res,
+          200,
+          boardComments.agentSubmit(
+            id,
+            fields.round,
+            fields.submit,
+            agent,
+            requestStorageAdmission(req),
+          ),
+        );
       }
     } catch (err) {
       sendJson(res, err instanceof RemoteTransferError ? err.status : 400, {
-        ...(err instanceof RemoteTransferError ? { code: err.code } : {}), error: (err as Error).message,
+        ...(err instanceof RemoteTransferError ? { code: err.code } : {}),
+        error: (err as Error).message,
       });
     }
     return;
@@ -173,7 +252,12 @@ async function serveAgentBoardComments(
     sendJson(res, 400, { error: `${shorthand.error} in artboard/${id}` });
     return;
   }
-  const op = shorthand ?? asBoardAgentOp(body);
+  const parsed = shorthand ?? asBoardAgentOp(body);
+  const reader = replyReader(req, fields);
+  const op =
+    parsed?.op === 'reply' && reader
+      ? { ...parsed, answers: boardComments.readMessageIds(id, reader, parsed.threadId) }
+      : parsed;
   if (!op) {
     sendJson(res, 400, {
       error:
@@ -189,7 +273,8 @@ async function serveAgentBoardComments(
     sendJson(res, 200, boardComments.applyAgent(id, op, agent, requestStorageAdmission(req)));
   } catch (err) {
     sendJson(res, err instanceof RemoteTransferError ? err.status : 400, {
-      ...(err instanceof RemoteTransferError ? { code: err.code } : {}), error: (err as Error).message,
+      ...(err instanceof RemoteTransferError ? { code: err.code } : {}),
+      error: (err as Error).message,
     });
   }
 }

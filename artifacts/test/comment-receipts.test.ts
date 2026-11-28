@@ -208,3 +208,37 @@ test('a message another agent already answered is no longer unread for this sess
   };
   expect(unreadReceiptCount(edited, book(), second.session)).toBe(1);
 });
+
+test('a reply that names what it answered leaves a message the agent never read unread', () => {
+  const home = stateDir();
+  const receipts = createCommentReceipts(home, 'document');
+  const replier = { scope: 'local', session: 'claude:replier' };
+  const other = { scope: 'local', session: 'codex:other' };
+  const file = comments();
+  for (const reader of [replier, other]) {
+    const [entry] = receipts.snapshot('demo', reader, file.threads).entries;
+    receipts.confirm('demo', reader, file.threads, entry!.receipts);
+  }
+  const threadId = file.threads[0]!.id;
+  const [first] = file.threads[0]!.messages;
+  // The replier read the first message; a second arrives before its reply lands.
+  expect(receipts.readMessageIds('demo', replier, file.threads[0]!)).toEqual([first!.id]);
+  const later = applyHumanOp(
+    file,
+    { op: 'reply', threadId, text: 'And another thing' },
+    '2026-11-22T10:01:00.000Z',
+    id,
+  );
+  const answered = applyAgentOp(
+    later,
+    { op: 'reply', threadId, text: 'Done.', answers: [first!.id] },
+    '2026-11-22T10:02:00.000Z',
+    id,
+    'Claude Code',
+  ).file;
+  const book = () =>
+    JSON.parse(fs.readFileSync(path.join(home, 'document/demo/comment-receipts.json'), 'utf8'));
+  expect(answered.threads[0]!.messages.at(-1)).toMatchObject({ answers: [first!.id] });
+  expect(unreadReceiptCount(answered, book(), other.session)).toBe(1);
+  expect(unreadReceiptCount(answered, book(), replier.session)).toBe(1);
+});

@@ -667,6 +667,29 @@ describe('comments', () => {
     ws.socket?.destroy();
   });
 
+  test('an agent reply records which human messages its session had read', async () => {
+    const { server, root } = await start();
+    writeDocument(root, 'relay', { 'doc.xml': '<doc><p id="b1">x</p></doc>' });
+    await postJson(server, 'relay', { op: 'create', blockId: 'b1', quote: 'x', text: 'first' });
+    const agentPost = async (body: object) =>
+      JSON.parse(
+        (
+          await post(
+            `${base(server)}/api/agent/document/relay/comments`,
+            Buffer.from(JSON.stringify({ session: 'claude:one', ...body })),
+            { 'Content-Type': 'application/json' },
+          )
+        ).body,
+      );
+    const listed = await agentPost({ op: 'receipt-list' });
+    await agentPost({ op: 'confirm-read', receipts: listed.threads[0].receipts });
+    const [thread] = readJson(commentsFile(root, 'relay')).threads;
+    await postJson(server, 'relay', { op: 'reply', threadId: thread.id, text: 'second' });
+    await agentPost({ op: 'reply', threadId: thread.id, text: 'Done.' });
+    const messages = readJson(commentsFile(root, 'relay')).threads[0].messages;
+    expect(messages.at(-1)).toMatchObject({ author: 'agent', answers: [messages[0].id] });
+  });
+
   test('authorized backup import appends saved offline comments and blocks other origins', async () => {
     const { server, root } = await start();
     writeDocument(root, 'relay', { 'doc.xml': '<doc><p id="b1">x</p></doc>' });

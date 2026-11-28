@@ -252,9 +252,19 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
     emit({ type: 'comment-read', artifact, confirmed });
     return 0;
   }
+  // A reply names its session so the server can record which messages it answers.
+  let replySession: string | undefined;
+  if (action === 'reply' && supportsReceipts) {
+    try {
+      replySession = options.session ?? clientCommentSession(process.env) ?? undefined;
+    } catch {
+      // An ambiguous host leaves the reply unattributed to a session, like an older CLI.
+    }
+  }
   const { status, json } = await server.call('POST', endpoint, {
     ...request,
     ...(agent ? { agent } : {}),
+    ...(replySession ? { session: replySession } : {}),
   });
   if (status === 404 && typeof json.error !== 'string') {
     throw new CliError(

@@ -2,6 +2,8 @@ export type Author = 'human' | 'agent';
 
 export interface Message {
   agentRead?: true;
+  /** On an agent reply: the human messages its session had read when it replied. */
+  answers?: string[];
   at: string;
   author: Author;
   avatar?: string;
@@ -61,7 +63,8 @@ export type HumanOp =
 
 export type AgentOp =
   | ({ op: 'add'; text: string } & Anchor)
-  | { op: 'reply'; threadId: string; text: string }
+  /** answers is set by the server from the replying session's read receipts, never by the agent. */
+  | { op: 'reply'; threadId: string; text: string; answers?: string[] }
   | { op: 'resolve'; threadId: string };
 
 export type ThreadOp = Exclude<HumanOp, { op: 'create' }>;
@@ -600,6 +603,7 @@ export function applyAgentThreadOp<A>(
     ...personOf({ name }),
     text: op.text,
     at: now,
+    ...(op.answers?.length ? { answers: op.answers } : {}),
   };
   return {
     file: updateThread(file, op.threadId, (t) => ({ ...t, messages: [...t.messages, message] })),
