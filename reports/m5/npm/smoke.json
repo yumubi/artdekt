@@ -1,35 +1,36 @@
 {
-  "cleanEnv": false,
-  "command": "/tmp/artdekt-m5-prefix.RkE6/bin/artdekt <fixture> --no-open",
-  "finishedAt": "2026-11-28T06:44:54.372Z",
+  "cleanEnv": true,
+  "command": "/tmp/artdekt-m5-prefix.6cZK/bin/artdekt <fixture> --no-open",
+  "finishedAt": "2026-11-28T07:19:33.651Z",
+  "home": "/var/folders/sp/dv8l_0zd5nxbc05307m94xmw0000gn/T/artdekt-m4-PiiPOb/user",
   "links": {
-    "html/tuner": "http://localhost:49567/html/oeEaaptehNCVl3yk7akXI",
-    "document/plan": "http://localhost:49567/document/8nw7JApgFgT6sF8UcfBUf",
-    "artboard/nav": "http://localhost:49567/artboard/gt3YaJHOq2FWsHcmVXMOg",
-    "slides/talk": "http://localhost:49567/slides/iwhl7minRIHsiXRwfm5vL"
+    "html/tuner": "http://localhost:50059/html/NNiV5Z9woageCeLpxbT4b",
+    "document/plan": "http://localhost:50059/document/XSOvJe6YUlgynvfutc6om",
+    "artboard/nav": "http://localhost:50059/artboard/iUBhKAabUCXt9gRm7ppfZ",
+    "slides/talk": "http://localhost:50059/slides/wS3GuHJbYVe1YsEC8XwHk"
   },
   "notes": [
     "A page route for a missing artifact also answers 200; page status alone proves the viewer is served, not that an artifact opens."
   ],
   "passed": true,
-  "startedAt": "2026-11-28T06:44:52.519Z",
+  "startedAt": "2026-11-28T07:19:31.869Z",
   "steps": [
     {
       "name": "foreground start prints the viewer URL",
       "ok": true,
-      "printed": "http://localhost:49567/"
+      "printed": "http://localhost:50059/"
     },
     {
       "name": "viewer home answers HTTP 200",
       "ok": true,
-      "url": "http://localhost:49567/",
+      "url": "http://localhost:50059/",
       "status": 200,
       "type": "text/html; charset=utf-8"
     },
     {
       "name": "html/tuner page answers HTTP 200 on the same server",
       "ok": true,
-      "link": "http://localhost:49567/html/oeEaaptehNCVl3yk7akXI",
+      "link": "http://localhost:50059/html/NNiV5Z9woageCeLpxbT4b",
       "reused": true,
       "status": 200
     },
@@ -42,7 +43,7 @@
     {
       "name": "document/plan page answers HTTP 200 on the same server",
       "ok": true,
-      "link": "http://localhost:49567/document/8nw7JApgFgT6sF8UcfBUf",
+      "link": "http://localhost:50059/document/XSOvJe6YUlgynvfutc6om",
       "reused": true,
       "status": 200
     },
@@ -55,7 +56,7 @@
     {
       "name": "artboard/nav page answers HTTP 200 on the same server",
       "ok": true,
-      "link": "http://localhost:49567/artboard/gt3YaJHOq2FWsHcmVXMOg",
+      "link": "http://localhost:50059/artboard/iUBhKAabUCXt9gRm7ppfZ",
       "reused": true,
       "status": 200
     },
@@ -68,7 +69,7 @@
     {
       "name": "slides/talk page answers HTTP 200 on the same server",
       "ok": true,
-      "link": "http://localhost:49567/slides/iwhl7minRIHsiXRwfm5vL",
+      "link": "http://localhost:50059/slides/wS3GuHJbYVe1YsEC8XwHk",
       "reused": true,
       "status": 200
     },
@@ -96,14 +97,14 @@
     {
       "name": "document state API answers HTTP 200",
       "ok": true,
-      "url": "http://localhost:49567/api/document/plan/state",
+      "url": "http://localhost:50059/api/document/plan/state",
       "status": 200,
       "type": "application/json; charset=utf-8"
     },
     {
       "name": "a missing document state answers 404 (negative control)",
       "ok": true,
-      "url": "http://localhost:49567/api/document/doesNotExist123/state",
+      "url": "http://localhost:50059/api/document/doesNotExist123/state",
       "status": 404,
       "type": "application/json; charset=utf-8"
     },
@@ -122,7 +123,8 @@
   "version": {
     "type": "cli-version",
     "version": "0.18.23",
-    "sha": "18da85a4a18238224ecc7d5b0105618fcfa70673",
+    "sha": "5e10bdcfe85609855803bdbe322b6609af93ee8e",
     "state": "clean"
-  }
+  },
+  "withNode": true
 }
