@@ -1,5 +1,7 @@
 # 统一版本与可验证发布
 
+> 以下为上游 anjian 项目的发版流程记录，仅作来源追溯。artdekt 的发布类 workflow 已停用（决策 8-3），没有 GitHub Release、签名或公证；安装包从源码自己打，见 [install.md](install.md)。
+
 Changesets 只计算私有根包 `artdekt` 的版本。应用、CLI、内置 Skill 所属 CLI 和 `.version-bump.json` 中的插件清单同步同一版本；三个独立锁文件保留。根与应用始终 `private: true`，流程不执行 npm publish。
 
 ## 提交变更与发布 PR

@@ -6,7 +6,7 @@
 
 Artboards · Documents · HTML Previews · Whiteboards · Slide Decks · Storyboards · Local-first & Self-hosted
 
-[Documentation](https://anjian.cosine.ren/en/) · [中文 README](README.md)
+[Documentation](website/content/docs/index.en.mdx) · [中文 README](README.md)
 
 </div>
 
@@ -58,7 +58,7 @@ export ARTDEKT_BOARD_ORIGIN=https://preview.example.net
 docker compose up --build -d
 ```
 
-See the [Self-Hosting guide](https://anjian.cosine.ren/en/docs/self-hosting) for reverse proxy, Dokploy, and GitHub sign-in setup.
+See the [Self-Hosting guide](website/content/docs/self-hosting.en.mdx) for reverse proxy, Dokploy, and GitHub sign-in setup.
 
 ### 3. Pair local CLI & Agent
 
@@ -73,7 +73,7 @@ artdekt link
 artdekt push --artifact html/hello
 ```
 
-See [Connect an Agent](https://anjian.cosine.ren/en/docs/agent) and [Devices & CLI](https://anjian.cosine.ren/en/docs/remote-cli) for full instructions.
+See [Connect an Agent](website/content/docs/agent.en.mdx) and [Devices & CLI](website/content/docs/remote-cli.en.mdx) for full instructions.
 
 ---
 

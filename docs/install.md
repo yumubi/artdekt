@@ -143,7 +143,7 @@ artdekt comment list --artifact document/plan --session "pi:$PI_SESSION_ID" --js
 
 ## GitHub Copilot CLI
 
-从Artdekt源码将完整的 `skills/artifacts/` 安装到作品项目的 `.github/skills/artifacts/`，用 `copilot skill list` 核对加载。运行入口、预览和手动回读见[文档站 Copilot 指南](https://anjian.cosine.ren/zh/docs/agent/#github-copilot-cli)。
+从Artdekt源码将完整的 `skills/artifacts/` 安装到作品项目的 `.github/skills/artifacts/`，用 `copilot skill list` 核对加载。运行入口、预览和手动回读见[文档站 Copilot 指南](../website/content/docs/agent.mdx)。
 
 ## Antigravity CLI
 

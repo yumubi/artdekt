@@ -1,18 +1,20 @@
-# Artdekt与 Ryugi 能力对照
+# 案间与 Ryugi 能力对照
 
-2026-11-24 核对 Ryugi 正式版 `v1.108.7`（`3bdef4c`）。Artdekt以 `0.4.0`（`04d711a`）为实施起点。下表区分正式版与已合入的能力。[Artdekt正式版](https://github.com/yusixian/anjian/releases) · [Ryugi 正式版](https://github.com/Innei/ryugi/releases/tag/v1.108.7) · [总追踪 #55](https://github.com/yusixian/anjian/issues/55) · [提交及授权记录](../UPSTREAM.md)
+> 以下为上游 anjian（案间）项目与 Ryugi 的能力对照记录，仅作来源追溯。文中的"案间"、版本号、issue 和 PR 都属于 anjian，不是 artdekt 的；artdekt 的进度见 [ENGINEERING-SOURCE-STATUS.md](ENGINEERING-SOURCE-STATUS.md)。
+
+2026-11-24 核对 Ryugi 正式版 `v1.108.7`（`3bdef4c`）。案间以 `0.4.0`（`04d711a`）为实施起点。下表区分正式版与已合入的能力。[案间正式版](https://github.com/yusixian/anjian/releases) · [Ryugi 正式版](https://github.com/Innei/ryugi/releases/tag/v1.108.7) · [总追踪 #55](https://github.com/yusixian/anjian/issues/55) · [提交及授权记录](../UPSTREAM.md)
 
 ## 已有能力与证据
 
-| 用户或 Agent 的任务                                        | Artdekt现有入口和证据                                                                                                                                                                                    |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 用本机源码预览文档、画板和 HTML，读取内置 CLI 指南         | [启动、停止、重启集成测试](../artifacts/test/cli-start-stop.test.ts) · [内置 Skill 指南](../skills/artifacts/SKILL.md)                                                                                |
-| 从自建 Hub 拉取作品、修改并上传，同时保护网页端的新改动    | [远程 API 和冲突保护测试](../artifacts/test/remote-api.test.ts) · [远程传输测试](../artifacts/test/remote-transfer.test.ts)                                                                           |
-| 联机编辑文档、回看历史、按段落批注                         | [文档历史](../artifacts/test/document-history.test.ts) · [块批注](../artifacts/test/block-comments.test.tsx)                                                                                          |
-| 在画板里选方案并提交，按证据验收                           | [画板问题](../artifacts/test/artboard-questions.test.ts) · [验收与证据变化](../artifacts/test/verdicts.test.ts)                                                                                       |
-| 把批注或选择轮次交给指定 Agent，回读修订和回复，再人工验收 | [真实 Hub 和 CLI 测试](../artifacts/test/feedback-api.test.ts) · [真实 Lody 和浏览器证据](upstream-history/DELIVERY_GOAL.md#ryugi-v1991-同步验收2026-11-22) · [Artdekt #37](https://github.com/yusixian/anjian/issues/37) |
-| 公开分享一个只读作品并撤销访问                             | [公开分享测试](../artifacts/test/public-share.test.ts)                                                                                                                                                |
-| 通过Artdekt发布记录查看中英文更新说明                         | [双语 Changesets](versioned-releases.md) · [已生成版本说明](../CHANGELOG.md)                                                                                                                          |
+| 用户或 Agent 的任务                                        | 案间现有入口和证据                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 用本机源码预览文档、画板和 HTML，读取内置 CLI 指南         | [启动、停止、重启集成测试](../artifacts/test/cli-start-stop.test.ts) · [内置 Skill 指南](../skills/artifacts/SKILL.md)                                                                                                 |
+| 从自建 Hub 拉取作品、修改并上传，同时保护网页端的新改动    | [远程 API 和冲突保护测试](../artifacts/test/remote-api.test.ts) · [远程传输测试](../artifacts/test/remote-transfer.test.ts)                                                                                            |
+| 联机编辑文档、回看历史、按段落批注                         | [文档历史](../artifacts/test/document-history.test.ts) · [块批注](../artifacts/test/block-comments.test.tsx)                                                                                                           |
+| 在画板里选方案并提交，按证据验收                           | [画板问题](../artifacts/test/artboard-questions.test.ts) · [验收与证据变化](../artifacts/test/verdicts.test.ts)                                                                                                        |
+| 把批注或选择轮次交给指定 Agent，回读修订和回复，再人工验收 | [真实 Hub 和 CLI 测试](../artifacts/test/feedback-api.test.ts) · [真实 Lody 和浏览器证据](upstream-history/DELIVERY_GOAL.md#ryugi-v1991-同步验收2026-11-22) · [案间 #37](https://github.com/yusixian/anjian/issues/37) |
+| 公开分享一个只读作品并撤销访问                             | [公开分享测试](../artifacts/test/public-share.test.ts)                                                                                                                                                                 |
+| 通过案间发布记录查看中英文更新说明                         | [双语 Changesets](versioned-releases.md) · [已生成版本说明](../CHANGELOG.md)                                                                                                                                           |
 
 ## v0.5.0 已交付能力
 
@@ -35,7 +37,7 @@
 
 ## v0.6.0 本地反馈
 
-[Artdekt #86](https://github.com/yusixian/anjian/issues/86) 跟踪本地 Agent 唤醒中的提交摘要。画板部分见 [#90](https://github.com/yusixian/anjian/pull/90)，本地问答在同一文档存在多个会话时可选择接收者，支持 Codex、Pi 和 Antigravity，并沿用同一题的提交与撤回规则。Chrome 实测桌面撤回、390 px 重载保留草稿及 Pi 双会话隔离。长答案回退见 [#93](https://github.com/yusixian/anjian/pull/93)。入口见[中英文 Agent 指南](../website/content/docs/agent.mdx)。
+[案间 #86](https://github.com/yusixian/anjian/issues/86) 跟踪本地 Agent 唤醒中的提交摘要。画板部分见 [#90](https://github.com/yusixian/anjian/pull/90)，本地问答在同一文档存在多个会话时可选择接收者，支持 Codex、Pi 和 Antigravity，并沿用同一题的提交与撤回规则。Chrome 实测桌面撤回、390 px 重载保留草稿及 Pi 双会话隔离。长答案回退见 [#93](https://github.com/yusixian/anjian/pull/93)。入口见[中英文 Agent 指南](../website/content/docs/agent.mdx)。
 
 ## v0.7.0 验收报告
 
@@ -43,7 +45,7 @@
 
 ## v0.7.1 至 v0.7.3 评审和预览修复
 
-| 用户或 Agent 的任务                                        | Artdekt入口和验证证据                                                                                                                                                                                                                                                                                                                         |
+| 用户或 Agent 的任务                                        | 案间入口和验证证据                                                                                                                                                                                                                                                                                                                         |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 从最新消息开始阅读白板或幻灯片的长讨论，向上查看历史       | 白板「评论」和幻灯片「本页批注」的卡片可以独立滚动。桌面及 390 px Chrome 核对初始位置、键盘和刷新。[验收 PR #101](https://github.com/yusixian/anjian/pull/101) · [v0.7.1 更新说明](https://anjian.cosine.ren/zh/docs/updates/#071)                                                                                                         |
 | 在 Hub 运行时切换或合并 Git 分支，核对并恢复带入的人工批注 | 在原文档、画板、白板、幻灯片或分镜点「恢复批注」，预览并确认合并，也可导入原作品的备份。五类作品的隔离 Hub、Git、CLI 和 Chrome 验收见 [PR #103](https://github.com/yusixian/anjian/pull/103)。[上手指南](https://anjian.cosine.ren/zh/docs/review-workflows/#恢复批注) · [v0.7.2 更新说明](https://anjian.cosine.ren/zh/docs/updates/#072) |
@@ -51,7 +53,7 @@
 
 ## v0.7.4 至 v0.9.0 画板评审
 
-| 用户或 Agent 的任务                                     | Artdekt入口和验证证据                                                                                                                                                                                                      |
+| 用户或 Agent 的任务                                     | 案间入口和验证证据                                                                                                                                                                                                      |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 从文档查看画板选择组已提交的方案                        | 选择组引用卡片显示提交结果，撤回后清除，可跳回原选择组。[Hub 与 Chrome 验收 #111](https://github.com/yusixian/anjian/pull/111) · [v0.7.4 更新说明](https://anjian.cosine.ren/zh/docs/updates/#074)                      |
 | 在同一画板用动作或条件串起多个界面                      | Agent 可用 `canvas.json` 的 `connections` 连接卡片。Chrome 核对跨页隔离、移动、平移和缩放。[验收 #115](https://github.com/yusixian/anjian/pull/115) · [v0.8.0 更新说明](https://anjian.cosine.ren/zh/docs/updates/#080) |
@@ -71,11 +73,11 @@
 
 ## v0.11.2 进程识别
 
-macOS 活动监视器实测显示Artdekt Hub 和反馈监听器的名字、版本。Linux 保留 Hub 的实例参数，Node 22 容器验证启动、复用、异常恢复和手动停止。[验收 #133](https://github.com/yusixian/anjian/pull/133) · [中文说明](https://anjian.cosine.ren/zh/docs/updates/#0112) · [English notes](https://anjian.cosine.ren/en/docs/updates/#0112)
+macOS 活动监视器实测显示案间 Hub 和反馈监听器的名字、版本。Linux 保留 Hub 的实例参数，Node 22 容器验证启动、复用、异常恢复和手动停止。[验收 #133](https://github.com/yusixian/anjian/pull/133) · [中文说明](https://anjian.cosine.ren/zh/docs/updates/#0112) · [English notes](https://anjian.cosine.ren/en/docs/updates/#0112)
 
 ## GitHub Copilot CLI 作品批注
 
-Ryugi 官网列出 Copilot CLI 兼容。Artdekt以官方 Copilot CLI 1.0.114 和本地 OpenAI 兼容模型替身验收了项目级 Skill 加载、创建Artdekt文档与 CLI 校验、Chrome 提交批注及原会话恢复后主动回读。自动投递另作验证。[Artdekt #136](https://github.com/yusixian/anjian/issues/136) · [中文上手](../website/content/docs/agent.mdx#github-copilot-cli) · [English guide](../website/content/docs/agent.en.mdx#github-copilot-cli)
+Ryugi 官网列出 Copilot CLI 兼容。案间以官方 Copilot CLI 1.0.114 和本地 OpenAI 兼容模型替身验收了项目级 Skill 加载、创建案间文档与 CLI 校验、Chrome 提交批注及原会话恢复后主动回读。自动投递另作验证。[案间 #136](https://github.com/yusixian/anjian/issues/136) · [中文上手](../website/content/docs/agent.mdx#github-copilot-cli) · [English guide](../website/content/docs/agent.en.mdx#github-copilot-cli)
 
 ## v0.12.1 自定义宿主退订与 v0.13.0 Linux 用户服务
 
@@ -83,11 +85,11 @@ Ryugi 官网列出 Copilot CLI 兼容。Artdekt以官方 Copilot CLI 1.0.114 和
 
 ## v0.14.0 至 v0.18.0 评审、安装与反馈
 
-| 用户或 Agent 的任务                                                | Artdekt入口和验证证据                                                                                                                                                                                                                                                                 |
+| 用户或 Agent 的任务                                                | 案间入口和验证证据                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 在Artdekt查看或删除画板预览，并把位置交给 Agent                       | 桌面和窄屏验收已发布的预览、撤回和定位回传。[验收 #156](https://github.com/yusixian/anjian/pull/156) · [中文](https://anjian.cosine.ren/zh/docs/updates/#0140) · [English](https://anjian.cosine.ren/en/docs/updates/#0140)                                                        |
-| 在没有系统 Node 的 Linux 安装Artdekt，并在登录后维持 Hub              | Ubuntu x64 与原生 arm64 分别验证独立包、HTML 预览、systemd 用户服务启动、崩溃后重启和卸载。[正式版验收 #139](https://github.com/yusixian/anjian/issues/139) · [中文](https://anjian.cosine.ren/zh/docs/updates/#0150) · [English](https://anjian.cosine.ren/en/docs/updates/#0150) |
-| 从 ChatGPT 桌面应用的 Codex 接收定向作品批注，并判断钩子是否已授权 | 两个真实桌面会话接收各自同名文档的 Chrome 批注。用 v0.17.0 macOS arm64 发布包验证 `artdekt doctor codex --json` 的五种状态与配置只读性。[桌面验收 #150](https://github.com/yusixian/anjian/issues/150) · [中英文指南](../website/content/docs/review-workflows.mdx)                 |
+| 在案间查看或删除画板预览，并把位置交给 Agent                       | 桌面和窄屏验收已发布的预览、撤回和定位回传。[验收 #156](https://github.com/yusixian/anjian/pull/156) · [中文](https://anjian.cosine.ren/zh/docs/updates/#0140) · [English](https://anjian.cosine.ren/en/docs/updates/#0140)                                                        |
+| 在没有系统 Node 的 Linux 安装案间，并在登录后维持 Hub              | Ubuntu x64 与原生 arm64 分别验证独立包、HTML 预览、systemd 用户服务启动、崩溃后重启和卸载。[正式版验收 #139](https://github.com/yusixian/anjian/issues/139) · [中文](https://anjian.cosine.ren/zh/docs/updates/#0150) · [English](https://anjian.cosine.ren/en/docs/updates/#0150) |
+| 从 ChatGPT 桌面应用的 Codex 接收定向作品批注，并判断钩子是否已授权 | 两个真实桌面会话接收各自同名文档的 Chrome 批注。用 v0.17.0 macOS arm64 发布包验证 `artdekt doctor codex --json` 的五种状态与配置只读性。[桌面验收 #150](https://github.com/yusixian/anjian/issues/150) · [中英文指南](../website/content/docs/review-workflows.mdx)                |
 | 在本机报告页重跑登记过的检查并保留原始证据                         | Chrome 1280 和 390 像素视口验收通过与失败结果，原有证据保持可查看。运行依赖本机 Hub 的显式登记并单独保存历史。[合入与验证 #175](https://github.com/yusixian/anjian/pull/175)                                                                                                       |
 
 ## 自托管 HTTPS 浏览器验收
@@ -120,7 +122,7 @@ Ryugi 官网列出 Copilot CLI 兼容。Artdekt以官方 Copilot CLI 1.0.114 和
 
 ## 文档块引用
 
-在 `<ref type="document">` 中填写 `block`，按目标文档和顶层块的稳定标识跳转。同文档引用支持浏览器返回。跨文档时桌面用只读侧栏，窄屏用完整文档。目标块缺失时，Artdekt提示并打开有权查看的文档。公开分享仍需明确选择另行公开的目标快照。[实现与验收 #213](https://github.com/yusixian/anjian/issues/213) · [编写示例](../skills/artifacts/document.md)
+在 `<ref type="document">` 中填写 `block`，按目标文档和顶层块的稳定标识跳转。同文档引用支持浏览器返回。跨文档时桌面用只读侧栏，窄屏用完整文档。目标块缺失时，案间提示并打开有权查看的文档。公开分享仍需明确选择另行公开的目标快照。[实现与验收 #213](https://github.com/yusixian/anjian/issues/213) · [编写示例](../skills/artifacts/document.md)
 
 ## 分镜播放与旁白
 
@@ -164,12 +166,12 @@ v0.18.22 正式包用同一画板的两个样机验证了开关、分段选择�
 
 - macOS 双架构 CLI 发布包的 Developer ID 签名与公证。现有包已通过解压安装、启动测试与 SHA-256 校验。[签名与公证 #124](https://github.com/yusixian/anjian/issues/124)
 
-- 把反馈自动投递给已经运行的普通 Antigravity 交互会话。已验证由Artdekt启动的流式会话接收反馈、普通会话主动读取批注，以及 Pi 会话的投递和回执。普通 Antigravity 会话的外部投递仍待找到公开接口并完成两路会话隔离验证。[宿主证据和缺口 #52](https://github.com/yusixian/anjian/issues/52)
+- 把反馈自动投递给已经运行的普通 Antigravity 交互会话。已验证由案间启动的流式会话接收反馈、普通会话主动读取批注，以及 Pi 会话的投递和回执。普通 Antigravity 会话的外部投递仍待找到公开接口并完成两路会话隔离验证。[宿主证据和缺口 #52](https://github.com/yusixian/anjian/issues/52)
 
 ## 后续同步
 
 [Check Ryugi release](https://github.com/yusixian/anjian/actions/workflows/check-ryugi-release.yml) 每天核对 GitHub 的最新正式版与 `UPSTREAM.md` 的已审计版本，也可手动运行。版本有变化时，从运行摘要打开差异。
 
-查询 Ryugi 最新正式发行版并固定 tag 和提交。只审查上次记录之后的增量，结合公开文档核对行为。将相同任务映射到已有证据或 Issue。每次在来源记录写明新增范围及授权判断，更新对应能力的验收或 Issue，避免重复开单。Artdekt独有的中文默认、本地存储、成员权限、自托管、公开只读分享和 Lody 闭环进入相关改动的回归范围。每批用户可见改动通过中英 Changeset 进入Artdekt的发布说明。
+查询 Ryugi 最新正式发行版并固定 tag 和提交。只审查上次记录之后的增量，结合公开文档核对行为。将相同任务映射到已有证据或 Issue。每次在来源记录写明新增范围及授权判断，更新对应能力的验收或 Issue，避免重复开单。案间独有的中文默认、本地存储、成员权限、自托管、公开只读分享和 Lody 闭环进入相关改动的回归范围。每批用户可见改动通过中英 Changeset 进入案间的发布说明。
 
-应用源码在上游分叉后迁出。Artdekt保留 MIT 与 AGPL-3.0-only 授权结构，并单独核对拟移植材料。官方云、订阅和自动下载官方包属于上游产品边界。[上游授权说明](https://github.com/Innei/ryugi/blob/v1.101.1/LICENSE)
+应用源码在上游分叉后迁出。案间保留 MIT 与 AGPL-3.0-only 授权结构，并单独核对拟移植材料。官方云、订阅和自动下载官方包属于上游产品边界。[上游授权说明](https://github.com/Innei/ryugi/blob/v1.101.1/LICENSE)

@@ -6,7 +6,7 @@
 
 画板 · 文档 · HTML 预览 · 白板 · 幻灯片 · 分镜 · 本机运行与自托管
 
-[在线文档](https://anjian.cosine.ren) · [English README](README.en.md)
+[使用文档](website/content/docs/index.mdx) · [English README](README.en.md)
 
 </div>
 
@@ -73,13 +73,13 @@ artdekt link
 artdekt push --artifact html/hello
 ```
 
-更多用法见 [远程 CLI](docs/remote-cli.md) 和 [在线 Agent 接入指南](https://anjian.cosine.ren/zh/docs/agent)。
+更多用法见 [远程 CLI](docs/remote-cli.md) 和 [Agent 接入指南](website/content/docs/agent.mdx)。
 
 ---
 
 ## 文档导航
 
-- [在线使用文档（中英双语）](https://anjian.cosine.ren)
+- [使用文档（中英双语，源码在 `website/content/docs/`，自托管实例在 `/docs` 提供）](website/content/docs/index.mdx)
 - [源码构建与安装说明](docs/install.md)
 - [Docker / Dokploy 自托管](docs/self-hosting.md)
 - [HTTPS 远程 CLI 与设备配对](docs/remote-cli.md)

@@ -7,7 +7,7 @@
 先按 [源码安装](install.md) 构建 CLI。下文的 `artdekt` 对应本仓库 `artifacts/bin/artdekt.cjs`；未安装到 PATH 时，可用 `node /你的路径/artifacts/dist/cli.cjs` 替代。
 
 ```bash
-artdekt login https://anjian.cosine.ren --name "我的电脑"
+artdekt login https://artdekt.example.com --name "我的电脑"
 ```
 
 CLI 打开浏览器并显示配对码。没有登录时，先使用实例已配置的 GitHub 所有者登录或访问密钥登录；登录后会回到原配对页面。核对设备名称与配对码，勾选允许访问的项目，再点击「批准连接」。不要把完整访问链接或密钥发给他人。
@@ -68,7 +68,7 @@ artdekt watch --json
 ## 凭证与解绑
 
 ```bash
-artdekt logout https://anjian.cosine.ren
+artdekt logout https://artdekt.example.com
 artdekt unlink
 ```
 

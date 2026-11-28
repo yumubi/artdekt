@@ -39,3 +39,6 @@ verification/
 
 # Local install packages (docs/install.md)
 dist-packages/
+
+# Local black-box comparison copies of proprietary builds (AGENTS.md): never commit
+upstream/

@@ -1,5 +1,7 @@
 # The workflow
 
+> 以下内容继承自上游 Ryugi，仅作参考；其中指向 Innei/ryugi 的安装、仓库和 issue 链接不是 artdekt 的。
+
 Your agent doesn't jump into code. It asks what you're really trying to do, pulls a spec out of the conversation, and plays it back in chunks short enough to read.
 
 When seeing beats reading, it opens a local artifact: a document for architecture, reviews and proposals; an artboard to compare mockups across several dimensions; or one HTML page — a test bench with sliders, a focused design study — that updates live as the agent rewrites it. HTML artifacts can use a bundled Web Component kit (Lobe UI buttons, inputs, sliders, switches, cards) so a test bench looks like the product and keeps its settings across rewrites. Everything runs locally; no subscription.

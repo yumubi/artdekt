@@ -177,8 +177,9 @@ origin also needs to be reachable. For an HTTPS deployment, follow the repositor
 self-hosting instructions and [remote.md](remote.md). Verify a successful push and
 readback separately from merely opening the page; event output is not Agent wakeup.
 
-Do not suggest Cloud login, `publish`, `get`, `config --auto-publish`, or subscription
-upgrades: those commands are not part of Artdekt. If a user supplies an old Ryugi Cloud
+Do not suggest Cloud login, `publish`, reading a Cloud link with `get`,
+`config --auto-publish`, or subscription upgrades: Artdekt has no Cloud. Its own
+`get` lists and reads local artifacts only. If a user supplies an old Ryugi Cloud
 link, explain that importing it requires an exported local artifact; do not ask for
 their official Cloud credentials.
 

@@ -1,5 +1,7 @@
 # Ryugi for OpenCode
 
+> 以下为上游 Ryugi 的安装指南原文，仅作来源追溯，其中的仓库地址和 issue 区都不是 artdekt 的。artdekt 的安装见 [install.md](install.md)。
+
 Complete guide for using Ryugi with [OpenCode.ai](https://opencode.ai).
 
 ## Installation

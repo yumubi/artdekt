@@ -1,5 +1,7 @@
 # Porting Ryugi to a New Harness
 
+> 以下内容继承自上游 Ryugi，仅作参考；其中指向 Innei/ryugi 的安装、仓库和 issue 链接不是 artdekt 的。
+
 This guide explains how to add support for a new harness — an IDE, CLI, or
 agent runner that isn't Claude Code — so that Ryugi skills auto-trigger
 there the same way they do natively.
