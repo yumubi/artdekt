@@ -1,27 +1,29 @@
-# ryugi-artifacts
+# artdekt-artifacts
 
-Server, viewer and CLI for [Ryugi](https://github.com/Innei/ryugi)'s artifacts:
-artboards, documents and HTML pages that a coding agent writes into a project
-and you open in the browser.
+Server, viewer and CLI for Artdekt, a local-first artifact workbench for
+learning and verification work: artboards, documents, HTML pages, whiteboards
+and slides that a coding agent writes into a project and you open in the
+browser.
 
 ```bash
-npx ryugi-artifacts         # open the library of the current project
-npx ryugi-artifacts monitor # list running project servers
+artdekt # open the library of the current project
+artdekt start --project-dir /path/to/project --artifact document/plan --no-open
+artdekt --help # every command, and `artdekt <command> --help`
 ```
 
-The server reads `.ryugi/artifacts/` in the selected project. Ryugi's skills
-start it for you; this package also runs standalone. Node.js is required.
-
-Full command reference: [docs/artifacts-cli.md](https://github.com/Innei/ryugi/blob/main/docs/artifacts-cli.md).
-Project overview and install: [Innei/ryugi](https://github.com/Innei/ryugi).
+The server reads `.artdekt/artifacts/` in the selected project. The Artdekt
+skills start it for you; this package also runs standalone. Node.js is
+required. Installation and packaging: `docs/install.md` in the Artdekt source.
 
 ## License
 
 AGPL-3.0-only — see [LICENSE](LICENSE). The corresponding source for this
-package is the `artifacts/` directory of
-[github.com/Innei/ryugi](https://github.com/Innei/ryugi/tree/main/artifacts);
-every release is tagged `v<version>`.
+package is the `artifacts/` directory of the Artdekt source at the commit that
+`artdekt version` prints. Artdekt has no public repository yet: whoever passes
+this package on must offer that source with it. Running a modified version as
+a network service means offering its source to that service's users
+(AGPL section 13).
 
-Ryugi's skills and harness integrations are MIT; the artifacts application is
-AGPL-3.0-only. Running a modified version as a network service means offering
-its source to that service's users (AGPL section 13).
+The application derives from earlier AGPL-3.0 work; `UPSTREAM.md` in the
+Artdekt source records that lineage. Artdekt is not affiliated with those
+projects.

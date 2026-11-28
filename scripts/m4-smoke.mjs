@@ -24,7 +24,9 @@ const out = path.resolve(repo, option('--out') ?? 'reports/m4');
 // Either `node dist/cli.cjs …` or the installed launcher itself.
 const entry = launcher ? [launcher, []] : [process.execPath, [cli]];
 
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-m4-'));
+// The resolved temp path: on macOS os.tmpdir() sits under the /var symlink, which the CLI's
+// client-state guard refuses as an ancestor, unlike a normal home directory such as /Users/<name>.
+const scratch = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'artdekt-m4-'));
 const project = path.join(scratch, 'fixture');
 const bin = path.join(scratch, 'bin');
 if (cleanEnv) {
