@@ -309,6 +309,40 @@ test('a Claude Code session hears only comments on artifacts it opened through t
   );
 });
 
+test('check, changes and comment replies subscribe the calling session to their artifact', (t) => {
+  const f = fixture(t);
+  const { run, runtime } = launcher(t);
+  const session = randomUUID();
+  run(f.project, session, 'check', '--artifact', 'artboard/nav');
+  run(f.project, session, 'changes', '--artifact', 'document/plan', '--versions');
+  run(
+    f.project,
+    session,
+    'comment',
+    'reply',
+    '--artifact',
+    'whiteboard/flow',
+    '--thread',
+    't1',
+    '--text',
+    'ok',
+  );
+  const { subscriptionSources } = require('../../skills/artifacts/app/comment-subscriptions.cjs');
+  const previous = process.env.ARTDEKT_RUNTIME_DIR;
+  process.env.ARTDEKT_RUNTIME_DIR = runtime;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ARTDEKT_RUNTIME_DIR;
+    else process.env.ARTDEKT_RUNTIME_DIR = previous;
+  });
+  const sources = subscriptionSources(f.project, 'claude', session);
+  assert.deepEqual([...sources.get(f.project)].sort(), [
+    'artboard/nav',
+    'document/plan',
+    'whiteboard/flow',
+  ]);
+  assert.deepEqual([...subscriptionSources(f.project, 'claude', randomUUID()).get(f.project)], []);
+});
+
 test('Claude receives feedback from a separately opened project in the same session', async (t) => {
   const local = fixture(t);
   const external = fixture(t);
