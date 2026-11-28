@@ -69,12 +69,12 @@ flowchart LR
 
 **是什么问题**：是指同一个幻灯片作品在两边用的是两种完全不同的文件。
 
-| | 1.111.4 | artdekt |
-| --- | --- | --- |
-| 文件 | `slides/<id>/index.html` | `slides/<id>/deck.json` |
-| 结构 | `<div class="reveal"><div class="slides">` 里每页一个带 `id` 的 `<section>`，1280×720 画布 | `slides` 数组，每页 `id/title/body/notes` 纯文本 |
-| 服务端补充能力（README 所述） | reveal.js 引擎、代码高亮与分步、Magic Move、Mermaid、KaTeX | 无（纯文本） |
-| 查看器 | 单页/网格切换、导出、演讲者模式、胶片条 | 可编辑、Agent 反馈、分享、放映 |
+|                               | 1.111.4                                                                                    | artdekt                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| 文件                          | `slides/<id>/index.html`                                                                   | `slides/<id>/deck.json`                          |
+| 结构                          | `<div class="reveal"><div class="slides">` 里每页一个带 `id` 的 `<section>`，1280×720 画布 | `slides` 数组，每页 `id/title/body/notes` 纯文本 |
+| 服务端补充能力（README 所述） | reveal.js 引擎、代码高亮与分步、Magic Move、Mermaid、KaTeX                                 | 无（纯文本）                                     |
+| 查看器                        | 单页/网格切换、导出、演讲者模式、胶片条                                                    | 可编辑、Agent 反馈、分享、放映                   |
 
 实测现象：
 
@@ -85,14 +85,25 @@ flowchart LR
 
 ```html
 <!-- 1.111.4：.ryugi/artifacts/slides/deck/index.html -->
-<div class="reveal"><div class="slides">
-  <section id="opening"><h1>Launch briefing</h1><p>What ships this week</p></section>
-</div></div>
+<div class="reveal">
+  <div class="slides">
+    <section id="opening">
+      <h1>Launch briefing</h1>
+      <p>What ships this week</p>
+    </section>
+  </div>
+</div>
 ```
 
 ```json
 // artdekt：.artdekt/artifacts/slides/deck/deck.json
-{"slides":[{"id":"opening","title":"Launch briefing","body":"What ships this week","notes":""}],"title":"Launch briefing","version":1}
+{
+  "slides": [
+    { "id": "opening", "title": "Launch briefing", "body": "What ships this week", "notes": "" }
+  ],
+  "title": "Launch briefing",
+  "version": 1
+}
 ```
 
 **怎么做（M3 建议步骤）**：
@@ -110,13 +121,13 @@ flowchart LR
 
 实测 `check --json --artifact html/hello` 的字段（值为本次实测）：
 
-| 1.111.4 | artdekt |
-| --- | --- |
-| `schema: "ryugi.cli/v1"`，也就是输出格式的版本号 | 无 |
-| `command: "check"`、`outcome: "success"` | `type: "checked"` |
+| 1.111.4                                                                                   | artdekt                 |
+| ----------------------------------------------------------------------------------------- | ----------------------- |
+| `schema: "ryugi.cli/v1"`，也就是输出格式的版本号                                          | 无                      |
+| `command: "check"`、`outcome: "success"`                                                  | `type: "checked"`       |
 | `data.status / data.static / data.runtime: "clean"`，也就是总体、静态、运行时三项检查结论 | 无，只有 `warnings: []` |
-| `data.issues[]`、`data.pending[]`、`data.evidence{...}`、`data.file` | 无 |
-| `next[]`：建议的下一条命令（`argv` + `label`） | 无 |
+| `data.issues[]`、`data.pending[]`、`data.evidence{...}`、`data.file`                      | 无                      |
+| `next[]`：建议的下一条命令（`argv` + `label`）                                            | 无                      |
 
 另外，1.111.4 所有命令共有 5 个全局选项，artdekt 都没有：`--format <brief|table|json|jsonl|raw>`、`--fields`、`--quiet`、`--detail`、`--verbose`。
 
@@ -134,16 +145,16 @@ flowchart LR
 
 需要评估的本地能力：
 
-| 命令 | 作用（据 help 一句话说明） | 相关发布说明 |
-| --- | --- | --- |
-| `write-document` | 以调用方 Agent 的身份保存文档修订 | v1.111.3"Writes bound to the caller" |
-| `scene` | 读白板：渲染图和结构摘要 | — |
-| `get` | 列出本地作品、读源文件 | — |
-| `icons` | 按描述查 Lucide 图标名 | anjian 已有离线图标检索 #250，需对照 |
-| `report` | 在本机运行数据报告的数据源 | anjian #249 在对照 |
-| `storyboard` | 分镜配音、导出、登记剪辑 | — |
-| `preview` | 管理本地开发服务器预览及其评论 | — |
-| `modules` | 列出项目业务模块，或设置作品所属模块 | — |
+| 命令             | 作用（据 help 一句话说明）           | 相关发布说明                         |
+| ---------------- | ------------------------------------ | ------------------------------------ |
+| `write-document` | 以调用方 Agent 的身份保存文档修订    | v1.111.3"Writes bound to the caller" |
+| `scene`          | 读白板：渲染图和结构摘要             | —                                    |
+| `get`            | 列出本地作品、读源文件               | —                                    |
+| `icons`          | 按描述查 Lucide 图标名               | anjian 已有离线图标检索 #250，需对照 |
+| `report`         | 在本机运行数据报告的数据源           | anjian #249 在对照                   |
+| `storyboard`     | 分镜配音、导出、登记剪辑             | —                                    |
+| `preview`        | 管理本地开发服务器预览及其评论       | —                                    |
+| `modules`        | 列出项目业务模块，或设置作品所属模块 | —                                    |
 
 按产品边界不补的：`publish`、`config`（自动发布到官方云）、`update`、`install`、`uninstall`、`dev`、`hook`、`daemon`（官方分发与手机端会话控制）。`pull` 名字相同但语义不同：1.111.4 是从官方云拉取，artdekt 是从自建 Hub 拉取，保持 artdekt 语义。
 
@@ -153,14 +164,14 @@ flowchart LR
 
 全局选项见 P0-2，下表只列命令自己的选项。
 
-| 命令 | 只在 1.111.4 | 只在 artdekt |
-| --- | --- | --- |
-| `start` | — | `--exclusive` |
-| `check` | `--page` | — |
+| 命令      | 只在 1.111.4                                                                                                                                                                              | 只在 artdekt                         |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `start`   | —                                                                                                                                                                                         | `--exclusive`                        |
+| `check`   | `--page`                                                                                                                                                                                  | —                                    |
 | `comment` | `--ask --at --choice --choice-state --claim --cursor --cut --edge --element --gap --kind --limit --line --node --point --receipt --row --section --sections --shot --status --waiting-on` | `--clip --elements --peek --session` |
-| `changes` | `--all --cursor --limit --receipt --save --snapshot` | `--from --to --versions` |
-| `pull` | `--as --dry-run --force --project` | `--backup-local` |
-| `doctor` | `--install-dir` | `--codex-bin` |
+| `changes` | `--all --cursor --limit --receipt --save --snapshot`                                                                                                                                      | `--from --to --versions`             |
+| `pull`    | `--as --dry-run --force --project`                                                                                                                                                        | `--backup-local`                     |
+| `doctor`  | `--install-dir`                                                                                                                                                                           | `--codex-bin`                        |
 
 `comment` 差距最大。1.111.4 多出的选项指向这几类能力：按位置评论（`--at/--point/--line/--row/--node/--edge`）、认领与回执（`--claim/--receipt/--waiting-on`）、分页（`--cursor/--limit`）、在评论里提问和选项（`--ask/--choice`）。M3 需要逐个对照 help 说明确认语义，再决定补哪些。
 
@@ -168,11 +179,11 @@ flowchart LR
 
 页面实际发出的请求里，接口层面的差异：
 
-| 页面 | 只在 1.111.4 | 只在 artdekt |
-| --- | --- | --- |
-| 首页 | `/api/cloud/status` | `/api/browser-session`、`/api/account`、`/api/hub/trash` |
-| HTML 作品页 | `/api/cloud/status` | `/api/browser-session`、`/api/hub/codex-tasks` |
-| 幻灯片页 | `/api/artifacts/slides/<id>`、`/api/slides/<id>/state` | `/api/slides/<id>` |
+| 页面        | 只在 1.111.4                                           | 只在 artdekt                                             |
+| ----------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| 首页        | `/api/cloud/status`                                    | `/api/browser-session`、`/api/account`、`/api/hub/trash` |
+| HTML 作品页 | `/api/cloud/status`                                    | `/api/browser-session`、`/api/hub/codex-tasks`           |
+| 幻灯片页    | `/api/artifacts/slides/<id>`、`/api/slides/<id>/state` | `/api/slides/<id>`                                       |
 
 `/api/status` 字段差异：1.111.4 多 `relay.connected/relay.announced/live.relay`（也就是手机端中继的连接状态）和 `latest`（更新检查）；artdekt 多 `build.*`、`deployment`、`authenticationRequired`（自建部署信息）。两边各自服务自己的功能，不需要对齐。
 
@@ -186,34 +197,34 @@ flowchart LR
 
 来源：公开发布说明 `Innei/artideck` 的 v1.111.0、v1.111.1、v1.111.3、v1.111.4（没有 v1.111.2）。"artdekt 现状"一列只写已确认的事实，没核实的写"待核实"。
 
-| 版本 | 条目 | artdekt 现状 | M3 处理 |
-| --- | --- | --- | --- |
-| 1.111.0 | `update` 不在开发链接机器上自更新 | 无此命令 | 不做（产品边界） |
-| 1.111.0 | macOS 上 hub 以 Ryugi.app 运行 | 无独立 hub 二进制 | 不做 |
-| 1.111.0 | 画板选案轮次先写入、再推评论，确保送达 | anjian 有队列逐轮隔离回归，写入顺序仍在复查（UPSTREAM.md） | 核实 + 补用例 |
-| 1.111.0 | 文档里双击改 Mermaid 标签、放大视图编辑源码 | 已能渲染、放大、复制源码；编辑在 #246 跟踪 | 实现编辑 |
-| 1.111.0 | 评论/标注/测量框随画布同帧移动 | #247 跟踪 | 核实 |
-| 1.111.0 | 单行标签不再裁掉下行笔画 | #247 跟踪 | 核实 |
-| 1.111.1 | 开发链接 hub 固定位置运行，保留 macOS 权限 | 不适用 | 不做 |
-| 1.111.1 | 打不开的文档返回 503，不再返回 404；检查不再误报干净；空文档读取不清空所有块 | 待核实 | 核实 + 补用例 |
-| 1.111.3 | 新画板第一次提交能送达 Agent | 待核实 | 核实 + 补用例 |
-| 1.111.3 | 已回答的评论不再推给新会话或其他 Agent，待推送的在回答后撤回 | 待核实 | 核实 + 补用例 |
-| 1.111.3 | 作品记录 Agent 真名（OMP 不再记成 Pi），Pi 与 DeepSeek Harness 有独立图标 | 待核实 | 核实 |
-| 1.111.3 | 文档每次编辑和评论记录各自作者 | 待核实 | 核实 |
-| 1.111.3 | 画板去掉状态点和末尾分隔线 | 待核实 | 核实 |
-| 1.111.3 | 已读标记默认清除，读完滚动后淡出 | 待核实 | 核实 |
-| 1.111.3 | 竖版分镜（9:16）按高度适配 | 待核实 | 核实 + 补用例 |
-| 1.111.3 | check/export/changes/评论回复都订阅调用方会话，恢复或交接的会话仍能收到评论 | 待核实 | 核实 + 补用例 |
-| 1.111.3 | 通知里直接内联 Agent 要执行的评论列表，宿主装不下时才退回摘要加一条运行命令 | 待核实 | 核实 |
-| 1.111.4 | macOS hub 直接启动 daemon，避开 Gatekeeper | 不适用 | 不做 |
-| 1.111.4 | 旧版本不替换正在运行的新版本 hub | artdekt 有"发行版 CLI 保留健康的源码 Hub"用例，规则是否相同待核实 | 核实 |
+| 版本    | 条目                                                                         | artdekt 现状                                                      | M3 处理          |
+| ------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------- |
+| 1.111.0 | `update` 不在开发链接机器上自更新                                            | 无此命令                                                          | 不做（产品边界） |
+| 1.111.0 | macOS 上 hub 以 Ryugi.app 运行                                               | 无独立 hub 二进制                                                 | 不做             |
+| 1.111.0 | 画板选案轮次先写入、再推评论，确保送达                                       | anjian 有队列逐轮隔离回归，写入顺序仍在复查（UPSTREAM.md）        | 核实 + 补用例    |
+| 1.111.0 | 文档里双击改 Mermaid 标签、放大视图编辑源码                                  | 已能渲染、放大、复制源码；编辑在 #246 跟踪                        | 实现编辑         |
+| 1.111.0 | 评论/标注/测量框随画布同帧移动                                               | #247 跟踪                                                         | 核实             |
+| 1.111.0 | 单行标签不再裁掉下行笔画                                                     | #247 跟踪                                                         | 核实             |
+| 1.111.1 | 开发链接 hub 固定位置运行，保留 macOS 权限                                   | 不适用                                                            | 不做             |
+| 1.111.1 | 打不开的文档返回 503，不再返回 404；检查不再误报干净；空文档读取不清空所有块 | 待核实                                                            | 核实 + 补用例    |
+| 1.111.3 | 新画板第一次提交能送达 Agent                                                 | 待核实                                                            | 核实 + 补用例    |
+| 1.111.3 | 已回答的评论不再推给新会话或其他 Agent，待推送的在回答后撤回                 | 待核实                                                            | 核实 + 补用例    |
+| 1.111.3 | 作品记录 Agent 真名（OMP 不再记成 Pi），Pi 与 DeepSeek Harness 有独立图标    | 待核实                                                            | 核实             |
+| 1.111.3 | 文档每次编辑和评论记录各自作者                                               | 待核实                                                            | 核实             |
+| 1.111.3 | 画板去掉状态点和末尾分隔线                                                   | 待核实                                                            | 核实             |
+| 1.111.3 | 已读标记默认清除，读完滚动后淡出                                             | 待核实                                                            | 核实             |
+| 1.111.3 | 竖版分镜（9:16）按高度适配                                                   | 待核实                                                            | 核实 + 补用例    |
+| 1.111.3 | check/export/changes/评论回复都订阅调用方会话，恢复或交接的会话仍能收到评论  | 待核实                                                            | 核实 + 补用例    |
+| 1.111.3 | 通知里直接内联 Agent 要执行的评论列表，宿主装不下时才退回摘要加一条运行命令  | 待核实                                                            | 核实             |
+| 1.111.4 | macOS hub 直接启动 daemon，避开 Gatekeeper                                   | 不适用                                                            | 不做             |
+| 1.111.4 | 旧版本不替换正在运行的新版本 hub                                             | artdekt 有"发行版 CLI 保留健康的源码 Hub"用例，规则是否相同待核实 | 核实             |
 
 ## 四、两边一致、不需要动的部分
 
 - HTML 作品：同一份 `index.html` 两边渲染结果一致。
 - 作品列表：`/api/artifacts`、`/api/hub/artifacts` 的 JSON 字段路径和类型完全一致（分别 9 个、15 个字段路径）。
 - `/`、`/api/status`、`/robots.txt` 两边都返回 200，类型一致。
-- 服务端口约定一致：默认从 27319 起找空闲端口，支持 `--port`、`--host`、`--foreground`、`--background`。
+- 服务端口规则一致：都从一个默认端口起找空闲端口（1.111.4 从 27319 起，artdekt 从 27419 起，改名时换开以免和本机的上游服务冲突），都支持 `--port`、`--host`、`--foreground`、`--background`。
 
 ## 五、需要介入的事项
 
