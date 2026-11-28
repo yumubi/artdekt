@@ -101,6 +101,23 @@ async function humanReply(dir: string, threadId: string, text: string) {
 
 const doc = (dir: string) => ['--project-dir', dir, '--artifact', 'document/relay'];
 
+// Delivers every unread thread for the session (or the caller's own) and, unless told not to, acknowledges it.
+async function deliver(
+  args: string[],
+  { ack = true, agent }: { ack?: boolean; agent?: Record<string, string> } = {},
+) {
+  const delivered = await run(
+    ['comment', 'list', ...args, '--sections', 'all', '--detail'],
+    agent ? { agent } : {},
+  );
+  if (ack && delivered.out.receipt)
+    await run(
+      ['comment', 'ack', ...args, '--receipt', delivered.out.receipt],
+      agent ? { agent } : {},
+    );
+  return delivered;
+}
+
 describe('artdekt comment', () => {
   test('add reads the message from stdin and names it after the calling agent', async () => {
     const dir = await project();
@@ -137,14 +154,14 @@ describe('artdekt comment', () => {
       name: 'Claude Code',
       text: 'more',
     });
-    expect((await run(['comment', 'list', ...doc(dir)])).out).toEqual({
-      type: 'comments',
+    expect((await run(['comment', 'list', ...doc(dir)])).out).toMatchObject({
+      type: 'comment-summary',
       artifact: 'document/relay',
-      threads: [],
+      threads: { unread: 0 },
     });
-    const all = (await run(['comment', 'list', ...doc(dir), '--all'])).out;
-    expect(all.threads).toHaveLength(1);
-    expect(all.threads[0]).toMatchObject({ id: threadId, waitingOn: 'human' });
+    const all = (await run(['comment', 'list', ...doc(dir), '--section', 'threads', '--all'])).out;
+    expect(all.items).toHaveLength(1);
+    expect(all.items[0]).toMatchObject({ id: threadId, waitingOn: 'human' });
     expect(
       (await run(['comment', 'resolve', ...doc(dir), `--thread=${threadId}`])).out,
     ).toMatchObject({ type: 'comment-resolved', threadId });
@@ -157,7 +174,7 @@ describe('artdekt comment', () => {
       await run(['comment', 'add', ...doc(dir), '--block', 'b1', '--quote', '事件', '--text', 'q?'])
     ).out.threadId;
     await humanReply(dir, threadId, '人的回复');
-    const [thread] = (await run(['comment', 'list', ...doc(dir)])).out.threads;
+    const [thread] = (await deliver(doc(dir))).out.threads;
     expect(thread).toMatchObject({ id: threadId, changes: ['new-message'], waitingOn: 'agent' });
     expect(thread.messages.at(-1)).toMatchObject({ author: 'human', text: '人的回复' });
   });
@@ -185,40 +202,43 @@ describe('artdekt comment', () => {
     expect((await run(['start', '--project-dir', dir, '--background'])).out.type).toBe(
       'server-started',
     );
-    const args = ['comment', 'list', ...doc(dir)];
+    const first = ['--session', 'codex:first'];
     await humanReply(dir, threadId, 'First reply');
-    const first = await run([...args, '--session', 'codex:first', '--all']);
-    expect(first.out.threads).toMatchObject([{ id: threadId, unread: true }]);
-    const snapshot = path.join(dir, 'read-snapshot.json');
-    fs.writeFileSync(snapshot, first.stdout);
-    expect((await run([...args, '--session', 'codex:first', '--peek'])).out.threads).toHaveLength(
-      1,
-    );
+    const preview = await run([
+      'comment',
+      'list',
+      ...doc(dir),
+      ...first,
+      '--section',
+      'threads',
+      '--all',
+    ]);
+    expect(preview.out.items).toMatchObject([{ id: threadId, unread: true }]);
+    // Previews capture nothing: the same thread is still there to deliver.
+    const captured = await deliver([...doc(dir), ...first], { ack: false });
+    expect(captured.out.threads).toMatchObject([{ id: threadId }]);
 
     await humanReply(dir, threadId, 'Second reply');
-    const confirm = await run([
-      'comment',
-      'read',
-      ...doc(dir),
-      '--snapshot',
-      snapshot,
-      '--thread',
-      threadId,
-    ]);
-    expect(confirm.out).toMatchObject({ type: 'comment-read', confirmed: 1 });
-    const later = await run([...args, '--session', 'codex:first']);
+    expect(
+      (await run(['comment', 'ack', ...doc(dir), ...first, '--receipt', captured.out.receipt])).out,
+    ).toMatchObject({ type: 'comment-ack', result: 'acknowledged' });
+    const later = await deliver([...doc(dir), ...first], { ack: false });
     expect(later.out.threads[0]).toMatchObject({
       id: threadId,
       changes: ['new-message'],
       messageIds: [comments(dir).threads[0].messages[2].id],
     });
-    const second = await run([...args, '--session', 'codex:second']);
+    const second = await deliver([...doc(dir), '--session', 'codex:second']);
     expect(second.out.threads[0].messageIds).toHaveLength(2);
-    expect((await run([...args, '--session', 'codex:first', '--all'])).out.threads[0].unread).toBe(
-      false,
-    );
-    expect((await run(args)).out.threads).toHaveLength(1);
-    expect((await run(args)).out.threads).toEqual([]);
+    const unreadFor = async () =>
+      (await run(['comment', 'list', ...doc(dir), ...first, '--section', 'threads', '--all'])).out
+        .items[0].unread;
+    expect(await unreadFor()).toBe(true);
+    await run(['comment', 'ack', ...doc(dir), ...first, '--receipt', later.out.receipt]);
+    expect(await unreadFor()).toBe(false);
+    // Without a host session, one shared default reader keeps the same receipts.
+    expect((await deliver(doc(dir), { agent: {} })).out.threads).toHaveLength(1);
+    expect((await deliver(doc(dir), { agent: {} })).out.threads).toEqual([]);
     expect(
       (await run(['comment', 'reply', ...doc(dir), '--thread', threadId, '--text', 'Seen'])).out,
     ).toMatchObject({ type: 'comment-replied', threadId });
@@ -242,8 +262,9 @@ describe('artdekt comment', () => {
       [{ CLAUDE_CODE_SESSION_ID: uuid }, 'claude'],
     ] as const) {
       const first = await run(args, { agent });
-      expect(first.out).toMatchObject({ session: `${host}:${uuid}`, threads: [{ unread: true }] });
-      expect((await run([...args, '--session', `${host}:${uuid}`])).out.threads).toEqual([]);
+      expect(first.out).toMatchObject({ session: `${host}:${uuid}`, threads: { unread: 1 } });
+      await deliver(doc(dir), { agent });
+      expect((await run([...args, '--session', `${host}:${uuid}`])).out.threads.unread).toBe(0);
     }
     const nested = { CODEX_THREAD_ID: uuid, CLAUDE_CODE_SESSION_ID: uuid };
     expect((await run(args, { agent: nested })).out.error).toContain('--session');
@@ -258,7 +279,7 @@ describe('artdekt comment', () => {
       .out.threadId;
     await humanReply(dir, threadId, 'Shorten it');
     const agent = { CLAUDE_CODE_SESSION_ID: '8f46e9e2-96ca-4489-aa20-caf3f3e516f6' };
-    await run(['comment', 'list', ...doc(dir)], { agent });
+    await deliver(doc(dir), { agent });
     await humanReply(dir, threadId, 'And rename it');
     await run(['comment', 'reply', ...doc(dir), '--thread', threadId, '--text', 'Shortened.'], {
       agent,
@@ -297,11 +318,11 @@ describe('artdekt comment', () => {
     expect((await run(['start', '--project-dir', dir, '--background'])).out.type).toBe(
       'server-started',
     );
-    const args = ['comment', 'list', ...doc(dir), '--session', 'large-session'];
-    const first = await run(args);
+    const args = [...doc(dir), '--session', 'large-session'];
+    const first = await deliver(args);
     expect(first.code).toBe(0);
     expect(first.out.threads[0].messages).toHaveLength(1450);
-    expect((await run(args)).out.threads).toEqual([]);
+    expect((await run(['comment', 'list', ...args])).out.threads.unread).toBe(0);
   });
 
   test('rejects a missing message, a non-document artifact and an unknown action', async () => {
@@ -313,7 +334,7 @@ describe('artdekt comment', () => {
       (await run(['comment', 'list', '--project-dir', dir, '--artifact', 'html/x'])).out.error,
     ).toContain('document/<id>');
     expect((await run(['comment', 'erase', ...doc(dir)])).out.error).toContain(
-      'list, read, add, reply, resolve, choose or submit',
+      'list, read, ack, add, reply, resolve, choose or submit',
     );
     expect((await run(['comment', 'reply', ...doc(dir), '--text', 'x'])).out.error).toContain(
       '--thread',
@@ -451,7 +472,7 @@ describe('artboard comments', () => {
       '--text',
       '还有这里',
     ]);
-    const all = (await run(['comment', 'list', ...board(dir), '--all'])).out;
+    const all = (await deliver([...board(dir), '--all'], { ack: false })).out;
     expect(all.threads.map((t: { anchor: unknown }) => t.anchor)).toEqual([
       expect.objectContaining({ page: 'p', board: 'a', x: 640, y: 0 }),
       expect.objectContaining({ page: 'p', board: 'a', x: 12, y: 30 }),
@@ -463,8 +484,8 @@ describe('artboard comments', () => {
     const dir = await artboardProject({
       groups: { g: { title: '验收', boards: ['a'], verify: true } },
     });
-    const listed = (await run(['comment', 'list', ...board(dir)])).out;
-    expect(listed.groups).toEqual([
+    const listed = (await run(['comment', 'list', ...board(dir), '--section', 'groups'])).out;
+    expect(listed.items).toEqual([
       {
         id: 'g',
         kind: 'verify',
@@ -530,9 +551,12 @@ describe('artboard comments', () => {
     expect(
       (await run(['comment', 'submit', ...board(dir), '--round', 'page:p'])).out,
     ).toMatchObject({ type: 'round-submitted', round: 'page:p', submitted: true });
-    const listed = (await run(['comment', 'list', ...board(dir), '--all'])).out;
-    expect(listed.groups).toEqual([expect.objectContaining({ id: 'q1', choice: 'b' })]);
-    expect(listed.rounds).toEqual([expect.objectContaining({ id: 'page:p', state: 'submitted' })]);
+    const groups = (await run(['comment', 'list', ...board(dir), '--section', 'groups', '--all']))
+      .out;
+    expect(groups.items).toEqual([expect.objectContaining({ id: 'q1', choice: 'b' })]);
+    const rounds = (await run(['comment', 'list', ...board(dir), '--section', 'rounds', '--all']))
+      .out;
+    expect(rounds.items).toEqual([expect.objectContaining({ id: 'page:p', state: 'submitted' })]);
   });
 
   test('text output prints one line per choice group and per round', () => {
@@ -734,7 +758,7 @@ test('reads document changes and saved review evidence without consuming comment
   expect(fs.readFileSync(source, 'utf8')).toBe(original);
   expect(fs.readFileSync(commentFile, 'utf8')).toBe(saved);
   expect(fs.readFileSync(snapshotFile)).toEqual(Buffer.from(snapshot));
-  const unread = await run(['comment', 'list', ...doc(dir)]);
+  const unread = await deliver(doc(dir), { ack: false });
   expect(JSON.stringify(unread.out)).toContain('Please verify.');
 });
 
@@ -745,4 +769,97 @@ test('comment add --quiet prints only the new thread id', async () => {
     { json: false },
   );
   expect(stdout.trim()).toMatch(/^[\w-]{10}$/);
+});
+
+describe('the review protocol: preview, read, acknowledge', () => {
+  async function humanCreate(dir: string, blockId: string, text: string) {
+    const url = new URL(
+      JSON.parse(
+        fs.readFileSync(path.join(dir, '.artdekt', 'artifacts', '.state', 'server-info'), 'utf8'),
+      ).url,
+    );
+    const res = await fetch(
+      `${url.origin}/api/document/relay/comments?key=${url.searchParams.get('key')}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Origin': url.origin },
+        body: JSON.stringify({ op: 'create', blockId, quote: '', text }),
+      },
+    );
+    expect(res.status).toBe(200);
+    return comments(dir).threads.at(-1).id as string;
+  }
+  const session = ['--session', 'claude:review'];
+
+  test('list previews without consuming, read delivers a receipt and ack confirms it', async () => {
+    const dir = await project();
+    const first = await humanCreate(dir, 'b1', '改成按批次推送');
+    const second = await humanCreate(dir, 'b1', '另一条意见');
+
+    const summary = await run(['comment', 'list', ...doc(dir), ...session]);
+    expect(summary.out).toMatchObject({
+      type: 'comment-summary',
+      threads: { unread: 2, waitingOnAgent: 2 },
+    });
+    expect((await run(['comment', 'list', ...doc(dir), ...session])).out.threads.unread).toBe(2);
+
+    const section = await run(['comment', 'list', ...doc(dir), ...session, '--section', 'threads']);
+    expect(section.out.items.map((item: { id: string }) => item.id).sort()).toEqual(
+      [first, second].sort(),
+    );
+    expect(section.out.next).toContainEqual(
+      expect.objectContaining({
+        label: 'Read',
+        command: expect.stringMatching(/--detail --snapshot \S+/),
+      }),
+    );
+
+    const read = await run(['comment', 'read', ...doc(dir), ...session, '--thread', first]);
+    expect(read.out).toMatchObject({ type: 'comment-delivery', threads: [{ id: first }] });
+    const receipt = read.out.receipt as string;
+    expect(receipt).toMatch(/^[0-9a-f-]{36}$/);
+
+    expect(
+      (await run(['comment', 'ack', ...doc(dir), ...session, '--receipt', receipt])).out,
+    ).toMatchObject({
+      type: 'comment-ack',
+      result: 'acknowledged',
+    });
+    const after = await run(['comment', 'list', ...doc(dir), ...session, '--section', 'threads']);
+    expect(after.out.items.map((item: { id: string }) => item.id)).toEqual([second]);
+
+    expect(
+      (await run(['comment', 'ack', ...doc(dir), ...session, '--receipt', receipt])).out,
+    ).toMatchObject({
+      result: 'unchanged',
+    });
+    const bogus = await run([
+      'comment',
+      'ack',
+      ...doc(dir),
+      ...session,
+      '--receipt',
+      '00000000-0000-0000-0000-000000000000',
+    ]);
+    expect(bogus.code).toBe(1);
+    expect(bogus.out).toMatchObject({ code: 'E_CURSOR_EXPIRED' });
+  }, 20_000);
+
+  test('--sections all --detail delivers every unread thread under one receipt', async () => {
+    const dir = await project();
+    await humanCreate(dir, 'b1', 'one');
+    await humanCreate(dir, 'b1', 'two');
+    const delivered = await run([
+      'comment',
+      'list',
+      ...doc(dir),
+      ...session,
+      '--sections',
+      'all',
+      '--detail',
+    ]);
+    expect(delivered.out.threads).toHaveLength(2);
+    await run(['comment', 'ack', ...doc(dir), ...session, '--receipt', delivered.out.receipt]);
+    expect((await run(['comment', 'list', ...doc(dir), ...session])).out.threads.unread).toBe(0);
+  }, 20_000);
 });

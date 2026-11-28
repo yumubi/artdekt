@@ -6,6 +6,7 @@ import { isSlideId, type SlideAnchor } from '../shared/slides';
 import { isStoryboardId, type StoryboardAnchor } from '../shared/storyboard';
 import { isWhiteboardPageId, type WhiteboardAnchor } from '../shared/whiteboard';
 import type { CommandSpec } from './command';
+import { createDelivery, deliveryFor, readSnapshot, saveSnapshot } from './comment-deliveries';
 import { CliError, invocation } from './paths';
 import { serverClient } from './server';
 import type { Emit } from './start';
@@ -13,6 +14,7 @@ import type { Emit } from './start';
 export const COMMENT_ACTIONS = [
   'list',
   'read',
+  'ack',
   'add',
   'reply',
   'resolve',
@@ -29,13 +31,17 @@ export interface CommentOptions {
   board?: string;
   clear?: boolean;
   clip?: string;
+  detail?: boolean;
   elements?: string;
   group?: string;
   page?: string;
   peek?: boolean;
   projectDir: string;
   quote?: string;
+  receipt?: string;
   round?: string;
+  section?: string;
+  sections?: string;
   session?: string;
   slide?: string;
   snapshot?: string;
@@ -53,6 +59,9 @@ const WRITTEN = {
   resolve: 'comment-resolved',
 } as const;
 const RECORDED = { choose: 'choice-recorded', submit: 'round-submitted' } as const;
+// One shared reader for callers that name no session and run outside a known agent host.
+const DEFAULT_SESSION = 'local:default';
+const SECTIONS = ['threads', 'groups', 'rounds', 'asks'] as const;
 
 function readStdin(): string {
   if (process.stdin.isTTY) return '';
@@ -211,11 +220,72 @@ async function confirmReads(
   return confirmed;
 }
 
+interface ReceiptThread {
+  [key: string]: unknown;
+  id: string;
+  messages: { author: string; deleted?: boolean; text: string }[];
+  receipts?: string[];
+  status: string;
+  unread?: boolean;
+  waitingOn: string | null;
+}
+
+interface ReceiptList {
+  baseline?: string[] | null;
+  groups?: unknown[];
+  rounds?: unknown[];
+  threads: ReceiptThread[];
+}
+
+const quoted = (value: string) =>
+  /^[\w./:@=,-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+
+function commandLine(artifact: string, projectDir: string, session: string, ...args: string[]) {
+  return [
+    invocation(),
+    'comment',
+    ...args.slice(0, 1),
+    '--artifact',
+    artifact,
+    '--project-dir',
+    projectDir,
+    '--session',
+    session,
+    ...args.slice(1),
+  ]
+    .map(quoted)
+    .join(' ');
+}
+
+function threadPreview(thread: ReceiptThread) {
+  const live = thread.messages.filter((message) => !message.deleted);
+  return {
+    id: thread.id,
+    status: thread.status,
+    waitingOn: thread.waitingOn,
+    anchor: thread.anchor,
+    preview: clip((live.at(-1)?.text ?? '').replaceAll('\n', ' '), 120),
+    messageCount: live.length,
+    ...(thread.unread === undefined ? {} : { unread: thread.unread }),
+  };
+}
+
+const withoutReceipts = ({ receipts: _receipts, ...thread }: ReceiptThread) => thread;
+
+function readerSession(options: CommentOptions) {
+  if (options.session) return options.session;
+  try {
+    return clientCommentSession(process.env) ?? DEFAULT_SESSION;
+  } catch (error) {
+    throw new CliError(`${(error as Error).message}, or pass --session explicitly`);
+  }
+}
+
 export async function comment(options: CommentOptions, emit: Emit): Promise<number> {
   const action = COMMENT_ACTIONS.find((name) => name === options.action);
   if (!action)
     throw new CliError(
-      'comment needs an action: list, read, add, reply, resolve, choose or submit',
+      'comment needs an action: list, read, ack, add, reply, resolve, choose or submit',
     );
   const artifact = options.artifact;
   if (!artifact || !ARTIFACT.test(artifact))
@@ -226,24 +296,34 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
   const supportsReceipts = type === 'document' || type === 'artboard';
   if (
     !supportsReceipts &&
-    (action === 'read' || (action === 'list' && (options.peek || options.session)))
+    (action === 'read' ||
+      action === 'ack' ||
+      (action === 'list' &&
+        (options.peek || options.session || options.section || options.sections || options.detail)))
   )
     throw new CliError('Session read receipts are supported on documents and artboards');
-  if (supportsReceipts && action === 'list' && !options.session) {
-    try {
-      const session = clientCommentSession(process.env);
-      if (session) options = { ...options, session };
-    } catch (error) {
-      throw new CliError(`${(error as Error).message}, or pass --session explicitly`);
-    }
-  }
-  const request = requestOf(options, action, type);
-  const server = serverClient(options.projectDir);
+  // Arguments are checked before the server is looked up, so a bad call says what is wrong with it.
+  let connected: ReturnType<typeof serverClient> | undefined;
+  const server = () => (connected ??= serverClient(options.projectDir));
   const agent = detectAgent(process.env);
   const endpoint = `/api/agent/${type}/${id}/comments`;
-  if (action === 'read') {
+  const call = async (body: Record<string, unknown>) => {
+    const { status, json } = await server().call('POST', endpoint, body);
+    if (status === 404 && typeof json.error !== 'string') {
+      throw new CliError(
+        `The running artifacts server is older than this CLI. Run \`${invocation()} start --project-dir ${server().project}\` to replace it, then run this again.`,
+      );
+    }
+    if (status < 200 || status >= 300)
+      throw new CliError(json.error || `HTTP ${status}`, json.code ? { code: json.code } : {});
+    return json;
+  };
+
+  // The saved JSON list of an older CLI is confirmed exactly as it was before.
+  if (action === 'read' && options.snapshot && fs.existsSync(options.snapshot)) {
+    const request = requestOf(options, action, type);
     const confirmed = await confirmReads(
-      server,
+      server(),
       endpoint,
       request.session as string,
       request.receipts as string[],
@@ -252,6 +332,165 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
     emit({ type: 'comment-read', artifact, confirmed });
     return 0;
   }
+
+  if (supportsReceipts && (action === 'list' || action === 'read' || action === 'ack')) {
+    const session = readerSession(options);
+    const projectDir = options.projectDir;
+    if (options.section && !(SECTIONS as readonly string[]).includes(options.section))
+      throw new CliError(`--section must be one of: ${SECTIONS.join(', ')}`);
+    const fetchList = async (all: boolean) =>
+      (await call({ op: 'receipt-list', session, all })) as unknown as ReceiptList;
+    const deliver = (
+      threads: ReceiptThread[],
+      baseline: string[] | null | undefined,
+      extra: Record<string, unknown> = {},
+    ) => {
+      const tokens = [...threads.flatMap((thread) => thread.receipts ?? []), ...(baseline ?? [])];
+      const receipt = createDelivery(
+        projectDir,
+        artifact,
+        session,
+        tokens,
+        Array.isArray(baseline),
+      );
+      emit({
+        type: 'comment-delivery',
+        artifact,
+        session,
+        threads: threads.map(withoutReceipts),
+        receipt,
+        ...extra,
+        next: [
+          {
+            label: 'Acknowledge',
+            command: commandLine(artifact, projectDir, session, 'ack', '--receipt', receipt),
+          },
+        ],
+      });
+      return 0;
+    };
+
+    if (action === 'ack') {
+      if (!options.receipt) throw new CliError('comment ack needs --receipt <receipt>');
+      const delivery = deliveryFor(projectDir, artifact, session, options.receipt);
+      if (delivery.acknowledged) {
+        emit({ type: 'comment-ack', artifact, receipt: options.receipt, result: 'unchanged' });
+        return 0;
+      }
+      await confirmReads(server(), endpoint, session, delivery.tokens, delivery.initialize);
+      delivery.markAcknowledged();
+      emit({ type: 'comment-ack', artifact, receipt: options.receipt, result: 'acknowledged' });
+      return 0;
+    }
+
+    if (action === 'read') {
+      if (!options.thread) throw new CliError('comment read needs --thread <threadId>');
+      const listed = await fetchList(true);
+      const thread = listed.threads.find((candidate) => candidate.id === options.thread);
+      if (!thread) throw new CliError(`No thread ${options.thread} on ${artifact}`);
+      return deliver([thread], listed.baseline);
+    }
+
+    // list
+    type Captured = {
+      threads: ReceiptThread[];
+      baseline: string[] | null;
+      groups?: unknown[];
+      rounds?: unknown[];
+    };
+    const captured: Captured = options.snapshot
+      ? readSnapshot<Captured>(projectDir, artifact, session, options.snapshot)
+      : await (async () => {
+          const listed = await fetchList(!!options.all);
+          return {
+            threads: listed.threads,
+            baseline: listed.baseline ?? null,
+            ...(listed.groups ? { groups: listed.groups } : {}),
+            ...(listed.rounds ? { rounds: listed.rounds } : {}),
+          };
+        })();
+    const wantsThreads =
+      options.sections === 'all' ||
+      options.section === 'threads' ||
+      (options.sections ?? '').split(',').includes('threads');
+    if (options.detail && (wantsThreads || options.snapshot))
+      return deliver(captured.threads, captured.baseline, {
+        ...(captured.groups ? { groups: captured.groups } : {}),
+        ...(captured.rounds ? { rounds: captured.rounds } : {}),
+      });
+    if (options.section === 'threads' || (options.section === undefined && options.sections)) {
+      const snapshot = saveSnapshot(projectDir, artifact, session, captured);
+      emit({
+        type: 'comment-section',
+        artifact,
+        session,
+        section: 'threads',
+        items: captured.threads.map(threadPreview),
+        snapshot,
+        next: [
+          {
+            label: 'Read',
+            command: commandLine(
+              artifact,
+              projectDir,
+              session,
+              'list',
+              '--section',
+              'threads',
+              '--detail',
+              '--snapshot',
+              snapshot,
+            ),
+          },
+        ],
+      });
+      return 0;
+    }
+    if (options.section === 'groups' || options.section === 'rounds') {
+      emit({
+        type: 'comment-section',
+        artifact,
+        session,
+        section: options.section,
+        items: (captured[options.section] as Record<string, unknown>[] | undefined) ?? [],
+      });
+      return 0;
+    }
+    const unread = captured.threads.filter((thread) => thread.unread !== false);
+    emit({
+      type: 'comment-summary',
+      artifact,
+      session,
+      threads: {
+        unread: unread.length,
+        waitingOnAgent: unread.filter((thread) => thread.waitingOn === 'agent').length,
+        ...(options.all ? { total: captured.threads.length } : {}),
+      },
+      ...(captured.groups ? { groups: captured.groups.length } : {}),
+      ...(captured.rounds ? { rounds: captured.rounds.length } : {}),
+      next: [
+        {
+          label: 'Threads',
+          command: commandLine(artifact, projectDir, session, 'list', '--section', 'threads'),
+        },
+        {
+          label: 'Review all',
+          command: commandLine(
+            artifact,
+            projectDir,
+            session,
+            'list',
+            '--sections',
+            'all',
+            '--detail',
+          ),
+        },
+      ],
+    });
+    return 0;
+  }
+
+  const request = requestOf(options, action, type);
   // A reply names its session so the server can record which messages it answers.
   let replySession: string | undefined;
   if (action === 'reply' && supportsReceipts) {
@@ -261,17 +500,11 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       // An ambiguous host leaves the reply unattributed to a session, like an older CLI.
     }
   }
-  const { status, json } = await server.call('POST', endpoint, {
+  const json = await call({
     ...request,
     ...(agent ? { agent } : {}),
     ...(replySession ? { session: replySession } : {}),
   });
-  if (status === 404 && typeof json.error !== 'string') {
-    throw new CliError(
-      `The running artifacts server is older than this CLI. Run \`${invocation()} start --project-dir ${server.project}\` to replace it, then run this again.`,
-    );
-  }
-  if (status < 200 || status >= 300) throw new CliError(json.error || `HTTP ${status}`);
   if (action === 'list') {
     emit({
       type: 'comments',
@@ -280,22 +513,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       ...(json.groups ? { groups: json.groups } : {}),
       ...(json.rounds ? { rounds: json.rounds } : {}),
       ...(options.all ? { all: true } : {}),
-      ...(options.session
-        ? {
-            session: options.session,
-            ...(Array.isArray(json.baseline) ? { baseline: json.baseline } : {}),
-          }
-        : {}),
     });
-    if (options.session && !options.all && !options.peek) {
-      await confirmReads(
-        server,
-        endpoint,
-        options.session,
-        [...tokensOf(json.threads ?? []), ...tokensOf([{ receipts: json.baseline }])],
-        Array.isArray(json.baseline),
-      );
-    }
   } else if (action === 'choose')
     emit({
       type: RECORDED.choose,
@@ -314,7 +532,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
     });
   else
     emit({
-      type: WRITTEN[action],
+      type: WRITTEN[action as keyof typeof WRITTEN],
       artifact: options.artifact,
       threadId: json.threadId,
       ...(json.messageId ? { messageId: json.messageId } : {}),
@@ -456,7 +674,51 @@ function threadText(thread: ListedThread) {
   return lines.join('\n');
 }
 
+function nextLines(value: Record<string, unknown>) {
+  return ((value.next as { label: string; command: string }[] | undefined) ?? []).map(
+    ({ label, command }) => `${label}: ${command}`,
+  );
+}
+
 export function commentText(value: Record<string, unknown>): string | null {
+  if (value.type === 'comment-summary') {
+    const threads = value.threads as { unread: number; waitingOnAgent: number; total?: number };
+    const head = threads.unread
+      ? `${plural(threads.unread, 'unread thread')}, ${threads.waitingOnAgent} waiting on you`
+      : 'nothing unread';
+    return [`Comments on ${value.artifact}: ${head}`, ...nextLines(value)].join('\n');
+  }
+  if (value.type === 'comment-section') {
+    const items = (value.items as ReturnType<typeof threadPreview>[]) ?? [];
+    if (value.section !== 'threads')
+      return [
+        `${value.section} on ${value.artifact}: ${items.length}`,
+        ...items.map((item) => `  ${JSON.stringify(item)}`),
+      ].join('\n');
+    return [
+      items.length
+        ? `${plural(items.length, 'thread')} on ${value.artifact}`
+        : `No unread threads on ${value.artifact}.`,
+      ...items.map(
+        (item) =>
+          `  ${item.id} · ${item.status}${item.waitingOn ? ` · waiting on ${item.waitingOn}` : ''} · ${plural(item.messageCount, 'message')} · "${item.preview}"`,
+      ),
+      ...nextLines(value),
+    ].join('\n');
+  }
+  if (value.type === 'comment-delivery') {
+    const threads = (value.threads as ListedThread[]) ?? [];
+    return [
+      threads.length
+        ? threads.map(threadText).join('\n\n')
+        : `No unread threads on ${value.artifact}.`,
+      ...nextLines(value),
+    ].join('\n\n');
+  }
+  if (value.type === 'comment-ack')
+    return value.result === 'acknowledged'
+      ? `Acknowledged ${value.receipt}`
+      : `Already acknowledged ${value.receipt}`;
   if (value.type === 'comments') {
     const threads = (value.threads as ListedThread[] | undefined) ?? [];
     const all = (value.groups as (ListedGroup | ListedChoice)[] | undefined) ?? [];
@@ -497,8 +759,9 @@ export const commentCommand: CommandSpec = {
   summary: 'Read and answer artifact comments',
   usage: [
     'list    --artifact <slides|storyboard|whiteboard>/<id> [--all]',
-    'list    --artifact <document|artboard>/<id> [--all] [--session <id>] [--peek]',
-    'read    --artifact <document|artboard>/<id> --snapshot <path> [--thread <threadId>]',
+    'list    --artifact <document|artboard>/<id> [--section threads|groups|rounds | --sections all] [--detail] [--all] [--session <id>]',
+    'read    --artifact <document|artboard>/<id> --thread <threadId> [--session <id>]',
+    'ack     --artifact <document|artboard>/<id> --receipt <receipt> [--session <id>]',
     'add     --artifact document/<id> --block <blockId> [--quote <text>] [--text <text>]',
     'add     --artifact artboard/<id> --board <boardId> [--x <px> --y <px>] [--text <text>]',
     'add     --artifact storyboard/<id> --clip <clipId> [--text <text>]',
@@ -510,18 +773,41 @@ export const commentCommand: CommandSpec = {
     'submit  --artifact artboard/<id> --round <roundId> [--withdraw]',
   ],
   details:
-    'list prints what changed since you last listed. Without --text, add and reply read the message from stdin.',
+    'list previews what changed for this session and marks nothing read; --section threads lists each unread thread. --detail (or --sections all --detail) and read --thread deliver complete threads with a receipt: after using every delivered message, run ack --receipt. A later human reply stays unread. Without --text, add and reply read the message from stdin.',
   options: {
     artifact: { type: 'string', value: '<type>/<id>', help: 'The artifact to comment on' },
     clip: { type: 'string', value: '<clipId>', help: 'add: the storyboard clip to comment on' },
     slide: { type: 'string', value: '<slideId>', help: 'add: the slide to comment on' },
     all: { type: 'boolean', help: 'list: every thread, not only what changed' },
-    peek: { type: 'boolean', help: 'list: leave unread changes unconfirmed for this session' },
-    session: { type: 'string', value: '<id>', help: 'list: keep read receipts for this session' },
+    peek: {
+      type: 'boolean',
+      help: 'list: preview only (the default); kept for older instructions',
+    },
+    session: {
+      type: 'string',
+      value: '<id>',
+      help: 'list, read, ack: the reader whose receipts these are',
+    },
+    section: {
+      type: 'string',
+      value: '<threads|groups|rounds>',
+      help: 'list: read one review collection',
+    },
+    sections: {
+      type: 'string',
+      value: '<all>',
+      help: 'list: read every review collection; with --detail, deliver them',
+    },
+    detail: { type: 'boolean', help: 'list: deliver the complete threads with a receipt' },
+    receipt: {
+      type: 'string',
+      value: '<receipt>',
+      help: 'ack: confirm exactly the threads that delivery held',
+    },
     snapshot: {
       type: 'string',
-      value: '<path>',
-      help: 'read: confirm changes from a saved JSON list',
+      value: '<snapshot>',
+      help: 'list: read a captured snapshot; read: a saved JSON list from an older CLI',
     },
     block: { type: 'string', value: '<blockId>', help: 'add: the document block to comment on' },
     elements: { type: 'string', value: '<id1,id2>', help: 'add: selected whiteboard element IDs' },
@@ -548,6 +834,14 @@ export const commentCommand: CommandSpec = {
   },
   positionals: 1,
   view: (value) => {
+    if (value.type === 'comment-section')
+      return { items: (value.items as Record<string, unknown>[] | undefined) ?? [] };
+    if (value.type === 'comment-delivery')
+      return {
+        items: (value.threads as Record<string, unknown>[] | undefined) ?? [],
+        scalar: String(value.receipt),
+      };
+    if (value.type === 'comment-ack') return { scalar: String(value.result) };
     if (value.type === 'comments')
       return { items: (value.threads as Record<string, unknown>[] | undefined) ?? [] };
     return typeof value.threadId === 'string' ? { scalar: value.threadId } : null;
@@ -559,6 +853,10 @@ export const commentCommand: CommandSpec = {
         action: positionals[0],
         artifact: values.artifact as string | undefined,
         all: values.all as boolean | undefined,
+        detail: values.detail as boolean | undefined,
+        receipt: values.receipt as string | undefined,
+        section: values.section as string | undefined,
+        sections: values.sections as string | undefined,
         clip: values.clip as string | undefined,
         slide: values.slide as string | undefined,
         elements: values.elements as string | undefined,

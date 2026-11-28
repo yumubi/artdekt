@@ -129,9 +129,22 @@ test('custom host routes the configured project, retries failure and keeps recei
       });
     const session = 'custom:terminal:session-1';
     const read = ['comment', 'list', '--artifact', 'document/keep', '--session', session];
-    expect((await run(project, ...read, '--peek')).threads).toHaveLength(1);
-    expect((await run(project, ...read)).threads).toHaveLength(1);
-    expect((await run(project, ...read, '--peek')).threads).toHaveLength(0);
+    // A preview reads nothing; a delivery acknowledged by its receipt does, for this session only.
+    expect((await run(project, ...read)).threads.unread).toBe(1);
+    const delivered = await run(project, ...read, '--sections', 'all', '--detail');
+    expect(delivered.threads).toHaveLength(1);
+    await run(
+      project,
+      'comment',
+      'ack',
+      '--artifact',
+      'document/keep',
+      '--session',
+      session,
+      '--receipt',
+      delivered.receipt,
+    );
+    expect((await run(project, ...read)).threads.unread).toBe(0);
     expect(
       (
         await run(
@@ -142,16 +155,17 @@ test('custom host routes the configured project, retries failure and keeps recei
           'document/keep',
           '--session',
           'custom:different',
-          '--peek',
         )
-      ).threads,
-    ).toHaveLength(1);
+      ).threads.unread,
+    ).toBe(1);
     expect(rows()).toHaveLength(2);
     await run(project, 'stop');
     await post(project, 'drop');
     await post(project, 'keep');
     await waitFor(() => rows().length === 3, 8000);
-    expect(rows().map(({ event }) => event.artifact)).toEqual(Array.from({length: 3}).fill('document/keep'));
+    expect(rows().map(({ event }) => event.artifact)).toEqual(
+      Array.from({ length: 3 }).fill('document/keep'),
+    );
     child.stdin.end();
     expect((await exited)[0]).toBe(0);
   } finally {
