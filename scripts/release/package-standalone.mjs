@@ -191,12 +191,37 @@ try {
   fs.copyFileSync(node, bundledNode);
   fs.chmodSync(bundledNode, 0o755);
   fs.copyFileSync(nodeLicense, path.join(notices, 'Node.js.txt'));
+  // The license texts are inherited unchanged, so they are named by what they cover, not as
+  // artdekt's own notices, and README.txt says where each came from.
   for (const [source, name] of [
-    ['LICENSE', 'Artdekt-MIT.txt'],
-    ['artifacts/LICENSE', 'Artdekt-AGPL-3.0.txt'],
-    ['UPSTREAM.md', 'UPSTREAM.md'],
+    ['LICENSE', 'MIT-skills-and-integrations.txt'],
+    ['artifacts/LICENSE', 'AGPL-3.0-application.txt'],
+    ['UPSTREAM.md', 'UPSTREAM-anjian.md'],
   ])
     fs.copyFileSync(path.join(root, source), path.join(notices, name));
+  fs.writeFileSync(
+    path.join(notices, 'README.txt'),
+    [
+      'Licenses in this Artdekt package',
+      '',
+      'Artdekt is a fork of anjian (github.com/yusixian/anjian, commit',
+      'd66b11946f7eccf688cb1eaa0159590778e27f73), which forked Innei/ryugi v1.51.2.',
+      'Artdekt is not affiliated with Innei/ryugi or artideck. The license texts',
+      'below are inherited unchanged from that lineage.',
+      '',
+      '- AGPL-3.0-application.txt: the Artdekt application (server, viewer, CLI,',
+      '  everything under dist/). Its corresponding source is the Artdekt commit',
+      '  named in build.json.',
+      '- MIT-skills-and-integrations.txt: the skills, integrations and documents,',
+      '  including the skill documents built into the CLI. The copyright line and',
+      '  wording come from the upstream projects.',
+      "- UPSTREAM-anjian.md: anjian's record of where its code came from, kept as",
+      '  written by anjian.',
+      '- Node.js.txt: the bundled Node.js runtime.',
+      '- dependencies/: notices of the bundled third-party packages.',
+      '',
+    ].join('\n'),
+  );
   copyNotices(path.join(notices, 'dependencies'));
 
   fs.writeFileSync(

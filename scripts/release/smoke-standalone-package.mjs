@@ -83,8 +83,13 @@ try {
     metadata.node,
   );
   assert.ok(!fs.existsSync(path.join(installed, 'node_modules')));
-  for (const file of ['Node.js.txt', 'Artdekt-AGPL-3.0.txt', 'Artdekt-MIT.txt'])
+  for (const file of ['Node.js.txt', 'AGPL-3.0-application.txt', 'MIT-skills-and-integrations.txt'])
     assert.ok(fs.statSync(path.join(installed, 'licenses', file)).size > 0);
+  // The inherited notices are named by what they cover, and README.txt says where each came from.
+  assert.match(
+    fs.readFileSync(path.join(installed, 'licenses', 'README.txt'), 'utf8'),
+    /anjian[\s\S]*not affiliated/,
+  );
 
   const version = artdekt('version');
   assert.deepEqual(version, {
