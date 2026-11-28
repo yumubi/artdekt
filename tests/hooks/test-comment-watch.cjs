@@ -10,6 +10,10 @@ const { test } = require('node:test');
 const { setTimeout: delay } = require('node:timers/promises');
 const { selectionSend, text: previewText } = require('./selection-dispatch-fixture.cjs');
 
+// Every watcher and launcher these tests spawn inherits this: a Hub running on the developer's
+// machine must never stand in for the fixtures (its events replaced their file polling).
+process.env.ARTDEKT_SERVER_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-watch-server-'));
+
 const repo = path.resolve(__dirname, '../..');
 const watcher = path.join(repo, 'hooks/watch-comments.cjs');
 const { formatRoundSummary } = require('../../skills/artifacts/app/comment-watch.cjs');
