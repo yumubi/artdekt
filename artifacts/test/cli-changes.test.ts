@@ -57,11 +57,13 @@ function run(args: string[]) {
 const xml = (b1: string, b2: string) => `<doc><p id="b1">${b1}</p><p id="b2">${b2}</p></doc>`;
 
 // History: created → a human edits b2 → the agent edits b2 → a human edits b1.
-async function project() {
+async function project({ agentWrites = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changes-project-'));
   projects.push(dir);
   const root = path.join(dir, '.artdekt', 'artifacts');
-  writeDocument(root, 'relay', { 'doc.xml': xml('按批次推送', '先看服务端日志') });
+  writeDocument(root, 'relay', {
+    'doc.xml': xml('按批次推送', agentWrites ? '先看服务端日志' : '先看日志'),
+  });
   const doc = new LoroDoc();
   doc.setPeerId('1');
   const editor = createDocumentHeadlessEditor();
@@ -75,8 +77,8 @@ async function project() {
   };
   write('session start', '按事件粒度推送', '保持');
   write('human', '按事件粒度推送', '先看日志');
-  write(agentRevisionMessage('edit', 'codex'), '按事件粒度推送', '先看服务端日志');
-  write('human', '按批次推送', '先看服务端日志');
+  if (agentWrites) write(agentRevisionMessage('edit', 'codex'), '按事件粒度推送', '先看服务端日志');
+  write('human', '按批次推送', agentWrites ? '先看服务端日志' : '先看日志');
   const state = path.join(root, '.state', 'document', 'relay');
   fs.mkdirSync(state, { recursive: true });
   fs.writeFileSync(path.join(state, 'doc.loro'), doc.export({ mode: 'snapshot' }));
@@ -181,4 +183,15 @@ test('the next steps comment list prints run as is in a shell', async () => {
     });
     expect(ran.status).toBe(0);
   }
+});
+
+test('with no ack and no agent write, the baseline is the document as created, not an empty one', async () => {
+  const dir = await project({ agentWrites: false });
+  const detail = await changes(dir, '--detail');
+  expect(detail.out.baseline).toBe('creation');
+  const b1 = detail.out.items.find((item: { blockId: string }) => item.blockId === 'b1');
+  expect(b1).toMatchObject({
+    before: '<p id="b1">按事件粒度推送</p>',
+    after: '<p id="b1">按批次推送</p>',
+  });
 });

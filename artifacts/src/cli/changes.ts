@@ -308,8 +308,14 @@ export const changesCommand: CommandSpec = {
           : (history.versions as { source: string; version: string }[]).find(
               ({ source }) => source === 'agent',
             );
+        // Created means the document as the server first loaded it: the oldest session start.
+        const created = [...(history.versions as { source: string; version: string }[])]
+          .reverse()
+          .find(({ source }) => source === 'session');
         baseline = values.all ? 'all' : agent ? 'agent' : 'creation';
-        result = await read(agent?.version ?? history.earliest);
+        result = await read(
+          agent?.version ?? (values.all ? undefined : created?.version) ?? history.earliest,
+        );
       }
       const blocks = changedBlocks(result);
       captured = { baseline: baseline!, from: result.from, to: result.to, ...blocks };
