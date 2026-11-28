@@ -492,6 +492,26 @@ describe('artdekt start', () => {
     expect(fs.statSync(machine().events).mode & 0o777).toBe(0o600);
   }, 30000);
 
+  test('an older CLI replacing an unresponsive newer Hub records it as unresponsive', async () => {
+    isolation.ARTDEKT_ARTIFACTS_PORTS = String(await freePort());
+    const project = newProject();
+    run(['start', '--project-dir', project, '--no-open'], { ARTDEKT_ARTIFACTS_VERSION: '9.9.8' });
+    const pid = serverPid();
+    process.kill(pid, 'SIGSTOP');
+    try {
+      run(['start', '--project-dir', project, '--no-open', '--url-host', '127.0.0.1'], {
+        ARTDEKT_ARTIFACTS_VERSION: '9.9.7',
+      });
+    } finally {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {}
+    }
+    expect(hubEvents()).toContainEqual(
+      expect.objectContaining({ action: 'replace', reason: 'unresponsive', pid }),
+    );
+  }, 60000);
+
   test('a release CLI replaces an unresponsive source Hub', () => {
     const project = newProject();
     run(['start', '--project-dir', project], {}, localLauncher);

@@ -314,11 +314,10 @@ export async function start(options: StartOptions, emit: Emit): Promise<number> 
       const keepLocal = decision === 'keep-local-build';
       // A newer Hub is never downgraded, not even to change how it listens.
       const keepNewer = decision === 'keep-older-cli';
-      if (
-        decision !== 'replace' &&
-        (!mismatch || keepLocal || keepNewer) &&
-        (await answers(info, running))
-      ) {
+      // A Hub that should be kept is replaced only because it does not answer.
+      const keepable = decision !== 'replace' && (!mismatch || keepLocal || keepNewer);
+      const answering = keepable && (await answers(info, running));
+      if (answering) {
         if (keepLocal && mismatch) {
           recordHubEvent(machine, { action: 'keep', reason: 'local-build-settings', pid: running });
           throw new CliError(
@@ -356,9 +355,9 @@ export async function start(options: StartOptions, emit: Emit): Promise<number> 
         reason:
           decision === 'replace'
             ? 'version-changed'
-            : mismatch && !keepLocal
-              ? 'settings-changed'
-              : 'unresponsive',
+            : keepable
+              ? 'unresponsive'
+              : 'settings-changed',
         pid: running,
       });
     }
