@@ -18,18 +18,6 @@ export function DocumentationPage({ slug, locale }: { slug?: string[]; locale: L
     <DocsPage
       slots={{ toc: { provider: TOCProvider, main: TOC, popover: DocumentationTOCPopover } }}
       toc={page.data.toc}
-      tableOfContent={{
-        footer: (
-          <a
-            className="mt-6 border-t pt-4 text-sm text-fd-muted-foreground"
-            href="https://github.com/yusixian/anjian/issues"
-          >
-            {locale === 'zh'
-              ? '发现错误？在 GitHub 反馈 ↗'
-              : 'Found an error? Report it on GitHub ↗'}
-          </a>
-        ),
-      }}
     >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>

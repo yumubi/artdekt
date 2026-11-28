@@ -5,14 +5,14 @@ description: Grab a macOS/Linux release package or build from source to run Artd
 
 <Environment locale="en" />
 
-## Option 1: Download a release package (fastest) [#install-and-start]
+## Option 1: Standalone package [#install-and-start]
 
-Grab the archive and `.sha256` file from [GitHub Releases](https://github.com/yusixian/anjian/releases) (Node.js is bundled inside—just verify, unpack, and run):
+Artdekt has no release page yet. Build the standalone package from source on the target platform (packaging and self-check steps are in `docs/install.md` in the source). Node.js is bundled inside, so once you have the archive and its `.sha256` file, verify, unpack, and run:
 
 - **macOS**: `darwin-arm64` for Apple Silicon, `darwin-x64` for Intel (`shasum -a 256 -c <file>.sha256`).
 - **Linux (glibc)**: `linux-x64` for `x86_64`, `linux-arm64` for `aarch64` (`sha256sum -c <file>.sha256`).
 
-Then run `./artdekt start --project-dir /abs/path/to/your-project --no-open --foreground`. See [docs/install.md](https://github.com/yusixian/anjian/blob/main/docs/install.md) for details.
+Then run `./artdekt start --project-dir /abs/path/to/your-project --no-open --foreground`. See `docs/install.md` in the source for details.
 
 ## Option 2: Build from source [#build-from-source]
 

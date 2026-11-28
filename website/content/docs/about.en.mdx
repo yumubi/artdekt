@@ -5,22 +5,20 @@ description: Upstream origin, licensing, and maintenance boundaries for Artdekt.
 
 ## Origin [#project-origins]
 
-Artdekt is forked from [Innei/ryugi v1.51.2](https://github.com/Innei/ryugi/tree/v1.51.2) (commit `6054b65ab9b2208a234a78632eb065cfeb3eb166`) and maintained independently for personal workflows, bilingual UX, local-first usage, and self-hosting.
+Artdekt is a fork of [yusixian/anjian](https://github.com/yusixian/anjian) (commit `d66b11946f7eccf688cb1eaa0159590778e27f73`, AGPL-3.0), maintained independently and not affiliated with Innei/ryugi or artideck. anjian itself is forked from [Innei/ryugi v1.51.2](https://github.com/Innei/ryugi/tree/v1.51.2) (commit `6054b65ab9b2208a234a78632eb065cfeb3eb166`).
 
-Thanks to Innei and the Ryugi contributors, as well as Jesse Vincent and the [Superpowers](https://github.com/obra/superpowers) contributors. Full attribution lives in `UPSTREAM.md`.
+Thanks to the anjian author, Innei and the Ryugi contributors, as well as Jesse Vincent and the [Superpowers](https://github.com/obra/superpowers) contributors. Full attribution lives in `UPSTREAM.md` in the source.
 
 ## Licenses
 
-| Scope | License |
-| --- | --- |
-| `artifacts/` app & build output | [AGPL-3.0-only](https://github.com/yusixian/anjian/blob/main/artifacts/LICENSE) |
-| Skills, integrations & docs | [MIT License](https://github.com/yusixian/anjian/blob/main/LICENSE) |
-| Third-party dependencies | Respective open-source licenses |
+| Scope                           | License                                           |
+| ------------------------------- | ------------------------------------------------- |
+| `artifacts/` app & build output | AGPL-3.0-only (`artifacts/LICENSE` in the source) |
+| Skills, integrations & docs     | MIT License (`LICENSE` at the source root)        |
+| Third-party dependencies        | Respective open-source licenses                   |
 
 Renaming does not change inherited licenses. If you run a modified version as a network service for others, follow the AGPL-3.0 source-availability requirement.
 
-## Independent maintenance [#maintenance-and-updates]
+## Source and updates [#maintenance-and-updates]
 
-Artdekt does not connect to Ryugi Cloud and does not auto-download upstream packages. All builds and releases come directly from this repository.
-
-[Browse the source on GitHub](https://github.com/yusixian/anjian)
+Artdekt has no public source repository or release page yet. Ask the operator of the instance you are using for its corresponding source; AGPL-3.0 requires them to provide it. Artdekt does not connect to Ryugi Cloud and does not auto-download upstream packages; install packages are built from source.

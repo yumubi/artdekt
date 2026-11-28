@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Code,
   FileText,
-  Github,
   Laptop,
   PanelsTopLeft,
   Server,
@@ -158,10 +157,6 @@ export function HomePage({ locale }: { locale: Locale }) {
             <Link href={localePath('/docs/updates', locale)}>
               {locale === 'zh' ? '更新记录' : 'Updates'}
             </Link>
-            <a href="https://github.com/yusixian/anjian">
-              <Github />
-              GitHub
-            </a>
             <Link href={localePath('/docs/about', locale)}>
               {locale === 'zh' ? '开源与许可' : 'License & Credits'}
               <ArrowUpRight />

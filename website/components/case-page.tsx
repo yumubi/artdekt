@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, Info } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
 import { type Locale, localePath } from '@/lib/i18n';
@@ -119,21 +119,6 @@ export function UseCasesPage({ locale }: { locale: Locale }) {
             <ScreenshotTranscript index={index} locale={locale} />
           </figure>
         ))}
-      </div>
-      <div className="note">
-        <Info />
-        <p>
-          {locale === 'zh'
-            ? '想直接看这份设计稿的公开只读版本？点右边按钮即可免登录预览。'
-            : 'Want to browse the read-only snapshot of this artboard? No sign-in required.'}
-        </p>
-        <a
-          className="btn btn-ghost btn-sm"
-          href="https://anjian.cosine.ren/s/eTPVcN0J7yUd7-a1Gu9fv0FSsKRP3b7fUGoGqyfKfzA"
-        >
-          {locale === 'zh' ? '查看公开作品' : 'View public snapshot'}
-          <ArrowUpRight />
-        </a>
       </div>
     </main>
   );

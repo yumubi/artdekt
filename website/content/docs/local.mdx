@@ -5,14 +5,14 @@ description: 下载 macOS / Linux 安装包或从源码构建，5 分钟在自�
 
 <Environment />
 
-## 方式一：下载安装包（最快） [#安装与启动]
+## 方式一：独立安装包（最省事） [#安装与启动]
 
-到 [GitHub Releases](https://github.com/yusixian/anjian/releases) 下载对应系统的归档和 `.sha256` 校验文件（包内已自带 Node.js，解压就能跑）：
+Artdekt 目前没有发行页。独立安装包要在目标平台上从源码打出来（打包和自检步骤见源码中的 `docs/install.md`），包内自带 Node.js，拿到归档和 `.sha256` 校验文件后解压就能跑：
 
 - **macOS**：Apple 芯片选 `darwin-arm64`，Intel 选 `darwin-x64`，校验用 `shasum -a 256 -c <校验文件>`。
 - **Linux（glibc）**：`x86_64` 选 `linux-x64`，`aarch64` 选 `linux-arm64`，校验用 `sha256sum -c <校验文件>`。
 
-解压后直接运行包内的 `./artdekt start --project-dir /绝对路径/你的项目 --no-open --foreground`。详细步骤见 [安装说明](https://github.com/yusixian/anjian/blob/main/docs/install.md)。
+解压后直接运行包内的 `./artdekt start --project-dir /绝对路径/你的项目 --no-open --foreground`。详细步骤见源码中的 `docs/install.md`。
 
 ## 方式二：从源码构建 [#源码构建]
 

@@ -1,6 +1,6 @@
 'use client';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
-import { Github, Menu, Moon, Search, Sun } from 'lucide-react';
+import { Menu, Moon, Search, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
@@ -79,13 +79,6 @@ export function Header({ locale }: { locale: Locale }) {
           <Sun className="light-logo" />
           <Moon className="dark-logo" />
         </button>
-        <a
-          aria-label={locale === 'zh' ? 'GitHub 仓库' : 'GitHub repository'}
-          className="icon-button desktop-github"
-          href="https://github.com/yusixian/anjian"
-        >
-          <Github />
-        </a>
         <details
           className="mobile-menu"
           ref={menu}
@@ -119,9 +112,6 @@ export function Header({ locale }: { locale: Locale }) {
             <button onClick={themeToggle}>
               {locale === 'zh' ? '切换深浅主题' : 'Toggle theme'}
             </button>
-            <a href="https://github.com/yusixian/anjian">
-              {locale === 'zh' ? 'GitHub 仓库' : 'GitHub repository'}
-            </a>
           </nav>
         </details>
       </div>

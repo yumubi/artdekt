@@ -5,7 +5,7 @@ description: Try the whiteboard, slide, storyboard, document review, and Agent f
 
 ## Check your version
 
-These workflows require an Artdekt build with [the Ryugi sync batch](https://github.com/yusixian/anjian/pull/81) and the follow-up features listed below. Check the [release notes](/docs/updates) for published versions. Your self-hosted server and local CLI update separately. See [local setup](/docs/local) for building from source.
+These workflows require an Artdekt build with the features listed below; where they came from is recorded in `docs/upstream-capabilities.md` in the source. Your self-hosted server and local CLI update separately. See [local setup](/docs/local) for building from source.
 
 ## Whiteboards
 
@@ -62,9 +62,9 @@ Set `$project` to the artifact project directory. Replace `demo` with the HTML a
 
 ## macOS installation
 
-Use the [official Artdekt Releases page](https://github.com/yusixian/anjian/releases) for published downloads. Artdekt supports standalone archives with a bundled runtime. When a release supplies archives, choose `darwin-arm64` for Apple silicon or `darwin-x64` for Intel, download the matching `.tar.gz.sha256`, and check the archive with `shasum -a 256 -c <checksum-file>` before extracting. Building from source is also supported. [Local setup](/docs/local)
+Artdekt has no release page; build the standalone archive from source on the matching Mac. Choose `darwin-arm64` for Apple silicon or `darwin-x64` for Intel, and check the archive against its `.tar.gz.sha256` with `shasum -a 256 -c <checksum-file>` before extracting. [Local setup](/docs/local)
 
 ## Phone mockups and reference sharing
 
-- **Phone mockups.** The [phone mockups pull request](https://github.com/yusixian/anjian/pull/84) adds `artdekt start --mockup --json --project-dir /path/to/project --artifact artboard/booking-review`. Put your alternatives in one artboard choice group and use the same phone dimensions and safe areas so reviewers can compare the layouts. The built-in reference is available with `artdekt skills get artifacts --reference phone-mockups.md`.
-- **Share a document with selected references.** The [document sharing pull request](https://github.com/yusixian/anjian/pull/85) adds a reference checklist in the document's **Share** dialog. Select the direct, same-project references you want readers to open, check the scope shown for each reference, and publish. Included links expire with the parent share. Unselected and nested references display as labels.
+- **Phone mockups.** Run `artdekt start --mockup --json --project-dir /path/to/project --artifact artboard/booking-review`. Put your alternatives in one artboard choice group and use the same phone dimensions and safe areas so reviewers can compare the layouts. The built-in reference is available with `artdekt skills get artifacts --reference phone-mockups.md`.
+- **Share a document with selected references.** The document's **Share** dialog has a reference checklist. Select the direct, same-project references you want readers to open, check the scope shown for each reference, and publish. Included links expire with the parent share. Unselected and nested references display as labels.

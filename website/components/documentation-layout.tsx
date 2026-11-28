@@ -11,7 +11,6 @@ import { source } from '@/lib/source';
 export function DocumentationLayout({ children, locale }: { children: ReactNode; locale: Locale }) {
   return (
     <DocsLayout
-      githubUrl="https://github.com/yusixian/anjian"
       sidebar={{ components: { Separator: DocsSidebarSeparator } }}
       tree={source.getPageTree(locale)}
       links={[
