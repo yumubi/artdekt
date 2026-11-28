@@ -195,11 +195,20 @@ export function applyBoardAgentOp(
   }
   if (op.op === 'add') {
     const opened = openThread(op.anchor, 'agent', op.text, now, newId, { name });
-    const thread = isChoiceRecord(opened)
-      ? { ...opened, status: 'resolved' as const, statusAt: now, statusBy: 'agent' as const }
-      : opened;
+    const closed = { status: 'resolved' as const, statusAt: now, statusBy: 'agent' as const };
+    const thread =
+      isChoiceRecord(opened) || op.anchor.verdict === 'pass' ? { ...opened, ...closed } : opened;
+    // A pass the agent records for its human partner closes the group's open rejects, as the page does.
+    const rejected = (t: BoardThread) =>
+      op.anchor.verdict === 'pass' &&
+      t.anchor.group === op.anchor.group &&
+      t.anchor.verdict === 'reject' &&
+      t.status === 'open';
     return {
-      file: { ...file, threads: [...file.threads, thread] },
+      file: {
+        ...file,
+        threads: [...file.threads.map((t) => (rejected(t) ? { ...t, ...closed } : t)), thread],
+      },
       threadId: thread.id,
       messageId: thread.messages[0]!.id,
     };

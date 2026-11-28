@@ -479,6 +479,29 @@ export function createBoardCommentRegistry(options: Options) {
       push(id);
       return { threadId };
     },
+    // A verdict the agent records because its human partner said so: the same thread the page writes.
+    agentVerdict: (
+      id: string,
+      group: string,
+      verdict: 'pass' | 'reject',
+      text: string,
+      agent?: string,
+      admit?: CommentAdmission,
+    ) => {
+      const groups = groupSpecs(dirOf(id));
+      if (!groups[group]?.verify) throw new Error(`no verify group ${group} in artboard/${id}`);
+      const page = boardSpecs(dirOf(id))[groups[group]!.boards[0]!]?.page;
+      if (!page) throw new Error(`verify group ${group} has no board`);
+      // Stamped like a page verdict, so the group reads it against the boards as they are now.
+      const anchor = stamp({ page, group, verdict, x: 0, y: 0 }, fresh(id), groups);
+      const { threadId } = store(id, admit).applyAgent(
+        { op: 'add', anchor, text } as BoardAgentOp,
+        agent,
+        admit,
+      );
+      push(id);
+      return { threadId };
+    },
     agentSubmit: (
       id: string,
       round: string,

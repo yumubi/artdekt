@@ -208,6 +208,30 @@ async function serveAgentBoardComments(
     });
     return;
   }
+  if (fields.op === 'verdict') {
+    try {
+      if (!isId(fields.group) || (fields.verdict !== 'pass' && fields.verdict !== 'reject'))
+        throw new Error('verdict needs {group, verdict: "pass" | "reject", text}');
+      const text = typeof fields.text === 'string' ? fields.text.trim() : '';
+      if (fields.verdict === 'reject' && !text)
+        throw new Error('a reject needs the reason in text');
+      sendJson(
+        res,
+        200,
+        boardComments.agentVerdict(
+          id,
+          fields.group,
+          fields.verdict,
+          text || 'Passed',
+          agent,
+          requestStorageAdmission(req),
+        ),
+      );
+    } catch (err) {
+      sendJson(res, 400, { error: (err as Error).message });
+    }
+    return;
+  }
   if (fields.op === 'choose' || fields.op === 'submit') {
     try {
       if (fields.op === 'choose') {

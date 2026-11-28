@@ -334,7 +334,7 @@ describe('artdekt comment', () => {
       (await run(['comment', 'list', '--project-dir', dir, '--artifact', 'html/x'])).out.error,
     ).toContain('document/<id>');
     expect((await run(['comment', 'erase', ...doc(dir)])).out.error).toContain(
-      'list, read, ack, add, reply, resolve, choose or submit',
+      'list, read, ack, add, reply, resolve, choose, submit, pass or reject',
     );
     expect((await run(['comment', 'reply', ...doc(dir), '--text', 'x'])).out.error).toContain(
       '--thread',
@@ -562,6 +562,62 @@ describe('artboard comments', () => {
         (g: { id: string }) => g.id,
       ),
     ).toEqual(['q1']);
+  }, 20_000);
+
+  test('pass and reject record a verdict on a verify group, marked as the agent', async () => {
+    const dir = await artboardProject({
+      boards: {
+        a: { file: 'pages/a.html', page: 'p', x: 0, y: 0, w: 640, h: 400 },
+        b: { file: 'pages/a.html', page: 'p', x: 720, y: 0, w: 640, h: 400 },
+      },
+      groups: {
+        g: { title: '首页', boards: ['a'], verify: true },
+        h: { title: '设置', boards: ['b'], verify: true },
+      },
+    });
+    const verdicts = async () =>
+      Object.fromEntries(
+        (
+          await run([
+            'comment',
+            'list',
+            ...board(dir),
+            '--section',
+            'groups',
+            '--kind',
+            'verify',
+            '--all',
+          ])
+        ).out.items.map((g: { id: string; verdict: string }) => [g.id, g.verdict]),
+      );
+    expect((await run(['comment', 'reject', ...board(dir), '--group', 'g'])).out.error).toMatch(
+      /--text/,
+    );
+    expect(
+      (await run(['comment', 'reject', ...board(dir), '--group', 'g', '--text', '字号小了'])).out,
+    ).toMatchObject({
+      type: 'verdict-recorded',
+      group: 'g',
+      verdict: 'reject',
+    });
+    expect(await verdicts()).toEqual({ g: 'reject', h: 'pending' });
+    expect(
+      (await run(['comment', 'pass', ...board(dir), '--all', '--text', '你在终端里确认通过'])).code,
+    ).toBe(0);
+    expect(await verdicts()).toEqual({ g: 'pass', h: 'pass' });
+    const groups = (await run(['comment', 'list', ...board(dir), '--section', 'groups', '--all']))
+      .out.items;
+    expect(groups.find((g: { id: string }) => g.id === 'g').rejectThreads).toBe(0);
+    const recorded = JSON.parse(
+      fs.readFileSync(path.join(dir, '.artdekt/artifacts/artboard/review/comments.json'), 'utf8'),
+    );
+    expect(recorded.threads.at(-1).messages[0]).toMatchObject({
+      author: 'agent',
+      text: '你在终端里确认通过',
+    });
+    expect((await run(['comment', 'pass', ...board(dir), '--group', 'nope'])).out.error).toMatch(
+      /no verify group nope/,
+    );
   }, 20_000);
 
   test('choose and submit record a terminal answer on the board', async () => {

@@ -20,6 +20,8 @@ export const COMMENT_ACTIONS = [
   'resolve',
   'choose',
   'submit',
+  'pass',
+  'reject',
 ] as const;
 export type CommentAction = (typeof COMMENT_ACTIONS)[number];
 
@@ -291,7 +293,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
   const action = COMMENT_ACTIONS.find((name) => name === options.action);
   if (!action)
     throw new CliError(
-      'comment needs an action: list, read, ack, add, reply, resolve, choose or submit',
+      'comment needs an action: list, read, ack, add, reply, resolve, choose, submit, pass or reject',
     );
   const artifact = options.artifact;
   if (!artifact || !ARTIFACT.test(artifact))
@@ -570,6 +572,50 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
     return 0;
   }
 
+  if (action === 'pass' || action === 'reject') {
+    if (type !== 'artboard')
+      throw new CliError(
+        `comment ${action} records a verdict on an artboard verify group; a verify report's reviews point at those groups`,
+      );
+    if (action === 'reject' && !options.text?.trim())
+      throw new CliError('comment reject needs --text <the reason>');
+    if (!options.group && !(action === 'pass' && options.all))
+      throw new CliError(
+        `comment ${action} needs --group <groupId>${action === 'pass' ? ', or --all' : ''}`,
+      );
+    const groups = options.group
+      ? [options.group]
+      : (
+          ((await call({ op: 'list', all: true })).groups as
+            { id: string; kind?: string; verdict?: string }[] | undefined) ?? []
+        )
+          .filter((group) => (group.kind ?? 'verify') === 'verify' && group.verdict !== 'pass')
+          .map((group) => group.id);
+    const recorded = [];
+    for (const group of groups) {
+      const json = await call({
+        op: 'verdict',
+        group,
+        verdict: action,
+        ...(options.text ? { text: options.text } : {}),
+        ...(agent ? { agent } : {}),
+      });
+      recorded.push({ group, threadId: json.threadId });
+    }
+    emit(
+      options.group
+        ? {
+            type: 'verdict-recorded',
+            artifact,
+            group: options.group,
+            verdict: action,
+            threadId: recorded[0]?.threadId,
+          }
+        : { type: 'verdicts-recorded', artifact, verdict: action, groups: recorded },
+    );
+    return 0;
+  }
+
   const request = requestOf(options, action, type);
   // A reply names its session so the server can record which messages it answers.
   let replySession: string | undefined;
@@ -795,6 +841,10 @@ export function commentText(value: Record<string, unknown>): string | null {
       ...nextLines(value),
     ].join('\n\n');
   }
+  if (value.type === 'verdict-recorded')
+    return `Recorded ${value.verdict} on ${value.group} (thread ${value.threadId})`;
+  if (value.type === 'verdicts-recorded')
+    return `Recorded ${value.verdict} on ${((value.groups as { group: string }[]) ?? []).map(({ group }) => group).join(', ') || 'no groups'}`;
   if (value.type === 'comment-ack')
     return value.result === 'acknowledged'
       ? `Acknowledged ${value.receipt}`
@@ -851,6 +901,8 @@ export const commentCommand: CommandSpec = {
     'resolve --artifact <document|artboard|slides|storyboard|whiteboard>/<id> --thread <threadId>',
     'choose  --artifact artboard/<id> --group <groupId> (--board <boardId> | --clear)',
     'submit  --artifact artboard/<id> --round <roundId> [--withdraw]',
+    'pass    --artifact artboard/<id> (--group <groupId> | --all) [--text <note>]',
+    'reject  --artifact artboard/<id> --group <groupId> --text <reason>',
   ],
   details:
     'list previews what changed for this session and marks nothing read; --section threads lists each unread thread. --detail (or --sections all --detail) and read --thread deliver complete threads with a receipt: after using every delivered message, run ack --receipt. A later human reply stays unread. Without --text, add and reply read the message from stdin.',

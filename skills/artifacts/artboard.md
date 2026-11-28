@@ -326,7 +326,12 @@ node app/artdekt.cjs comment ack --json --project-dir /path/to/project --artifac
 ## Verify groups
 
 A group with `"verify": true` gets pass and reject buttons next to its title.
-Your human partner decides; you cannot pass or reject. When they ask you to
+Your human partner decides. When they give the verdict in the terminal
+instead of on the page, record exactly what they said:
+`comment pass --artifact artboard/<id> --group <groupId>` (or `--all` for
+every verify group not yet passed) and
+`comment reject --artifact artboard/<id> --group <groupId> --text <their reason>`.
+Never record a verdict they did not give. When they ask you to
 verify or show a built change, put the evidence (screenshots, recordings,
 boards) in a new group with `"verify": true`.
 
