@@ -5,7 +5,8 @@
 // --keep leaves the server running and prints the links, for browser screenshots.
 // --launcher <file> runs an installed entry point (a standalone package's `artdekt`, or an npm
 // bin) instead of node + dist/cli.cjs. --clean-env gives it a machine with nothing configured:
-// a fresh HOME, no proxy variables and only `dirname` and `ps` on PATH (M5).
+// a fresh HOME, no proxy variables and only `dirname` and `ps` on PATH (M5). --with-node adds
+// just `node` to that PATH, for an npm-installed bin whose launcher runs on the system Node.
 // --out <dir> writes the evidence somewhere other than reports/m4.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,6 +20,7 @@ const argv = process.argv.slice(2);
 const option = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 const keep = argv.includes('--keep');
 const cleanEnv = argv.includes('--clean-env');
+const withNode = argv.includes('--with-node');
 const launcher = option('--launcher') && path.resolve(option('--launcher'));
 const out = path.resolve(repo, option('--out') ?? 'reports/m4');
 // Either `node dist/cli.cjs …` or the installed launcher itself.
@@ -32,6 +34,7 @@ if (cleanEnv) {
   fs.mkdirSync(path.join(scratch, 'user'));
   fs.symlinkSync('/usr/bin/dirname', path.join(bin, 'dirname'));
   if (process.platform === 'darwin') fs.symlinkSync('/bin/ps', path.join(bin, 'ps'));
+  if (withNode) fs.symlinkSync(process.execPath, path.join(bin, 'node'));
 }
 const base = cleanEnv
   ? { PATH: bin, HOME: path.join(scratch, 'user') }
@@ -117,6 +120,7 @@ function run(...args) {
     encoding: 'utf8',
     timeout: 60000,
   });
+  if (result.error) return { code: null, json: { error: String(result.error) }, stderr: '' };
   const last = result.stdout.trim().split('\n').filter(Boolean).pop() ?? '{}';
   let json;
   try {
@@ -144,6 +148,10 @@ function startForeground() {
       }
     });
     child.on('exit', (code) => reject(new Error(`exited ${code}: ${text}`)));
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
   });
 }
 
@@ -166,14 +174,27 @@ const EXPECTED_TITLES = {
   'slides/talk': 'M4 幻灯片冒烟',
 };
 
+const evidence = path.join(out, 'smoke.json');
+let report;
+let server;
+
+function writeReport() {
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(evidence, `${JSON.stringify(report, null, 2)}\n`);
+}
+
 async function main() {
+  // Never leave an earlier run's result behind: a crash below writes a failed report instead.
+  fs.rmSync(evidence, { force: true });
   fixture();
-  const report = {
+  report = {
     startedAt: new Date().toISOString(),
     command: launcher
       ? `${launcher} <fixture> --no-open`
       : `node artifacts/dist/cli.cjs <fixture> --no-open`,
     cleanEnv,
+    withNode,
+    home: cleanEnv ? path.join(scratch, 'user') : os.homedir(),
     version: run('version').json,
     steps: [],
   };
@@ -182,8 +203,10 @@ async function main() {
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`);
   };
 
-  let server = await startForeground();
-  step('foreground start prints the viewer URL', true, { printed: server.printed });
+  server = await startForeground();
+  step('foreground start prints the viewer URL', /^http:\/\/[^/\s]+\/$/.test(server.url), {
+    printed: server.printed,
+  });
   const root = await status(server.url);
   step('viewer home answers HTTP 200', root.status === 200, root);
 
@@ -251,11 +274,8 @@ async function main() {
   report.links = links;
   report.finishedAt = new Date().toISOString();
   report.passed = report.steps.every((entry) => entry.ok);
-  fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(path.join(out, 'smoke.json'), `${JSON.stringify(report, null, 2)}\n`);
-  console.log(
-    `${report.passed ? 'ALL PASSED' : 'FAILED'} · ${path.relative(repo, path.join(out, 'smoke.json'))}`,
-  );
+  writeReport();
+  console.log(`${report.passed ? 'ALL PASSED' : 'FAILED'} · ${path.relative(repo, evidence)}`);
 
   if (keep) {
     console.log(JSON.stringify({ links, project, stop: 'Ctrl+C' }));
@@ -270,8 +290,18 @@ async function main() {
   process.exitCode = report.passed ? 0 : 1;
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error(error);
+  report = {
+    ...report,
+    finishedAt: new Date().toISOString(),
+    passed: false,
+    error: String(error?.stack ?? error),
+  };
+  writeReport();
+  console.log(`FAILED · ${path.relative(repo, evidence)}`);
+  if (server) await stopForeground(server).catch(() => {});
   run('stop');
+  fs.rmSync(scratch, { recursive: true, force: true });
   process.exitCode = 1;
 });
