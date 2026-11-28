@@ -31,9 +31,11 @@ export interface CommentOptions {
   board?: string;
   clear?: boolean;
   clip?: string;
+  cursor?: string;
   detail?: boolean;
   elements?: string;
   group?: string;
+  limit?: string;
   page?: string;
   peek?: boolean;
   projectDir: string;
@@ -45,8 +47,10 @@ export interface CommentOptions {
   session?: string;
   slide?: string;
   snapshot?: string;
+  status?: string;
   text?: string;
   thread?: string;
+  waitingOn?: string;
   withdraw?: boolean;
   x?: string;
   y?: string;
@@ -398,8 +402,27 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       groups?: unknown[];
       rounds?: unknown[];
     };
-    const captured: Captured = options.snapshot
-      ? readSnapshot<Captured>(projectDir, artifact, session, options.snapshot)
+    const limit = options.limit === undefined ? 10 : Number(options.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+      throw new CliError('--limit must be a whole number from 1 to 100');
+    if (options.status && !['open', 'resolved'].includes(options.status))
+      throw new CliError('--status must be open or resolved');
+    if (options.waitingOn && !['agent', 'human', 'any'].includes(options.waitingOn))
+      throw new CliError('--waiting-on must be agent, human or any');
+    let offset = 0;
+    let snapshotId = options.snapshot;
+    if (options.cursor) {
+      const position = readSnapshot<{ snapshot: string; offset: number }>(
+        projectDir,
+        artifact,
+        session,
+        options.cursor,
+      );
+      snapshotId = position.snapshot;
+      offset = position.offset;
+    }
+    const captured: Captured = snapshotId
+      ? readSnapshot<Captured>(projectDir, artifact, session, snapshotId)
       : await (async () => {
           const listed = await fetchList(!!options.all);
           return {
@@ -409,39 +432,74 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
             ...(listed.rounds ? { rounds: listed.rounds } : {}),
           };
         })();
+    const filtered = captured.threads.filter(
+      (thread) =>
+        (!options.status || thread.status === options.status) &&
+        (!options.waitingOn ||
+          options.waitingOn === 'any' ||
+          thread.waitingOn === options.waitingOn),
+    );
+    const filtering = !!(options.status || options.waitingOn);
+    const page = filtered.slice(offset, offset + limit);
+    const hasMore = offset + limit < filtered.length;
+    const filterArgs = [
+      ...(options.all ? ['--all'] : []),
+      ...(options.status ? ['--status', options.status] : []),
+      ...(options.waitingOn ? ['--waiting-on', options.waitingOn] : []),
+    ];
     const wantsThreads =
       options.sections === 'all' ||
       options.section === 'threads' ||
       (options.sections ?? '').split(',').includes('threads');
-    if (options.detail && (wantsThreads || options.snapshot))
-      return deliver(captured.threads, captured.baseline, {
+    if (options.detail && (wantsThreads || snapshotId))
+      return deliver(options.sections ? filtered : page, captured.baseline, {
         ...(captured.groups ? { groups: captured.groups } : {}),
         ...(captured.rounds ? { rounds: captured.rounds } : {}),
       });
     if (options.section === 'threads' || (options.section === undefined && options.sections)) {
-      const snapshot = saveSnapshot(projectDir, artifact, session, captured);
+      const snapshot = snapshotId ?? saveSnapshot(projectDir, artifact, session, captured);
+      const position = (at: number) =>
+        saveSnapshot(projectDir, artifact, session, { snapshot, offset: at });
+      const readArgs = [
+        'list',
+        '--section',
+        'threads',
+        '--detail',
+        ...(offset ? ['--cursor', position(offset)] : ['--snapshot', snapshot]),
+        '--limit',
+        String(limit),
+        ...filterArgs,
+      ];
       emit({
         type: 'comment-section',
         artifact,
         session,
         section: 'threads',
-        items: captured.threads.map(threadPreview),
+        items: page.map(threadPreview),
         snapshot,
+        page: { returned: page.length, total: filtered.length, hasMore },
         next: [
-          {
-            label: 'Read',
-            command: commandLine(
-              artifact,
-              projectDir,
-              session,
-              'list',
-              '--section',
-              'threads',
-              '--detail',
-              '--snapshot',
-              snapshot,
-            ),
-          },
+          ...(hasMore
+            ? [
+                {
+                  label: 'More',
+                  command: commandLine(
+                    artifact,
+                    projectDir,
+                    session,
+                    'list',
+                    '--section',
+                    'threads',
+                    '--limit',
+                    String(limit),
+                    '--cursor',
+                    position(offset + limit),
+                    ...filterArgs,
+                  ),
+                },
+              ]
+            : []),
+          { label: 'Read', command: commandLine(artifact, projectDir, session, ...readArgs) },
         ],
       });
       return 0;
@@ -456,7 +514,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       });
       return 0;
     }
-    const unread = captured.threads.filter((thread) => thread.unread !== false);
+    const unread = filtered.filter((thread) => thread.unread !== false);
     emit({
       type: 'comment-summary',
       artifact,
@@ -465,13 +523,22 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
         unread: unread.length,
         waitingOnAgent: unread.filter((thread) => thread.waitingOn === 'agent').length,
         ...(options.all ? { total: captured.threads.length } : {}),
+        ...(filtering ? { matched: filtered.length } : {}),
       },
       ...(captured.groups ? { groups: captured.groups.length } : {}),
       ...(captured.rounds ? { rounds: captured.rounds.length } : {}),
       next: [
         {
           label: 'Threads',
-          command: commandLine(artifact, projectDir, session, 'list', '--section', 'threads'),
+          command: commandLine(
+            artifact,
+            projectDir,
+            session,
+            'list',
+            '--section',
+            'threads',
+            ...filterArgs,
+          ),
         },
         {
           label: 'Review all',
@@ -483,6 +550,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
             '--sections',
             'all',
             '--detail',
+            ...filterArgs,
           ),
         },
       ],
@@ -775,62 +843,82 @@ export const commentCommand: CommandSpec = {
   details:
     'list previews what changed for this session and marks nothing read; --section threads lists each unread thread. --detail (or --sections all --detail) and read --thread deliver complete threads with a receipt: after using every delivered message, run ack --receipt. A later human reply stays unread. Without --text, add and reply read the message from stdin.',
   options: {
-    artifact: { type: 'string', value: '<type>/<id>', help: 'The artifact to comment on' },
-    clip: { type: 'string', value: '<clipId>', help: 'add: the storyboard clip to comment on' },
-    slide: { type: 'string', value: '<slideId>', help: 'add: the slide to comment on' },
-    all: { type: 'boolean', help: 'list: every thread, not only what changed' },
-    peek: {
+    'artifact': { type: 'string', value: '<type>/<id>', help: 'The artifact to comment on' },
+    'clip': { type: 'string', value: '<clipId>', help: 'add: the storyboard clip to comment on' },
+    'slide': { type: 'string', value: '<slideId>', help: 'add: the slide to comment on' },
+    'all': { type: 'boolean', help: 'list: every thread, not only what changed' },
+    'peek': {
       type: 'boolean',
       help: 'list: preview only (the default); kept for older instructions',
     },
-    session: {
+    'session': {
       type: 'string',
       value: '<id>',
       help: 'list, read, ack: the reader whose receipts these are',
     },
-    section: {
+    'section': {
       type: 'string',
       value: '<threads|groups|rounds>',
       help: 'list: read one review collection',
     },
-    sections: {
+    'sections': {
       type: 'string',
       value: '<all>',
       help: 'list: read every review collection; with --detail, deliver them',
     },
-    detail: { type: 'boolean', help: 'list: deliver the complete threads with a receipt' },
-    receipt: {
+    'detail': { type: 'boolean', help: 'list: deliver the complete threads with a receipt' },
+    'limit': { type: 'string', value: '<n>', help: 'list: threads per page (1–100, default 10)' },
+    'cursor': { type: 'string', value: '<cursor>', help: 'list: continue a captured page' },
+    'status': {
+      type: 'string',
+      value: '<open|resolved>',
+      help: 'list: only threads with this status',
+    },
+    'waiting-on': {
+      type: 'string',
+      value: '<agent|human|any>',
+      help: 'list: only threads waiting on this side',
+    },
+    'receipt': {
       type: 'string',
       value: '<receipt>',
       help: 'ack: confirm exactly the threads that delivery held',
     },
-    snapshot: {
+    'snapshot': {
       type: 'string',
       value: '<snapshot>',
       help: 'list: read a captured snapshot; read: a saved JSON list from an older CLI',
     },
-    block: { type: 'string', value: '<blockId>', help: 'add: the document block to comment on' },
-    elements: { type: 'string', value: '<id1,id2>', help: 'add: selected whiteboard element IDs' },
-    page: { type: 'string', value: '<pageId>', help: 'add: whiteboard page ID (defaults to main)' },
-    quote: {
+    'block': { type: 'string', value: '<blockId>', help: 'add: the document block to comment on' },
+    'elements': {
+      type: 'string',
+      value: '<id1,id2>',
+      help: 'add: selected whiteboard element IDs',
+    },
+    'page': {
+      type: 'string',
+      value: '<pageId>',
+      help: 'add: whiteboard page ID (defaults to main)',
+    },
+    'quote': {
       type: 'string',
       value: '<text>',
       help: 'add: the text in the block the comment is about',
     },
-    board: { type: 'string', value: '<boardId>', help: 'add: the artboard board to comment on' },
-    x: { type: 'string', value: '<px>', help: 'add: horizontal position on the board' },
-    y: { type: 'string', value: '<px>', help: 'add: vertical position on the board' },
-    thread: {
+    'board': { type: 'string', value: '<boardId>', help: 'add: the artboard board to comment on' },
+    'x': { type: 'string', value: '<px>', help: 'add: horizontal position on the board' },
+    'y': { type: 'string', value: '<px>', help: 'add: vertical position on the board' },
+    'thread': {
       type: 'string',
       value: '<threadId>',
       help: 'read, reply, resolve: the thread',
       dashValue: /^-[\w-]{9}$/,
     },
-    text: { type: 'string', value: '<text>', help: 'add, reply: the message' },
-    group: { type: 'string', value: '<groupId>', help: 'choose: the choice group' },
-    clear: { type: 'boolean', help: 'choose: clear the choice instead of naming a board' },
-    round: { type: 'string', value: '<roundId>', help: 'submit: the round' },
-    withdraw: { type: 'boolean', help: 'submit: withdraw the submission' },
+    'text': { type: 'string', value: '<text>', help: 'add, reply: the message' },
+    'group': { type: 'string', value: '<groupId>', help: 'choose: the choice group' },
+    'clear': { type: 'boolean', help: 'choose: clear the choice instead of naming a board' },
+    'round': { type: 'string', value: '<roundId>', help: 'submit: the round' },
+    'withdraw': { type: 'boolean', help: 'submit: withdraw the submission' },
   },
   positionals: 1,
   view: (value) => {
@@ -854,6 +942,10 @@ export const commentCommand: CommandSpec = {
         artifact: values.artifact as string | undefined,
         all: values.all as boolean | undefined,
         detail: values.detail as boolean | undefined,
+        cursor: values.cursor as string | undefined,
+        limit: values.limit as string | undefined,
+        status: values.status as string | undefined,
+        waitingOn: values['waiting-on'] as string | undefined,
         receipt: values.receipt as string | undefined,
         section: values.section as string | undefined,
         sections: values.sections as string | undefined,

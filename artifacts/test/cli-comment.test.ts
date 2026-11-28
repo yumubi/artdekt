@@ -845,6 +845,60 @@ describe('the review protocol: preview, read, acknowledge', () => {
     expect(bogus.out).toMatchObject({ code: 'E_CURSOR_EXPIRED' });
   }, 20_000);
 
+  test('pages through threads with --limit and --cursor, and filters by status and who replies', async () => {
+    const dir = await project();
+    const ids = [
+      await humanCreate(dir, 'b1', 'one'),
+      await humanCreate(dir, 'b1', 'two'),
+      await humanCreate(dir, 'b1', 'three'),
+    ];
+    const list = (...extra: string[]) =>
+      run(['comment', 'list', ...doc(dir), ...session, '--section', 'threads', ...extra]);
+    const first = await list('--limit', '1');
+    expect(first.out.items).toHaveLength(1);
+    expect(first.out.page).toEqual({ returned: 1, total: 3, hasMore: true });
+    const more = (first.out.next as { label: string; command: string }[]).find(
+      (n) => n.label === 'More',
+    );
+    const cursor = /--cursor (\S+)/.exec(more!.command)![1]!;
+    const second = await list('--limit', '1', '--cursor', cursor);
+    expect(second.out.items).toHaveLength(1);
+    expect(second.out.items[0].id).not.toBe(first.out.items[0].id);
+    expect(ids).toContain(second.out.items[0].id);
+
+    const page = await run([
+      'comment',
+      'list',
+      ...doc(dir),
+      ...session,
+      '--section',
+      'threads',
+      '--detail',
+      '--snapshot',
+      first.out.snapshot,
+      '--limit',
+      '1',
+    ]);
+    expect(page.out.threads.map((t: { id: string }) => t.id)).toEqual([first.out.items[0].id]);
+
+    expect((await list('--waiting-on', 'human')).out.items).toEqual([]);
+    expect((await list('--waiting-on', 'agent')).out.items).toHaveLength(3);
+    await run(['comment', 'resolve', ...doc(dir), '--thread', ids[0]!]);
+    expect(
+      (await list('--all', '--status', 'resolved')).out.items.map((t: { id: string }) => t.id),
+    ).toEqual([ids[0]]);
+    expect(
+      (await run(['comment', 'list', ...doc(dir), ...session, '--all', '--status', 'resolved'])).out
+        .threads,
+    ).toMatchObject({ matched: 1 });
+
+    await run(['stop', '--project-dir', dir]);
+    await run(['start', '--project-dir', dir, '--background']);
+    const stale = await list('--limit', '1', '--cursor', cursor);
+    expect(stale.code).toBe(1);
+    expect(stale.out).toMatchObject({ code: 'E_CURSOR_EXPIRED' });
+  }, 30_000);
+
   test('--sections all --detail delivers every unread thread under one receipt', async () => {
     const dir = await project();
     await humanCreate(dir, 'b1', 'one');
