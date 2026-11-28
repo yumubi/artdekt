@@ -288,13 +288,16 @@ selected nodes, on a spot inside a board, or on empty canvas. Read and
 answer through the CLI, never through `comments.json`.
 
 ```bash
-node app/artdekt.cjs comment list --json --project-dir /path/to/project --artifact artboard/<id>
+node app/artdekt.cjs comment list --json --project-dir /path/to/project --artifact artboard/<id> --sections all --detail
+node app/artdekt.cjs comment ack --json --project-dir /path/to/project --artifact artboard/<id> --receipt <receipt>
 ```
 
-- `list` prints what changed since you last ran it: new threads, replies,
-  edits, resolves. Run it whenever you work on the artboard, and when a
-  message says comment threads changed. `--all` prints every thread without
-  marking anything as read.
+- Reading is three steps, as for documents: `comment list` previews and marks
+  nothing read; `--sections all --detail` (or `comment read --thread <id>`)
+  delivers the complete threads, groups and rounds with a `receipt`; after
+  using every delivered message, run `comment ack --receipt <receipt>`. Run it
+  whenever you work on the artboard, and when a message says comment threads
+  changed. `--all` includes threads already read.
 - Each thread has an `id`, `waitingOn`, `messages` and an `anchor`: `page`
   and `x`/`y`. With a `board`, `x`/`y` are inside that board, and `nodes`
   (`board` + CSS `path` from `body`) and `offset` (where inside the node,
@@ -327,7 +330,7 @@ Your human partner decides; you cannot pass or reject. When they ask you to
 verify or show a built change, put the evidence (screenshots, recordings,
 boards) in a new group with `"verify": true`.
 
-- `comment list --json` returns `groups`: each verify group with `verdict`
+- `comment list --json --section groups --kind verify` returns each verify group with `verdict`
   (`pending`, `pass` or `reject`), `evidenceUpdated` and `rejectThreads`.
   Read it with the threads whenever you work on the artboard.
 - A reject is a thread on the group (`anchor.group`, `anchor.verdict:
@@ -356,9 +359,9 @@ bottom submits the round. A round is the groups under one title note.
   Run the notification's command to read and respond to the comment.
   Wait for the `artdekt-choices` submission (or an explicit request in the
   terminal) before drawing the next round.
-- `comment list --json` returns each choice group in `groups` (`kind:
-"choose"`, `choice`, `byRecommendation`, `threads`) and each round in
-  `rounds` (`id`, `state`: `open`, `submitted` or `closed`). `choice` is the
+- `comment list --json --section groups --kind choose` returns each choice group (`kind:
+"choose"`, `choice`, `byRecommendation`, `threads`; `--choice-state empty` keeps the unanswered ones) and `--section rounds` each round
+  (`id`, `state`: `open`, `submitted` or `closed`). `choice` is the
   answer; `byRecommendation: true` means they kept your recommendation; a
   `null` choice has no answer. Comments on any board of the group are part
   of the answer: read the threads too.

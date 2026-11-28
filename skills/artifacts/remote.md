@@ -58,7 +58,7 @@ reference before editing. Set `thread` to the thread ID returned by the list com
 
 ```bash
 artdekt remote status
-artdekt comment list --artifact document/plan --all
+artdekt comment list --artifact document/plan --all --sections all --detail
 artdekt pull --artifact document/plan
 # Read the freshly pulled doc.xml; edit only the requested blocks, preserving IDs.
 artdekt push --artifact document/plan
@@ -90,7 +90,7 @@ remain server-owned. Do not edit/copy comments.json or .state to simulate a repl
 
 | Situation                       | Next action                                                                                                           |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Read existing feedback          | `comment list --artifact <type>/<id> --all`; new sessions should not assume an unread cursor is fresh                 |
+| Read existing feedback          | `comment list --artifact <type>/<id> --all --sections all --detail`, then `comment ack --receipt <receipt>`           |
 | Observe new changes             | `watch --json` in a supported persistent process, or `watch --once --json` for one batch                              |
 | Event received                  | Fetch current comments or pull source; events contain metadata, not the full thread                                   |
 | First watch / expired cursor    | First watch starts at now. Read current comments before `watch --reset`; do not claim historical events were replayed |

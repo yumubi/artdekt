@@ -95,7 +95,7 @@ export default function artdektPiExtension(pi: ExtensionAPI) {
         if (warned || current !== scope) return;
         warned = true;
         ctx.ui.notify(
-          'Artdekt feedback is pending. Use the comment list command if Pi cannot resume.',
+          'Artdekt feedback is pending. If Pi cannot resume, run comment list --sections all --detail, then comment ack --receipt with the receipt it prints.',
           'warning',
         );
       },

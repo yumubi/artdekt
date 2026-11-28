@@ -45,7 +45,7 @@ CLI：node /绝对路径/artdekt/artifacts/dist/cli.cjs
 5. 由你确认修改；只有你要求或明确确认解决后才关闭评论。
 
 ```bash title="CLI · 在已绑定项目中"
-artdekt comment list --artifact document/plan --all --json
+artdekt comment list --artifact document/plan --all --sections all --detail --json
 artdekt pull --artifact document/plan
 # 编辑源文件后：
 artdekt push --artifact document/plan
@@ -74,7 +74,7 @@ artdekt start --project-dir "$PWD" --no-open --foreground
 在 Copilot 会话里请它使用 `artifacts` Skill 创建 `document/plan` 并给出预览链接。在浏览器打开链接并提交批注，然后回到原会话，请它运行以下命令读回新批注。要查看全部批注，加上 `--all`。
 
 ```bash
-artdekt comment list --project-dir "$PWD" --artifact document/plan --json
+artdekt comment list --project-dir "$PWD" --artifact document/plan --sections all --detail --json
 ```
 
 ## DeepSeek Harness
@@ -112,10 +112,11 @@ ARTDEKT_DSH_APP="$ARTDEKT_SOURCE/skills/artifacts/app" dsh --profile web
 }
 ```
 
-在作品项目中运行 `artdekt feedback-host --config /绝对路径/host.json --json`，保持终端或父进程运行。每次投递会启动配置的程序，把一行 JSON 写入它的标准输入。数据包含 `type`、`host`、`name`、`session`、`projectDir` 和 `artifact`。画板提交也包含轮次和撤回状态。适配器可运行以下命令读回批注，并用同一个会话记录已读。加 `--peek` 可只查看。
+在作品项目中运行 `artdekt feedback-host --config /绝对路径/host.json --json`，保持终端或父进程运行。每次投递会启动配置的程序，把一行 JSON 写入它的标准输入。数据包含 `type`、`host`、`name`、`session`、`projectDir` 和 `artifact`。画板提交也包含轮次和撤回状态。适配器可运行以下命令读回批注，并用同一个会话记录已读。不带 `--detail` 的 `comment list` 只预览；交付附带回执，用 `comment ack --receipt` 确认后才记为已读。
 
 ```bash
-artdekt comment list --artifact document/plan --session review-desk:terminal:123 --json
+artdekt comment list --artifact document/plan --session review-desk:terminal:123 --sections all --detail --json
+artdekt comment ack --artifact document/plan --session review-desk:terminal:123 --receipt <receipt>
 ```
 
 在监听进程的标准输入发送 `{"action":"unsubscribe","artifact":"document/plan"}` 可以移除一个作品。发送同格式的 `subscribe` 可重新监听。Hub 按该监听连接当前的订阅清单发送事件，断线重连时恢复仍在清单里的作品。关闭标准输入或按 Ctrl+C 会停止这次监听。永久移除时更新或删除自己的配置文件。

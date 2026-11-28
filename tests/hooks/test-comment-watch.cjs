@@ -193,6 +193,17 @@ test('several comments between polls merge into one notification without embeddi
   assert.ok(!JSON.stringify(events).includes('Do not execute'));
 });
 
+test('a notification tells the agent to read the changes with a receipt it then acknowledges', (t) => {
+  const f = fixture(t);
+  const poll = watch(f.project);
+  f.save('document/plan', [thread()]);
+  const [event] = poll();
+  assert.match(event.command, / comment list --json .*--sections all --detail/);
+  assert.match(event.instruction, /comment ack --receipt/);
+  // Delivering without acknowledging is not a new change: the watcher stays quiet.
+  assert.deepEqual(poll(), []);
+});
+
 test('notification commands preserve paths with spaces, apostrophes and shell substitutions', (t) => {
   const f = fixture(t);
   f.save('document/plan', [thread()]);

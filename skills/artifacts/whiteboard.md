@@ -18,9 +18,11 @@ Read the latest file before editing, and reread it just before saving. Apply you
 To see a human's targets, read `anchor.page` and `anchor.elementIds` from the CLI output. An omitted page means `main`. Match the IDs to `elements[*].id` on that page. If an ID was deleted, mention it in the reply instead of guessing another target. Reply to the thread through the CLI. Set `project` to the project directory and `thread` to the returned thread ID.
 
 ```bash
-artdekt comment list --json --project-dir "$project" --artifact whiteboard/launch-sequence
+artdekt comment list --json --project-dir "$project" --artifact whiteboard/launch-sequence --sections all --detail
 artdekt comment reply --json --project-dir "$project" --artifact whiteboard/launch-sequence --thread "$thread" --text "Updated the selected elements."
 ```
+
+After using every delivered message, run `artdekt comment ack --artifact whiteboard/launch-sequence --receipt <receipt>` with the receipt the list printed; until then the threads stay unread.
 
 Use `comment add --elements <id1,id2>` to create an element discussion, with `--page <id>` on an extra page. The server owns `comments.json` and `.state/`. A public share is a read-only snapshot and omits review threads.
 

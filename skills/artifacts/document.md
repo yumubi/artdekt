@@ -244,13 +244,21 @@ complete only once `dynamic["assets/<name>.html"].ran` is `true`.
 Read and answer comments through the CLI, never through `comments.json`.
 
 ```bash
-node app/artdekt.cjs comment list --json --project-dir /path/to/project --artifact document/<id>
+node app/artdekt.cjs comment list --json --project-dir /path/to/project --artifact document/<id> --sections all --detail
+node app/artdekt.cjs comment ack --json --project-dir /path/to/project --artifact document/<id> --receipt <receipt>
 ```
 
-- `list` prints what your human partner changed since you last ran it: new
-  threads, replies, edits, resolves. Run it whenever you work on the
-  document, and when a message says the document has new comments. `--all`
-  prints every thread without marking anything as read.
+- Reading is three steps. `comment list` alone previews what changed for
+  your session and marks nothing read; `--section threads` lists each unread
+  thread in one line. `--sections all --detail` (or `comment read --thread
+<id>`) delivers the complete threads with a `receipt`. After you have used
+  every delivered message (edited, replied, resolved), run `comment ack
+--receipt <receipt>`. Until then the threads stay unread, so an
+  interrupted session reads them again; a later human reply stays unread
+  after the ack. Run it whenever you work on the document, and when a
+  message says the document has new comments. `--all` includes threads
+  already read; `--limit`, `--cursor`, `--status` and `--waiting-on` page and
+  filter.
 - Each thread has an `id`, an `anchor` (`blockId`, `quote`), `waitingOn`
   and its `messages`. `"waitingOn": "agent"` means it is waiting on you.
 - A comment asking for a change: edit `doc.xml`, reply with what changed,

@@ -45,7 +45,7 @@ If a wrapper exists, record its path and reuse its fixed project and client conf
 5. You review the changes. Close comments only when you request or explicitly confirm resolution.
 
 ```bash title="CLI · In a linked project"
-artdekt comment list --artifact document/plan --all --json
+artdekt comment list --artifact document/plan --all --sections all --detail --json
 artdekt pull --artifact document/plan
 # After editing the source:
 artdekt push --artifact document/plan
@@ -74,7 +74,7 @@ artdekt start --project-dir "$PWD" --no-open --foreground
 Ask Copilot to use the `artifacts` Skill to create `document/plan` and give you its preview link. Open it in a browser and submit a comment. Return to the original session and ask Copilot to run the following command to read new comments. Add `--all` to see the full comment history.
 
 ```bash
-artdekt comment list --project-dir "$PWD" --artifact document/plan --json
+artdekt comment list --project-dir "$PWD" --artifact document/plan --sections all --detail --json
 ```
 
 ## DeepSeek Harness
@@ -112,10 +112,11 @@ Send local document comments and artboard feedback to a program you choose. Star
 }
 ```
 
-From the artifact project, run `artdekt feedback-host --config /absolute/path/host.json --json` and keep the terminal or parent process running. Each delivery starts the configured program and sends one JSON line to its standard input. The event includes `type`, `host`, `name`, `session`, `projectDir`, and `artifact`. Artboard submissions also identify the round and whether it was withdrawn. The adapter can use the following command to read comments and record them for the same session. Add `--peek` to inspect them without recording a read.
+From the artifact project, run `artdekt feedback-host --config /absolute/path/host.json --json` and keep the terminal or parent process running. Each delivery starts the configured program and sends one JSON line to its standard input. The event includes `type`, `host`, `name`, `session`, `projectDir`, and `artifact`. Artboard submissions also identify the round and whether it was withdrawn. The adapter can use the following commands to receive comments for the same session and record the read. A plain `comment list` only previews; the delivery's receipt marks the messages read once acknowledged with `comment ack --receipt`.
 
 ```bash
-artdekt comment list --artifact document/plan --session review-desk:terminal:123 --json
+artdekt comment list --artifact document/plan --session review-desk:terminal:123 --sections all --detail --json
+artdekt comment ack --artifact document/plan --session review-desk:terminal:123 --receipt <receipt>
 ```
 
 Send `{"action":"unsubscribe","artifact":"document/plan"}` to the watcher's standard input to remove one artifact. Use the same format with `subscribe` to listen again. The Hub filters events for this connection and restores its current subscriptions when the listener reconnects. Close standard input or press Ctrl+C to stop listening. Edit or remove your configuration file to make the change permanent.

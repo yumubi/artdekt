@@ -59,7 +59,7 @@ description: 从白板、幻灯片和分镜开始，完成一轮文档评审与 
 - **白板、幻灯片和分镜。** 先在作品的「Agent 反馈」连接目标 Lody 会话。给元素、页面或片段添加批注，选中要处理的批注后点「提交给 Agent」。结果回来后打开原批注和对应作品，核对再点「验收通过」。
 - **ChatGPT 桌面应用中的 Codex。** 安装或升级Artdekt插件后，打开 ChatGPT 桌面应用并切到 Codex，然后在「设置 → 钩子」查看Artdekt的待审 Hook，核对后批准。然后在要接收反馈的本地会话中，让Artdekt插件打开该项目的具体作品。如果反馈没有出现，检查钩子是否已通过审核，也可以用 `artdekt comment list` 读取该作品的批注。在该项目运行 `artdekt doctor codex --json`，可以查看钩子是否缺失、停用或需要重新审核。如果桌面应用在自定义位置，或你希望检查命令行安装，用 `--codex-bin /path/to/codex` 选择对应可执行文件。使用自定义配置目录时，保留该会话的 `CODEX_HOME`。
 - **本地 HTML 预览。** 在想接收反馈的 Codex 或 Claude Code 会话里运行下方命令。打开它返回的链接，在网页选中文字，点「发送选区」，然后选择接收会话。发送的是点击当时的选区和预览版本。
-- **另一工作区。** 从要接收反馈的 Codex 或 Claude Code 会话，用项目已有的启动器打开另一工作区里的具体作品。通知里的命令指向实际作品目录。不同会话的已读状态独立。用通知里的 `comment list --session <会话>` 读取该会话的反馈，或加 `--all` 查看历史并保留未读状态。
+- **另一工作区。** 从要接收反馈的 Codex 或 Claude Code 会话，用项目已有的启动器打开另一工作区里的具体作品。通知里的命令指向实际作品目录。不同会话的已读状态独立。用通知里的 `comment list --sections all --detail --session <会话>` 读取该会话的反馈，用完后 `comment ack --receipt <回执>` 确认；不带 `--detail` 只预览，加 `--all` 查看历史并保留未读状态。
 - **Pi 或 Antigravity。** Pi 安装本地Artdekt包后，用 `/artdekt-open document/plan` 打开并订阅。Antigravity CLI 用Artdekt的 `antigravity-session.cjs` 启动专用本地会话。安装和其他读取方式见源码中的 `docs/install.md`。
 
 ```bash title="在当前 Codex 或 Claude Code 会话执行"
