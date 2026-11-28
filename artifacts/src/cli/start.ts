@@ -11,6 +11,7 @@ import { openBrowser } from '../server/browser-focus';
 import { artifactAgentFile } from '../server/comment-names';
 import { recordHubEvent } from '../server/hub-events';
 import { ensureHome, type MachinePaths, machinePaths, readProjects } from '../server/machine';
+import { MAIN_PORTS } from '../server/ports';
 import { readEntries, registryDir, removeEntry } from '../server/registry';
 import { writeJsonAtomic } from '../server/state';
 import type { CommandSpec } from './command';
@@ -464,7 +465,7 @@ export const startCommand: CommandSpec = {
     'port': {
       type: 'string',
       value: '<n>',
-      help: 'Port to listen on (default: the first free of 27319-27321)',
+      help: `Port to listen on (default: the first free of ${MAIN_PORTS[0]}-${MAIN_PORTS.at(-1)})`,
     },
     'open': {
       type: 'boolean',

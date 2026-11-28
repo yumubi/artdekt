@@ -25,6 +25,7 @@ test.each(COMMANDS.map((command) => [command.name, command] as const))(
   (_name, command) => {
     const help = commandHelp(command);
     expect(help).toMatch(new RegExp(`^Usage: artdekt ${command.name}\\b`, 'm'));
+    expect(help).not.toMatch(new RegExp(`^Usage: artdekt ${command.name} ${command.name}\\b`, 'm'));
     for (const [name, option] of Object.entries(command.options)) {
       if (option.help === undefined) continue;
       expect(help).toMatch(new RegExp(`^  --${name}\\b`, 'm'));
@@ -43,8 +44,27 @@ test('comment help shows one usage line per action', () => {
 
 test('self-hosted CLI retains local commands without official cloud or updater commands', () => {
   const names = COMMANDS.map((command) => command.name);
-  expect(names).toEqual(expect.arrayContaining(['start', 'stop', 'check', 'comment', 'login', 'logout', 'link', 'push', 'pull', 'watch']));
+  expect(names).toEqual(
+    expect.arrayContaining([
+      'start',
+      'stop',
+      'check',
+      'comment',
+      'login',
+      'logout',
+      'link',
+      'push',
+      'pull',
+      'watch',
+    ]),
+  );
   expect(names).not.toContain('publish');
   expect(names).not.toContain('update');
   expect(rootHelp(COMMANDS)).not.toMatch(/ryugi|official cloud/i);
+});
+
+test('start help names the ports the server actually tries', async () => {
+  const { MAIN_PORTS } = await import('../src/server/ports');
+  const start = COMMANDS.find((command) => command.name === 'start')!;
+  expect(commandHelp(start)).toContain(`${MAIN_PORTS[0]}-${MAIN_PORTS.at(-1)}`);
 });

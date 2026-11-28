@@ -20,7 +20,8 @@ export async function check(options: CheckOptions, emit: Emit): Promise<number> 
   }
   if (status < 200 || status >= 300) throw new CliError(json.error || `HTTP ${status}`);
   emit({ type: 'checked', artifact: options.artifact, ...json });
-  return 0;
+  // 3 is the CLI's "issues found" code: an agent's script can tell there is something to fix.
+  return Array.isArray(json.warnings) && json.warnings.length > 0 ? 3 : 0;
 }
 
 export function checkText(value: Record<string, unknown>): string | null {

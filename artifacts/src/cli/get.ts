@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { listArtifacts, resolveArtifactDir } from '../server/artifacts';
+import { readSlideDeck } from '../server/slides';
 import { SLIDE_DECK_FILE } from '../shared/slides';
 import { SLIDE_HTML_FILE } from '../shared/slides-html';
 import { STORYBOARD_FILE } from '../shared/storyboard';
 import type { ArtifactType } from '../shared/types';
 import { WHITEBOARD_SCENE_FILE } from '../shared/whiteboard';
-import { listArtifacts, resolveArtifactDir } from '../server/artifacts';
-import { readSlideDeck } from '../server/slides';
 import type { CommandSpec } from './command';
 import { ARTIFACT_ERROR, ARTIFACT_PATTERN, CliError, projectPaths } from './paths';
 
@@ -29,9 +29,9 @@ export function documentOutline(xml: string) {
   for (let match = heading.exec(xml); match; match = heading.exec(xml)) {
     const id = /\bid\s*=\s*"([^"]*)"/.exec(match[2]!)?.[1] ?? null;
     const text = match[3]!
-      .replace(/<[^>]*>/g, '')
-      .replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => XML_ENTITIES[name]!)
-      .replace(/\s+/g, ' ')
+      .replaceAll(/<[^>]*>/g, '')
+      .replaceAll(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => XML_ENTITIES[name]!)
+      .replaceAll(/\s+/g, ' ')
       .trim();
     outline.push({ id, level: Number(match[1]), text });
   }
@@ -63,7 +63,10 @@ function titleFor(dir: string, type: ArtifactType, id: string) {
     if (text == null) return id;
     if (type === 'document') return documentOutline(text)[0]?.text || id;
     if (type === 'html') {
-      const title = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(text)?.[1]?.replace(/\s+/g, ' ').trim();
+      const title = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i
+        .exec(text)?.[1]
+        ?.replaceAll(/\s+/g, ' ')
+        .trim();
       return title || id;
     }
     const value: unknown = JSON.parse(text);
@@ -78,7 +81,7 @@ function titleFor(dir: string, type: ArtifactType, id: string) {
 export const getCommand: CommandSpec = {
   name: 'get',
   summary: 'List local artifacts or read one, without starting a server',
-  usage: ['get', 'get --artifact <type>/<id> [--source]'],
+  usage: ['[options]', '--artifact <type>/<id> [--source]'],
   details:
     'Without --artifact, lists the artifacts in this project. With --artifact, prints its title and file; a document also gets its heading outline. --source adds the complete native file. Reading never consumes feedback.',
   positionals: 1,
@@ -129,9 +132,11 @@ export const getCommand: CommandSpec = {
   },
   text: (value) => {
     if (value.type === 'artifacts')
-      return (value.artifacts as { artifact: string; title: string }[])
-        .map((item) => `${item.artifact}\t${item.title}`)
-        .join('\n') || 'No artifacts.';
+      return (
+        (value.artifacts as { artifact: string; title: string }[])
+          .map((item) => `${item.artifact}\t${item.title}`)
+          .join('\n') || 'No artifacts.'
+      );
     if (value.type !== 'artifact') return null;
     const lines = [`${value.artifact}: ${value.title}`, String(value.file)];
     for (const item of (value.outline as { level: number; text: string }[] | undefined) ?? [])

@@ -243,7 +243,8 @@ partner (a design, plan or review), every round follows the same steps.
    # {"type":"checked","artifact":"artboard/settings-nav","checkedAt":"…","warnings":[],"pending":[]}
    ```
 
-   Fix every warning. For `html` this includes `runtime: …` lines: errors
+   It exits 3 while there are warnings and 0 when there are none. Fix every
+   warning. For `html` this includes `runtime: …` lines: errors
    the page threw in their browser. They only count once `"ran": true`
    shows the new version has loaded there; until then, an empty list
    means "not run yet", not "no errors".

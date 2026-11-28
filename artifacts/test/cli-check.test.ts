@@ -106,7 +106,8 @@ describe('artdekt check', () => {
       '<doc><p id="b1">one</p><codeblock id="c1" lang="text"><![CDATA[┌───┐    ┌───┐\n│ a │ ─> │ b │\n└───┘    └───┘]]></codeblock></doc>',
     );
     const { code, out } = await run(['check', '--project-dir', dir, '--artifact', 'document/plan']);
-    expect(code).toBe(0);
+    // Exit 3 means "issues found", so an agent's script knows there is something to fix.
+    expect(code).toBe(3);
     expect(out.type).toBe('checked');
     expect(out.warnings.join('\n')).toMatch(/box-drawing/);
   });
