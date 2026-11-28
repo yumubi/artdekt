@@ -126,3 +126,91 @@ test('--format json gives opening a project an envelope instead of a bare URL', 
     spawnSync(process.execPath, [entry, 'stop'], { env, timeout: 15000 });
   }
 }, 40000);
+
+function projectWithDocument() {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-format-get-'));
+  dirs.push(project);
+  const dir = path.join(project, '.artdekt/artifacts/document/plan');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'doc.xml'), '<doc title="Plan"><p>x</p></doc>');
+  return project;
+}
+
+test('--quiet prints only the value the command declares', () => {
+  const { status, lines } = run(['version', '--quiet']);
+  expect(status).toBe(0);
+  expect(lines).toEqual([expect.stringMatching(/^\d+\.\d+\.\d+$/)]);
+});
+
+test('--quiet on a command without a single value names the formats it supports', () => {
+  const { status, lines, stderr } = run(['stop', '--quiet']);
+  expect(status).toBe(1);
+  const printed = `${lines.join('\n')}\n${stderr}`;
+  expect(printed).toContain('E_FORMAT_UNSUPPORTED');
+  expect(printed).toContain('Supported: brief, table, json, jsonl, raw');
+});
+
+test('--format jsonl prints a meta line, then one line per item', () => {
+  const { status, lines } = run([
+    'get',
+    '--project-dir',
+    projectWithDocument(),
+    '--format',
+    'jsonl',
+  ]);
+  expect(status).toBe(0);
+  expect(JSON.parse(lines[0]!)).toMatchObject({
+    schema: 'artdekt.cli/v1',
+    command: 'get',
+    seq: 0,
+    kind: 'meta',
+  });
+  expect(JSON.parse(lines[1]!)).toMatchObject({
+    kind: 'item',
+    seq: 1,
+    data: { artifact: 'document/plan' },
+  });
+  expect(lines).toHaveLength(2);
+});
+
+test('--fields keeps only the named item fields and rejects one that does not exist', () => {
+  const project = projectWithDocument();
+  const kept = run(['get', '--project-dir', project, '--fields', 'artifact', '--format', 'raw']);
+  expect(kept.status).toBe(0);
+  expect(JSON.parse(kept.lines.join('\n'))).toEqual({ items: [{ artifact: 'document/plan' }] });
+  const unknown = run([
+    'get',
+    '--project-dir',
+    project,
+    '--fields',
+    'artifact,nope',
+    '--format',
+    'json',
+  ]);
+  expect(unknown.status).toBe(1);
+  expect(JSON.parse(unknown.lines.at(-1)!)).toMatchObject({
+    outcome: 'error',
+    data: { code: 'E_ARGUMENT_INVALID', error: expect.stringMatching(/nope/) },
+  });
+});
+
+test('--format table aligns the items under a header row', () => {
+  const { status, lines } = run([
+    'get',
+    '--project-dir',
+    projectWithDocument(),
+    '--format',
+    'table',
+  ]);
+  expect(status).toBe(0);
+  expect(lines[0]).toMatch(/^artifact\s+title\s+file$/);
+  expect(lines[1]).toMatch(/^document\/plan\s+/);
+});
+
+test('--format raw prints the data without the envelope', () => {
+  const { status, lines } = run(['version', '--format', 'raw']);
+  expect(status).toBe(0);
+  const value = JSON.parse(lines.join('\n'));
+  expect(value.schema).toBeUndefined();
+  expect(value.type).toBe('cli-version');
+});

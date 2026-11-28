@@ -547,6 +547,11 @@ export const commentCommand: CommandSpec = {
     withdraw: { type: 'boolean', help: 'submit: withdraw the submission' },
   },
   positionals: 1,
+  view: (value) => {
+    if (value.type === 'comments')
+      return { items: (value.threads as Record<string, unknown>[] | undefined) ?? [] };
+    return typeof value.threadId === 'string' ? { scalar: value.threadId } : null;
+  },
   run: ({ values, positionals, projectDir }, emit) =>
     comment(
       {

@@ -737,3 +737,12 @@ test('reads document changes and saved review evidence without consuming comment
   const unread = await run(['comment', 'list', ...doc(dir)]);
   expect(JSON.stringify(unread.out)).toContain('Please verify.');
 });
+
+test('comment add --quiet prints only the new thread id', async () => {
+  const dir = await project();
+  const { stdout } = await run(
+    ['comment', 'add', ...doc(dir), '--block', 'b1', '--text', 'quiet', '--quiet'],
+    { json: false },
+  );
+  expect(stdout.trim()).toMatch(/^[\w-]{10}$/);
+});

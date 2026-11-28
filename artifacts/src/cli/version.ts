@@ -10,6 +10,7 @@ export const versionCommand: CommandSpec = {
     emit({ type: 'cli-version', version, sha, state });
     return 0;
   },
+  view: (value) => (value.type === 'cli-version' ? { scalar: String(value.version) } : null),
   text: (value) =>
     value.type === 'cli-version'
       ? `Artdekt CLI ${value.version}\nCommit: ${value.sha ?? 'unknown'} (${value.state})`

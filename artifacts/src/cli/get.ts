@@ -130,6 +130,12 @@ export const getCommand: CommandSpec = {
     });
     return 0;
   },
+  view: (value) =>
+    value.type === 'artifacts'
+      ? { items: value.artifacts as Record<string, unknown>[] }
+      : value.type === 'artifact'
+        ? { scalar: String(value.file) }
+        : null,
   text: (value) => {
     if (value.type === 'artifacts')
       return (

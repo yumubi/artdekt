@@ -29,6 +29,13 @@ export interface CommandSpec {
   summary: string;
   text?: (value: Record<string, unknown>) => string | null;
   usage?: string[];
+  /** The listed items (for table, jsonl and --fields) and the single value --quiet prints. */
+  view?: (value: Record<string, unknown>) => CommandView | null;
+}
+
+export interface CommandView {
+  items?: Record<string, unknown>[];
+  scalar?: string;
 }
 
 const BIN = 'artdekt';
@@ -42,13 +49,22 @@ export const COMMON: Options = {
   'json': { type: 'boolean', help: 'Print one JSON line (default when not in a terminal)' },
   'format': {
     type: 'string',
-    value: '<json|text>',
-    help: 'json: one artdekt.cli/v1 envelope per line; text: human-readable output',
+    value: '<brief|table|json|jsonl|raw|text>',
+    help: 'json: one artdekt.cli/v1 envelope per line; jsonl: a meta line, then one line per item; raw: the data without the envelope; table: items as aligned columns; brief or text: human-readable output',
   },
+  'fields': {
+    type: 'string',
+    value: '<fields>',
+    help: 'Keep only these item fields, separated by commas',
+  },
+  'quiet': { type: 'boolean', help: "Print only the command's single declared value" },
+  'verbose': { type: 'boolean', help: 'Print diagnostic details on stderr' },
 };
 
 export const CLI_SCHEMA = 'artdekt.cli/v1';
-export const FORMATS = ['json', 'text'] as const;
+export const FORMATS = ['json', 'text', 'brief', 'table', 'jsonl', 'raw'] as const;
+/** What --quiet's refusal lists: the formats every command supports. */
+export const LISTED_FORMATS = 'brief, table, json, jsonl, raw';
 export type Format = (typeof FORMATS)[number];
 
 /** Reads --format from raw argv; null when absent. Throws for values outside FORMATS. */
@@ -62,7 +78,9 @@ export function readFormat(argv: string[]): Format | null {
   }
   if (value === undefined) return null;
   if ((FORMATS as readonly string[]).includes(value)) return value as Format;
-  throw new CliError(`Unknown --format value: ${value || '(empty)'}. Use --format json or --format text.`);
+  throw new CliError(
+    `Unknown --format value: ${value || '(empty)'}. Use one of: ${LISTED_FORMATS}, text.`,
+  );
 }
 
 export function envelope(command: string, value: Record<string, unknown>) {

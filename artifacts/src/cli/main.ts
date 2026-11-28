@@ -12,6 +12,7 @@ import {
   wantsHelp,
 } from './command';
 import { COMMANDS } from './commands';
+import { readOutputOptions, renderResult } from './output';
 import { CliError } from './paths';
 import { type Emit, start } from './start';
 
@@ -23,7 +24,7 @@ const BROWSE_OPTIONS: Options = {
 
 function text(value: Record<string, unknown>) {
   if (typeof value.error === 'string')
-    return `Error: ${value.error}${value.nextStep ? `\nNext: ${value.nextStep}` : ''}`;
+    return `Error: ${typeof value.code === 'string' ? `${value.code}: ` : ''}${value.error}${value.nextStep ? `\nNext: ${value.nextStep}` : ''}`;
   for (const command of COMMANDS) {
     const line = command.text?.(value);
     if (line != null) return line;
@@ -78,19 +79,44 @@ async function main(argv: string[]) {
   } catch (err) {
     formatError = err as CliError;
   }
+  const output = readOutputOptions(argv);
+  const name_ = command?.name ?? 'open';
   const json =
     format === 'json' ||
-    (format !== 'text' &&
+    format === 'jsonl' ||
+    format === 'raw' ||
+    (format === null &&
       (argv.includes('--json') || (!command?.explicitJson && !process.stdout.isTTY)));
   const emit: Emit = (value) => {
+    if (typeof value.error !== 'string') {
+      const lines = renderResult(command, name_, value, format, output, text);
+      if (lines) {
+        for (const line of lines) console.info(line);
+        return;
+      }
+    } else if (format === 'raw') {
+      console.info(JSON.stringify(value));
+      return;
+    }
     const line = !json
       ? text(value)
-      : JSON.stringify(format === 'json' ? envelope(command?.name ?? 'open', value) : value);
+      : JSON.stringify(
+          format === 'json' || format === 'jsonl'
+            ? envelope(command?.name ?? 'open', value)
+            : value,
+        );
     if (!json && typeof value.error === 'string') console.error(line);
     else console.info(line);
   };
   try {
     if (formatError) throw formatError;
+    if (output.quiet && command && !command.view)
+      throw new CliError(
+        `quiet is not supported for ${command.name}. Supported: brief, table, json, jsonl, raw`,
+        {
+          code: 'E_FORMAT_UNSUPPORTED',
+        },
+      );
     if (command) {
       if (wantsHelp(rest)) {
         console.info(commandHelp(command));
@@ -109,6 +135,7 @@ async function main(argv: string[]) {
     return await browse(argv, format, emit);
   } catch (err) {
     // Under --format json every result, an unexpected failure included, is one envelope.
+    if (!(err instanceof CliError) && output.verbose) console.error((err as Error).stack);
     if (!(err instanceof CliError) && format === 'json') {
       emit({ error: (err as Error).message });
       return 1;
