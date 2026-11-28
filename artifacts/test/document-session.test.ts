@@ -193,6 +193,22 @@ test('writes each agent edit once, as a live agent change the viewer plays', asy
   );
 });
 
+test('a named agent edit still plays live in the viewer', async () => {
+  const { file, snapshotFile } = setup('<doc><p>one</p></doc>');
+  const session = await createDocumentSession({
+    file,
+    snapshotFile,
+    writeDelayMs: 5,
+    agentName: () => 'Claude (review)',
+  });
+  sessions.push(session);
+  await session.flush();
+  const { viewer, written } = await agentWrite(session, file);
+  viewer.binding.import(written[0]!);
+  expect(viewer.tags.at(-1)).toContain('agent-write');
+  viewer.binding.dispose();
+});
+
 test('the autosave after an agent write keeps the written blocks and their text', async () => {
   const { file, snapshotFile } = setup('<doc><p>one</p></doc>');
   const session = await open(file, snapshotFile);
@@ -386,7 +402,8 @@ test.each(protectedBlocks)(
 );
 
 test('a document with questions and references rejects a nested reference and still accepts edits', async () => {
-  const xml = '<doc><p>one</p><ask key="ready" prompt="Ready?"/>' + protectedBlocks[1]!.xml + '</doc>';
+  const xml =
+    '<doc><p>one</p><ask key="ready" prompt="Ready?"/>' + protectedBlocks[1]!.xml + '</doc>';
   const { file, snapshotFile } = setup(xml);
   const session = await open(file, snapshotFile);
   await session.flush();
@@ -398,8 +415,12 @@ test('a document with questions and references rejects a nested reference and st
   const [paragraph, , reference] = invalidPeer.getTree(TREE_NAME).roots()[0]!.children()!;
   reference!.move(paragraph);
   const invalidUpdate = invalidPeer.export({ mode: 'update', from: invalidFrom });
-  expect(() => session.importUpdate(invalidUpdate, DOCUMENT_FEATURES)).toThrow('<ref> must be a top-level block');
-  expect(() => session.saveUpdate(invalidUpdate, DOCUMENT_FEATURES)).toThrow('<ref> must be a top-level block');
+  expect(() => session.importUpdate(invalidUpdate, DOCUMENT_FEATURES)).toThrow(
+    '<ref> must be a top-level block',
+  );
+  expect(() => session.saveUpdate(invalidUpdate, DOCUMENT_FEATURES)).toThrow(
+    '<ref> must be a top-level block',
+  );
   await session.flush();
   expect(read(file)).toBe(before);
 
@@ -449,15 +470,21 @@ test.each([
   editor.setEditorState(editor.parseEditorState(source));
   if (action === 'cut')
     editor.update(() => $getRoot().getFirstChild()!.remove(), { discrete: true });
-  editor.update(() => {
-    const copy = $parseSerializedNode(source.root.children[0]!);
-    const selection = $getRoot().getLastChild()!.selectEnd();
-    $setSelection(selection);
-    expect(
-      editor.dispatchCommand(SELECTION_INSERT_CLIPBOARD_NODES_COMMAND, { nodes: [copy], selection }),
-    ).toBe(false);
-    selection.insertNodes([copy]);
-  }, { discrete: true });
+  editor.update(
+    () => {
+      const copy = $parseSerializedNode(source.root.children[0]!);
+      const selection = $getRoot().getLastChild()!.selectEnd();
+      $setSelection(selection);
+      expect(
+        editor.dispatchCommand(SELECTION_INSERT_CLIPBOARD_NODES_COMMAND, {
+          nodes: [copy],
+          selection,
+        }),
+      ).toBe(false);
+      selection.insertNodes([copy]);
+    },
+    { discrete: true },
+  );
   const questions = documentQuestions(editor.getEditorState().toJSON());
   expect(questions.map(({ id }) => id)).toEqual(expectedKeys);
   unregister();
@@ -475,9 +502,12 @@ test('rejects a duplicate question update without changing the live or saved doc
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
   const source = parseDocument(xml);
-  editor.update(() => {
-    $getRoot().append($parseSerializedNode(source.root.children[0]!));
-  }, { discrete: true });
+  editor.update(
+    () => {
+      $getRoot().append($parseSerializedNode(source.root.children[0]!));
+    },
+    { discrete: true },
+  );
   const update = peer.export({ mode: 'update', from });
   from.free();
   binding.dispose();
@@ -501,16 +531,22 @@ test('rejects an Agent upload that conflicts with a question added since its bas
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
   const source = parseDocument('<ask id="browser" key="first" prompt="Browser question"/>');
-  editor.update(() => {
-    $getRoot().append($parseSerializedNode(source.root.children[0]!));
-  }, { discrete: true });
+  editor.update(
+    () => {
+      $getRoot().append($parseSerializedNode(source.root.children[0]!));
+    },
+    { discrete: true },
+  );
   session.importUpdate(peer.export({ mode: 'update', from }), ['question']);
   from.free();
   binding.dispose();
   await session.flush();
   const before = read(file);
 
-  const incoming = base.replace('</doc>', '  <ask id="agent" key="first" prompt="Agent question"/>\n</doc>');
+  const incoming = base.replace(
+    '</doc>',
+    '  <ask id="agent" key="first" prompt="Agent question"/>\n</doc>',
+  );
   expect(() => session.prepareRemoteText(incoming)).toThrow('duplicate key "first"');
   expect(documentQuestions(session.state())).toEqual([{ id: 'first', prompt: 'Browser question' }]);
   expect(read(file)).toBe(before);
@@ -582,13 +618,15 @@ test('prepared remote edit counts the exact persisted XML and collaboration delt
   const before = fs.statSync(file).size + fs.statSync(snapshotFile).size;
   const activityFile = path.join(path.dirname(snapshotFile), 'agent-active');
   const planned = session.prepareRemoteText('<doc><p>other</p></doc>');
-  const projected = Buffer.byteLength(planned.xml) - fs.statSync(file).size + planned.stateDeltaBytes;
+  const projected =
+    Buffer.byteLength(planned.xml) - fs.statSync(file).size + planned.stateDeltaBytes;
   planned.validate();
   planned.stage();
   fs.writeFileSync(file, planned.xml);
   planned.commit();
   await session.flush();
-  const actual = fs.statSync(file).size + fs.statSync(snapshotFile).size + fs.statSync(activityFile).size;
+  const actual =
+    fs.statSync(file).size + fs.statSync(snapshotFile).size + fs.statSync(activityFile).size;
   expect(actual - before).toBe(projected);
   expect(fs.readFileSync(file, 'utf8')).toContain('other');
 });
@@ -603,12 +641,13 @@ test('prepared remote edit becomes invalid after another collaboration update', 
   const editor = createDocumentHeadlessEditor();
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
-  editor.update(() => $findText($getRoot(), 'first')!.setTextContent('human edit'), { discrete: true });
+  editor.update(() => $findText($getRoot(), 'first')!.setTextContent('human edit'), {
+    discrete: true,
+  });
   session.importUpdate(peer.export({ mode: 'update', from }));
   binding.dispose();
   expect(() => planned.validate()).toThrow('changed during upload');
 });
-
 
 test('first remote document keeps its prepared collaboration size on initial open', async () => {
   const { file, snapshotFile } = setup('<doc><p>placeholder</p></doc>');
@@ -634,13 +673,16 @@ test('prepared remote document preserves a concurrent human edit already in the 
   const editor = createDocumentHeadlessEditor();
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
-  editor.update(() => $findText($getRoot(), 'first')!.setTextContent('human edit'), { discrete: true });
+  editor.update(() => $findText($getRoot(), 'first')!.setTextContent('human edit'), {
+    discrete: true,
+  });
   session.importUpdate(peer.export({ mode: 'update', from }));
   binding.dispose();
   await session.flush();
   const beforeBytes = fs.statSync(file).size + fs.statSync(snapshotFile).size;
   const planned = session.prepareRemoteText(base.replace('</doc>', '<p>agent edit</p></doc>'));
-  const projectedDelta = Buffer.byteLength(planned.xml) - fs.statSync(file).size + planned.stateDeltaBytes;
+  const projectedDelta =
+    Buffer.byteLength(planned.xml) - fs.statSync(file).size + planned.stateDeltaBytes;
   planned.stage();
   fs.writeFileSync(file, planned.xml);
   planned.commit();
@@ -649,10 +691,10 @@ test('prepared remote document preserves a concurrent human edit already in the 
   expect(xml).toContain('human edit');
   expect(xml).toContain('agent edit');
   const activityFile = path.join(path.dirname(snapshotFile), 'agent-active');
-  const afterBytes = fs.statSync(file).size + fs.statSync(snapshotFile).size + fs.statSync(activityFile).size;
+  const afterBytes =
+    fs.statSync(file).size + fs.statSync(snapshotFile).size + fs.statSync(activityFile).size;
   expect(afterBytes - beforeBytes).toBeLessThanOrEqual(projectedDelta);
 });
-
 
 test('a failed snapshot write can be retried without poisoning later flushes', async () => {
   const { file, snapshotFile } = setup('<doc><p>first</p></doc>');
@@ -660,22 +702,36 @@ test('a failed snapshot write can be retried without poisoning later flushes', a
   const rename = fs.renameSync.bind(fs);
   let fail = true;
   const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
-    if (to === snapshotFile && fail) { fail = false; throw new Error('temporary storage failure'); }
+    if (to === snapshotFile && fail) {
+      fail = false;
+      throw new Error('temporary storage failure');
+    }
     return rename(from, to);
   });
   try {
     await expect(session.flush()).rejects.toThrow('Document could not be saved');
-  } finally { spy.mockRestore(); }
+  } finally {
+    spy.mockRestore();
+  }
   await session.flush();
   expect(fs.statSync(snapshotFile).size).toBeGreaterThan(0);
 });
 
 test('a throwing document subscriber does not roll back the committed remote edit', async () => {
   const { file, snapshotFile } = setup('<doc><p>before</p></doc>');
-  const session = await createDocumentSession({ file, snapshotFile, writeDelayMs: 5, log: () => { throw new Error('logger failed'); } });
+  const session = await createDocumentSession({
+    file,
+    snapshotFile,
+    writeDelayMs: 5,
+    log: () => {
+      throw new Error('logger failed');
+    },
+  });
   sessions.push(session);
   await session.flush();
-  const unsubscribe = session.subscribe(() => { throw new Error('observer failed'); });
+  const unsubscribe = session.subscribe(() => {
+    throw new Error('observer failed');
+  });
   const planned = session.prepareRemoteText('<doc><p>after</p></doc>');
   planned.stage();
   fs.writeFileSync(file, planned.xml);
@@ -685,7 +741,6 @@ test('a throwing document subscriber does not roll back the committed remote edi
   await session.flush();
   expect(fs.readFileSync(file, 'utf8')).toContain('after');
 });
-
 
 test('unchanged document repairs a missing or replaced snapshot on flush', async () => {
   const { file, snapshotFile } = setup('<doc><p>first</p></doc>');
@@ -702,12 +757,18 @@ test('unchanged document repairs a missing or replaced snapshot on flush', async
 
 test('quiesce keeps the session alive and defers autosaves until resume', async () => {
   const { file, snapshotFile } = setup('<doc><p>before</p></doc>');
-  const session = await createDocumentSession({ file, snapshotFile, writeDelayMs: 5, snapshotIntervalMs: 5 });
+  const session = await createDocumentSession({
+    file,
+    snapshotFile,
+    writeDelayMs: 5,
+    snapshotIntervalMs: 5,
+  });
   sessions.push(session);
   const resume = await session.quiesce();
   expect(fs.existsSync(snapshotFile)).toBe(true);
   await expect(session.quiesce()).rejects.toThrow('already paused');
-  const peer = new LoroDoc(); peer.import(session.snapshot());
+  const peer = new LoroDoc();
+  peer.import(session.snapshot());
   const editor = createDocumentHeadlessEditor();
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
@@ -733,7 +794,10 @@ test('failed quiesce restores autosave and permits a later quiesce', async () =>
   const rename = fs.renameSync.bind(fs);
   let failed = false;
   const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
-    if (to === file && !failed) { failed = true; throw new Error('disk unavailable'); }
+    if (to === file && !failed) {
+      failed = true;
+      throw new Error('disk unavailable');
+    }
     return rename(from, to);
   });
   await expect(session.quiesce()).rejects.toThrow('Document could not be saved');
@@ -747,34 +811,57 @@ test('quota rejection and snapshot installation failure preserve document state 
   const { file, snapshotFile } = setup('<doc><p>one</p></doc>');
   const session = await open(file, snapshotFile);
   await session.readyForRemoteUpload();
-  const peer = new LoroDoc(); peer.import(session.snapshot());
+  const peer = new LoroDoc();
+  peer.import(session.snapshot());
   const editor = createDocumentHeadlessEditor();
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
-  editor.update(() => $findText($getRoot(), 'one')!.setTextContent('one, saved transactionally'), { discrete: true });
-  const update = peer.export({ mode: 'update', from }); binding.dispose();
-  const oldXml = read(file); const oldSnapshot = fs.readFileSync(snapshotFile);
-  const oldState = session.state(); const events: DocumentEvent[] = [];
-  session.subscribe(event => events.push(event));
-  expect(() => session.saveUpdate(update, [], () => { throw new Error('quota exceeded'); })).toThrow('quota exceeded');
+  editor.update(() => $findText($getRoot(), 'one')!.setTextContent('one, saved transactionally'), {
+    discrete: true,
+  });
+  const update = peer.export({ mode: 'update', from });
+  binding.dispose();
+  const oldXml = read(file);
+  const oldSnapshot = fs.readFileSync(snapshotFile);
+  const oldState = session.state();
+  const events: DocumentEvent[] = [];
+  session.subscribe((event) => events.push(event));
+  expect(() =>
+    session.saveUpdate(update, [], () => {
+      throw new Error('quota exceeded');
+    }),
+  ).toThrow('quota exceeded');
   expect(read(file)).toBe(oldXml);
   expect(fs.readFileSync(snapshotFile)).toEqual(oldSnapshot);
-  expect(session.state()).toEqual(oldState); expect(events).toEqual([]);
+  expect(session.state()).toEqual(oldState);
+  expect(events).toEqual([]);
   const rename = fs.renameSync.bind(fs);
   const spy = vi.spyOn(fs, 'renameSync').mockImplementation((source, target) => {
-    if (target === snapshotFile && String(source).endsWith('.tmp')) throw new Error('snapshot write failed');
+    if (target === snapshotFile && String(source).endsWith('.tmp'))
+      throw new Error('snapshot write failed');
     rename(source, target);
   });
-  try { expect(() => session.saveUpdate(update)).toThrow('Document could not be saved'); }
-  finally { spy.mockRestore(); }
+  try {
+    expect(() => session.saveUpdate(update)).toThrow('Document could not be saved');
+  } finally {
+    spy.mockRestore();
+  }
   expect(read(file)).toBe(oldXml);
   expect(fs.readFileSync(snapshotFile)).toEqual(oldSnapshot);
-  expect(session.state()).toEqual(oldState); expect(events).toEqual([]);
+  expect(session.state()).toEqual(oldState);
+  expect(events).toEqual([]);
   let delta = 0;
-  session.saveUpdate(update, [], bytes => { delta = bytes; });
+  session.saveUpdate(update, [], (bytes) => {
+    delta = bytes;
+  });
   expect(read(file)).toContain('one, saved transactionally');
-  expect(delta).toBe(fs.statSync(file).size + fs.statSync(snapshotFile).size - Buffer.byteLength(oldXml) - oldSnapshot.byteLength);
-  expect(events.map(event => event.type)).toEqual(['update', 'saved']);
+  expect(delta).toBe(
+    fs.statSync(file).size +
+      fs.statSync(snapshotFile).size -
+      Buffer.byteLength(oldXml) -
+      oldSnapshot.byteLength,
+  );
+  expect(events.map((event) => event.type)).toEqual(['update', 'saved']);
   await session.flush();
   expect(read(file)).toContain('one, saved transactionally');
 });
@@ -791,32 +878,40 @@ test('background flush rolls back both files when snapshot installation fails an
   const editor = createDocumentHeadlessEditor();
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
-  editor.update(() => $findText($getRoot(), 'one')!.setTextContent('pending background edit'), { discrete: true });
+  editor.update(() => $findText($getRoot(), 'one')!.setTextContent('pending background edit'), {
+    discrete: true,
+  });
   session.importUpdate(peer.export({ mode: 'update', from }));
   binding.dispose();
   const events: DocumentEvent[] = [];
-  session.subscribe(event => events.push(event));
+  session.subscribe((event) => events.push(event));
   const rename = fs.renameSync.bind(fs);
   const spy = vi.spyOn(fs, 'renameSync').mockImplementation((source, target) => {
-    if (target === snapshotFile && String(source).endsWith('.tmp')) throw new Error('snapshot disk failure');
+    if (target === snapshotFile && String(source).endsWith('.tmp'))
+      throw new Error('snapshot disk failure');
     rename(source, target);
   });
   try {
     await expect(session.flush()).rejects.toThrow('Document could not be saved');
     expect(read(file)).toBe(oldXml);
     expect(fs.readFileSync(snapshotFile)).toEqual(oldSnapshot);
-    expect(events.filter(event => event.type === 'saved')).toEqual([]);
+    expect(events.filter((event) => event.type === 'saved')).toEqual([]);
     expect(JSON.stringify(session.state())).toContain('pending background edit');
-  } finally { spy.mockRestore(); }
+  } finally {
+    spy.mockRestore();
+  }
   await session.flush();
   expect(read(file)).toContain('pending background edit');
-  expect(events.filter(event => event.type === 'saved')).toHaveLength(1);
+  expect(events.filter((event) => event.type === 'saved')).toHaveLength(1);
   const restored = new LoroDoc();
   restored.import(fs.readFileSync(snapshotFile));
   const restoredEditor = createDocumentHeadlessEditor();
   const restoredBinding = createLoroBinding(restoredEditor, restored);
-  try { expect(restoredEditor.getEditorState().toJSON()).toEqual(session.state()); }
-  finally { restoredBinding.dispose(); }
+  try {
+    expect(restoredEditor.getEditorState().toJSON()).toEqual(session.state());
+  } finally {
+    restoredBinding.dispose();
+  }
 });
 
 test('invalid external XML preserves pending collaborative edits in a recovery snapshot', async () => {
@@ -829,59 +924,81 @@ test('invalid external XML preserves pending collaborative edits in a recovery s
   const editor = createDocumentHeadlessEditor();
   const binding = createLoroBinding(editor, peer);
   const from = peer.oplogVersion();
-  editor.update(() => $findText($getRoot(), 'one')!.setTextContent('recover this edit'), { discrete: true });
+  editor.update(() => $findText($getRoot(), 'one')!.setTextContent('recover this edit'), {
+    discrete: true,
+  });
   session.importUpdate(peer.export({ mode: 'update', from }));
   binding.dispose();
   fs.writeFileSync(file, '<doc><invalid');
   session.onFileText('<doc><invalid');
   const events: DocumentEvent[] = [];
-  session.subscribe(event => events.push(event));
+  session.subscribe((event) => events.push(event));
   await session.flush();
   expect(read(file)).toBe('<doc><invalid');
-  expect(events.filter(event => event.type === 'saved')).toEqual([]);
+  expect(events.filter((event) => event.type === 'saved')).toEqual([]);
   await session.close();
-  sessions = sessions.filter(item => item !== session);
+  sessions = sessions.filter((item) => item !== session);
   const reopened = await open(file, snapshotFile);
   expect(reopened.outcome().kind).toBe('rejected');
   expect(JSON.stringify(reopened.state())).toContain('recover this edit');
 });
 
-
-test.each(['valid', 'invalid'] as const)('flush admission includes activity and snapshot for %s external edits', async kind => {
-  const { file, snapshotFile } = setup('<doc><p>one</p></doc>');
-  const session = await createDocumentSession({ file, snapshotFile, writeDelayMs: 60_000 });
-  sessions.push(session);
-  await session.flush();
-  const activityFile = path.join(path.dirname(snapshotFile), 'agent-active');
-  const oldSnapshot = fs.readFileSync(snapshotFile);
-  const external = kind === 'valid' ? '<doc><p>two</p></doc>' : '<doc><invalid';
-  fs.writeFileSync(file, external);
-  session.onFileText(external);
-  await expect(session.flush(() => { throw new Error('quota'); })).rejects.toThrow('quota');
-  expect(read(file)).toBe(external);
-  expect(fs.readFileSync(snapshotFile)).toEqual(oldSnapshot);
-  expect(fs.existsSync(activityFile)).toBe(false);
-  let admitted = 0;
-  await session.flush(delta => { admitted += delta; });
-  const actual = fs.statSync(file).size - Buffer.byteLength(external) +
-    fs.statSync(snapshotFile).size - oldSnapshot.byteLength + fs.statSync(activityFile).size;
-  expect(admitted).toBe(actual);
-  expect(read(activityFile)).toBe(String(session.agentActiveAt()));
-  if (kind === 'invalid') expect(read(file)).toBe(external);
-  else expect(read(file)).toContain('two');
-});
+test.each(['valid', 'invalid'] as const)(
+  'flush admission includes activity and snapshot for %s external edits',
+  async (kind) => {
+    const { file, snapshotFile } = setup('<doc><p>one</p></doc>');
+    const session = await createDocumentSession({ file, snapshotFile, writeDelayMs: 60_000 });
+    sessions.push(session);
+    await session.flush();
+    const activityFile = path.join(path.dirname(snapshotFile), 'agent-active');
+    const oldSnapshot = fs.readFileSync(snapshotFile);
+    const external = kind === 'valid' ? '<doc><p>two</p></doc>' : '<doc><invalid';
+    fs.writeFileSync(file, external);
+    session.onFileText(external);
+    await expect(
+      session.flush(() => {
+        throw new Error('quota');
+      }),
+    ).rejects.toThrow('quota');
+    expect(read(file)).toBe(external);
+    expect(fs.readFileSync(snapshotFile)).toEqual(oldSnapshot);
+    expect(fs.existsSync(activityFile)).toBe(false);
+    let admitted = 0;
+    await session.flush((delta) => {
+      admitted += delta;
+    });
+    const actual =
+      fs.statSync(file).size -
+      Buffer.byteLength(external) +
+      fs.statSync(snapshotFile).size -
+      oldSnapshot.byteLength +
+      fs.statSync(activityFile).size;
+    expect(admitted).toBe(actual);
+    expect(read(activityFile)).toBe(String(session.agentActiveAt()));
+    if (kind === 'invalid') expect(read(file)).toBe(external);
+    else expect(read(file)).toContain('two');
+  },
+);
 
 test('queued background saves use current state, obey admission and stop while paused or closed', async () => {
   const { file, snapshotFile } = setup('<doc><p>one</p></doc>');
   const writes: Array<(admit: (delta: number) => void) => void> = [];
   const session = await createDocumentSession({
-    file, snapshotFile, writeDelayMs: 5,
-    enqueueWrite: work => { writes.push(work); },
+    file,
+    snapshotFile,
+    writeDelayMs: 5,
+    enqueueWrite: (work) => {
+      writes.push(work);
+    },
   });
   sessions.push(session);
   await vi.waitFor(() => expect(writes.length).toBeGreaterThan(0));
   const original = read(file);
-  expect(() => writes[0]!(() => { throw new Error('quota'); })).toThrow('quota');
+  expect(() =>
+    writes[0]!(() => {
+      throw new Error('quota');
+    }),
+  ).toThrow('quota');
   expect(read(file)).toBe(original);
   expect(fs.existsSync(snapshotFile)).toBe(false);
   fs.writeFileSync(file, '<doc><p>latest external edit</p></doc>');
@@ -892,13 +1009,17 @@ test('queued background saves use current state, obey admission and stop while p
   expect(fs.existsSync(snapshotFile)).toBe(true);
   const resume = await session.quiesce();
   let admitted = false;
-  writes[0]!(() => { admitted = true; });
+  writes[0]!(() => {
+    admitted = true;
+  });
   expect(admitted).toBe(false);
   resume();
   await session.close();
-  sessions = sessions.filter(item => item !== session);
+  sessions = sessions.filter((item) => item !== session);
   fs.rmSync(snapshotFile);
-  writes[0]!(() => { admitted = true; });
+  writes[0]!(() => {
+    admitted = true;
+  });
   expect(admitted).toBe(false);
   expect(fs.existsSync(snapshotFile)).toBe(false);
 });
