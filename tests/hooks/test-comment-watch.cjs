@@ -542,6 +542,51 @@ test('an artboard created after the watcher started delivers its first submit', 
   );
 });
 
+test('an artboard restored with a round submitted before the watcher started stays quiet', (t) => {
+  const f = fixture(t);
+  f.save('document/plan', []);
+  const poll = watch(f.project);
+  assert.deepEqual(poll(), []);
+  f.save('artboard/restored', []);
+  f.write('.state/artboard/restored/rounds.json', {
+    rounds: [
+      {
+        id: 'old',
+        page: 'p',
+        state: 'submitted',
+        submitted: '2020-01-01T00:00:00.000Z',
+        groups: ['q1'],
+        boards: ['q1-a'],
+      },
+    ],
+  });
+  assert.deepEqual(poll(), []);
+  f.write('.state/artboard/restored/rounds.json', {
+    rounds: [
+      {
+        id: 'old',
+        page: 'p',
+        state: 'submitted',
+        submitted: '2020-01-01T00:00:00.000Z',
+        groups: ['q1'],
+        boards: ['q1-a'],
+      },
+      {
+        id: 'new',
+        page: 'p',
+        state: 'submitted',
+        submitted: new Date().toISOString(),
+        groups: ['q2'],
+        boards: ['q2-a'],
+      },
+    ],
+  });
+  assert.deepEqual(
+    poll().map((event) => [event.type, event.round]),
+    [['artdekt-choices', 'new']],
+  );
+});
+
 test('subscribing to an artboard later does not replay its earlier submits', (t) => {
   const f = choiceFixture(t);
   f.rounds('submitted');

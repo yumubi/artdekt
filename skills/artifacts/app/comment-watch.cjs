@@ -153,12 +153,20 @@ function createCommentWatch(project, key = cursorKey(process.env), session) {
   const roundStates = new Map();
   // The first sweep records what already happened; later, an unseen artboard or round counts as open.
   let primed = false;
+  const startedAt = Date.now();
+  // A round first seen already submitted, with a submit time from before this watcher started, was
+  // restored, pulled or copied in rather than submitted now: it is history, not a new answer.
+  const submittedEarlier = (record) =>
+    record.state === 'submitted' &&
+    typeof record.submitted === 'string' &&
+    Date.parse(record.submitted) < startedAt;
   return (artifacts) => {
     const events = [];
     for (const type of ['document', 'artboard', 'whiteboard', 'slides', 'storyboard']) {
       for (const id of ids(root, type)) {
         const artifact = `${type}/${id}`;
         const rounds = type === 'artboard' ? choiceRounds(root, artifact) : [];
+        const firstSighting = primed && !roundStates.has(artifact);
         const known = roundStates.get(artifact) ?? (primed ? new Map() : undefined);
         const records = new Map(rounds.map((round) => [round.id, round]));
         const states = new Map([...records].map(([id, { state }]) => [id, state]));
@@ -169,7 +177,9 @@ function createCommentWatch(project, key = cursorKey(process.env), session) {
         const submittedRounds = [];
         for (const [round, record] of records) {
           const { state } = record;
-          const before = known?.get(round) ?? (known ? 'open' : undefined);
+          const before =
+            known?.get(round) ??
+            (firstSighting && submittedEarlier(record) ? 'submitted' : known ? 'open' : undefined);
           if (!known || before === state) continue;
           const submitted = state === 'submitted';
           if (!submitted && !(before === 'submitted' && state === 'open')) continue;
