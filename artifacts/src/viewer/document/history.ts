@@ -2,7 +2,7 @@ import { createLoroBinding, TREE_NAME } from '@haklex/rich-collab-loro';
 import { createEditor, type CreateEditorArgs, type SerializedEditorState } from 'lexical';
 import type { Change, LoroDoc, LoroTreeNode, OpId, TreeID } from 'loro-crdt';
 
-import { isAgentRevision } from '../../shared/agent-revision';
+import { agentAuthorOf, isAgentRevision } from '../../shared/agent-revision';
 import { i18n } from '../i18n';
 
 export interface HistoryEntry {
@@ -11,6 +11,8 @@ export interface HistoryEntry {
   id: string;
 }
 export interface HistoryGroup {
+  /** Display name of the agent behind an agent edit, when its revision recorded one. */
+  author?: string;
   entries: HistoryEntry[];
   id: string;
   source: 'human' | 'agent' | 'session' | 'unknown';
@@ -52,6 +54,7 @@ export async function readHistory(doc: LoroDoc): Promise<History> {
             : change.message?.startsWith('session ')
               ? 'session'
               : 'unknown';
+      const author = source === 'agent' ? agentAuthorOf(change.message) : undefined;
       const last = groups.at(-1);
       const previous = last?.entries.at(-1)?.change;
       if (
@@ -59,6 +62,7 @@ export async function readHistory(doc: LoroDoc): Promise<History> {
         previous &&
         source !== 'unknown' &&
         last.source === source &&
+        last.author === author &&
         previous.peer === change.peer &&
         previous.timestamp > 0 &&
         change.timestamp >= previous.timestamp &&
@@ -67,7 +71,7 @@ export async function readHistory(doc: LoroDoc): Promise<History> {
         last.entries.push(entry);
         last.id = entry.id;
       } else {
-        groups.push({ id: entry.id, source, entries: [entry] });
+        groups.push({ id: entry.id, source, ...(author ? { author } : {}), entries: [entry] });
       }
       if (entries.length % 200 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
     }

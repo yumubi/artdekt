@@ -201,3 +201,15 @@ test('a named agent revision groups as an agent edit', async () => {
   expect(history.groups.map((group) => group.source)).toEqual(['agent', 'session']);
   doc.free();
 });
+
+test('an agent edit group carries the agent name, and different agents never share a group', async () => {
+  const doc = new LoroDoc();
+  doc.setPeerId('1');
+  doc.getMap('data').set('a', 1);
+  doc.commit({ timestamp: 100, message: `agent(${encodeURIComponent('Claude Code')}): 1 changed` });
+  doc.getMap('data').set('b', 1);
+  doc.commit({ timestamp: 110, message: 'agent(Codex): 1 changed' });
+  const history = await readHistory(doc);
+  expect(history.groups.map((group) => group.author)).toEqual(['Codex', 'Claude Code']);
+  doc.free();
+});

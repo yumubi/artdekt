@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createLoroBinding } from '@haklex/rich-collab-loro';
+import { createLoroBinding, editAtVersion } from '@haklex/rich-collab-loro';
 import { allHeadlessNodes } from '@haklex/rich-headless';
 import { createHeadlessEditor } from '@lexical/headless';
 import { $createHeadingNode } from '@lexical/rich-text';
@@ -294,4 +294,50 @@ test('each change names the edit that made it', async () => {
   const change = host.querySelector('[data-history-change]');
   expect(change?.textContent).toContain('Changed');
   expect(change?.textContent).toContain('Browser edit');
+});
+
+test('an agent change names the agent that made it', async () => {
+  const doc = new LoroDoc();
+  doc.setChangeMergeInterval(0);
+  const editor = createHeadlessEditor({ nodes: allHeadlessNodes });
+  const binding = createLoroBinding(editor, doc, { commitMessage: 'human' });
+  editor.update(
+    () =>
+      $getRoot()
+        .clear()
+        .append($createParagraphNode().append($createTextNode('Earlier'))),
+    { discrete: true },
+  );
+  const target = createHeadlessEditor({ nodes: allHeadlessNodes });
+  target.update(
+    () =>
+      $getRoot()
+        .clear()
+        .append($createParagraphNode().append($createTextNode('By Codex'))),
+    { discrete: true },
+  );
+  doc.import(
+    editAtVersion(
+      doc,
+      doc.frontiers(),
+      () => createHeadlessEditor({ nodes: allHeadlessNodes }),
+      target.getEditorState().toJSON(),
+      'agent(Codex): +0 ~1 -0 blocks',
+    ),
+  );
+  cleanup.push(() => {
+    binding.dispose();
+    doc.free();
+  });
+  const host = await mount(
+    createElement(History, {
+      doc,
+      nodes: allHeadlessNodes,
+      streaming: false,
+      theme: 'light',
+      title: 'Test',
+    }),
+  );
+  await historyReady(host);
+  expect(host.querySelector('[data-history-change]')?.textContent).toContain('Agent edit · Codex');
 });

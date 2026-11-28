@@ -19,7 +19,7 @@ import type { RefObject } from 'react';
 
 import { t } from '../i18n';
 import type { HistoryChange, HistoryModel } from './DocumentHistory';
-import { ChangeNav, OnlyChanges, SOURCES, UpdateNotice } from './HistoryPanel';
+import { ChangeNav, OnlyChanges, sourceLabel, UpdateNotice } from './HistoryPanel';
 import { styles } from './historyStyles';
 import { historyWhen } from './historyTime';
 import { MermaidPreview } from './MermaidPreview';
@@ -104,7 +104,7 @@ export function HistoryContent({ model, theme, title, narrow, bodyRef, onPick }:
           {item.author ? (
             <span>
               {historyWhen(item.author.change.timestamp)}
-              {item.group ? ` · ${t(SOURCES[item.group.source])}` : ''}
+              {item.group ? ` · ${sourceLabel(t, item.group)}` : ''}
             </span>
           ) : null}
         </div>

@@ -16,6 +16,15 @@ export const SOURCES = {
   unknown: 'history.sourceUnknown',
 } as const;
 
+/** "Agent edit · Codex" when the revision names its agent, otherwise just the kind of edit. */
+export function sourceLabel(
+  t: (key: (typeof SOURCES)[keyof typeof SOURCES]) => string,
+  group: HistoryGroup,
+) {
+  const label = t(SOURCES[group.source]);
+  return group.author ? `${label} · ${group.author}` : label;
+}
+
 export function selectedGroup(model: HistoryModel) {
   const { session, selected } = model;
   return session && selected
@@ -105,7 +114,7 @@ function Compare({ model }: { model: HistoryModel }) {
             {selected ? historyWhen(selected.change.timestamp) : t('history.pickPoint')}
           </strong>
           {group ? (
-            <span {...stylex.props(styles.compareSpan)}>{t(SOURCES[group.source])}</span>
+            <span {...stylex.props(styles.compareSpan)}>{sourceLabel(t, group)}</span>
           ) : null}
         </dd>
         <dt {...stylex.props(styles.compareTerm)}>{t('history.to')}</dt>
@@ -186,7 +195,7 @@ function Timeline({ model, sheet }: { model: HistoryModel; sheet?: boolean }) {
                     <strong {...stylex.props(styles.lineStrong)}>
                       {historyClock(end.change.timestamp)}
                     </strong>
-                    <span {...stylex.props(styles.lineText)}>{t(SOURCES[group.source])}</span>
+                    <span {...stylex.props(styles.lineText)}>{sourceLabel(t, group)}</span>
                     {state === 'latest' ? (
                       <span {...stylex.props(styles.tag)}>{t('history.latest')}</span>
                     ) : null}
