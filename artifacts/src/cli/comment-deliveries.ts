@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -148,4 +148,26 @@ export function readSnapshot<T>(projectDir: string, artifact: string, session: s
   )
     throw expired();
   return snapshot.value;
+}
+
+// The last document version a session acknowledged through `changes ack`; later reads start there.
+const seenFile = (projectDir: string, artifact: string, session: string) =>
+  path.join(
+    reviewDir(projectDir, artifact),
+    'changes-seen',
+    `${createHash('sha256').update(session).digest('hex').slice(0, 32)}.json`,
+  );
+
+export function seenVersion(projectDir: string, artifact: string, session: string): string | null {
+  const seen = read<{ session: string; version: string }>(seenFile(projectDir, artifact, session));
+  return seen?.session === session && typeof seen.version === 'string' ? seen.version : null;
+}
+
+export function saveSeenVersion(
+  projectDir: string,
+  artifact: string,
+  session: string,
+  version: string,
+) {
+  write(seenFile(projectDir, artifact, session), { session, version });
 }

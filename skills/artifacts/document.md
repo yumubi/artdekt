@@ -259,6 +259,13 @@ node app/artdekt.cjs comment ack --json --project-dir /path/to/project --artifac
   message says the document has new comments. `--all` includes threads
   already read; `--limit`, `--cursor`, `--status` and `--waiting-on` page and
   filter.
+- Edits your human partner made in the browser, with no comment: `changes
+--artifact document/<id>` previews the blocks they changed since you last
+  acknowledged, or else since your last write. `changes --detail` delivers
+  each block before and after, with a receipt; after you have taken them into
+  account, run `changes ack --receipt <receipt>`. `--all` reads the whole
+  retained history and needs no ack; `--save <file>` also writes the result
+  to a new file.
 - Each thread has an `id`, an `anchor` (`blockId`, `quote`), `waitingOn`
   and its `messages`. `"waitingOn": "agent"` means it is waiting on you.
 - A comment asking for a change: edit `doc.xml`, reply with what changed,

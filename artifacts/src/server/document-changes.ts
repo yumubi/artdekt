@@ -1,13 +1,17 @@
 import { setImmediate } from 'node:timers/promises';
 
-import { TREE_NAME } from '@haklex/rich-collab-loro';
+import { createLoroBinding, TREE_NAME } from '@haklex/rich-collab-loro';
 import { type JsonOp, LoroDoc, type OpId, type TreeID, VersionVector } from 'loro-crdt';
 
 import { agentAuthorOf, isAgentRevision, isInternalRevision } from '../shared/agent-revision';
+import { serializeDocument } from './document-codec';
+import { createDocumentHeadlessEditor } from './document-headless';
 import { RemoteTransferError } from './remote-transfer';
 
 interface ChangesQuery {
   from?: string;
+  /** Also return each changed block's LiteXML at `from` and at `to`. */
+  sources?: boolean;
   to?: string;
   versions?: boolean;
 }
@@ -224,10 +228,12 @@ export async function documentChanges(snapshot: Uint8Array, query: ChangesQuery)
               'unordered_document_versions',
               'Starting version must precede or equal the ending version.',
             );
+          const read = await readChanges(doc, lineage, from, to);
           return {
             from: query.from,
             to: query.to ?? versionToken(lineage, doc.oplogFrontiers()),
-            ...(await readChanges(doc, lineage, from, to)),
+            ...read,
+            ...(query.sources ? { sources: blockSources(doc, from, to, read.changes) } : {}),
             shallow: doc.isShallow(),
           };
         } finally {
@@ -242,6 +248,62 @@ export async function documentChanges(snapshot: Uint8Array, query: ChangesQuery)
   } finally {
     doc.free();
   }
+}
+
+// The document's top-level blocks at a version, as LiteXML keyed by block id.
+function blocksAt(doc: LoroDoc, version: VersionVector): Map<string, string> {
+  const fork = doc.forkAt(doc.vvToFrontiers(version));
+  const editor = createDocumentHeadlessEditor();
+  let binding: ReturnType<typeof createLoroBinding> | undefined;
+  try {
+    binding = createLoroBinding(editor, fork);
+    const state = editor.getEditorState().toJSON();
+    const blocks = new Map<string, string>();
+    for (const block of state.root.children as { $?: { blockId?: unknown } }[]) {
+      const id = block.$?.blockId;
+      if (typeof id !== 'string') continue;
+      const xml = serializeDocument({ root: { ...state.root, children: [block] } } as never);
+      blocks.set(
+        id,
+        xml
+          .replace(/^<doc>\n?/, '')
+          .replace(/\n?<\/doc>\s*$/, '')
+          .replaceAll(/^ {2}/gm, '')
+          .trim(),
+      );
+    }
+    return blocks;
+  } finally {
+    binding?.dispose();
+    fork.free();
+  }
+}
+
+/** Before and after LiteXML of every block the human changes touched; null for a side without it. */
+function blockSources(
+  doc: LoroDoc,
+  from: VersionVector,
+  to: VersionVector,
+  changes: { blocks: { blockId?: string }[] }[],
+) {
+  const ids = [
+    ...new Set(
+      changes.flatMap(({ blocks }) => blocks.flatMap(({ blockId }) => (blockId ? [blockId] : []))),
+    ),
+  ];
+  if (!ids.length) return {};
+  let before: Map<string, string>;
+  let after: Map<string, string>;
+  try {
+    before = blocksAt(doc, from);
+    after = blocksAt(doc, to);
+  } catch {
+    // History written by something other than the editor binding has no LiteXML to show.
+    return {};
+  }
+  return Object.fromEntries(
+    ids.map((id) => [id, { before: before.get(id) ?? null, after: after.get(id) ?? null }]),
+  );
 }
 
 async function readChanges(doc: LoroDoc, lineage: TreeID, from: VersionVector, to: VersionVector) {

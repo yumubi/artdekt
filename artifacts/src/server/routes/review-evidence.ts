@@ -10,15 +10,16 @@ import type { HttpRoute } from './table';
 
 function changesQuery(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { versions, from, to } = value as Record<string, unknown>;
+  const { versions, from, to, sources } = value as Record<string, unknown>;
   if (
     (versions !== undefined && typeof versions !== 'boolean') ||
+    (sources !== undefined && typeof sources !== 'boolean') ||
     (from !== undefined && (typeof from !== 'string' || !from)) ||
     (to !== undefined && (typeof to !== 'string' || !to)) ||
     (versions ? from !== undefined || to !== undefined : from === undefined)
   )
     return null;
-  return { versions, from, to };
+  return { versions, from, to, sources: sources === true };
 }
 
 export const reviewEvidenceRoute: HttpRoute<ServerContext> = {

@@ -264,7 +264,7 @@ interface ReceiptList {
   threads: ReceiptThread[];
 }
 
-const quoted = (value: string) =>
+export const quoted = (value: string) =>
   /^[\w./:@=,-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 
 function commandLine(artifact: string, projectDir: string, session: string, ...args: string[]) {
@@ -299,7 +299,8 @@ function threadPreview(thread: ReceiptThread) {
 
 const withoutReceipts = ({ receipts: _receipts, ...thread }: ReceiptThread) => thread;
 
-function readerSession(options: CommentOptions) {
+/** The reader a review read belongs to: --session, else the calling agent's session, else a shared default. */
+export function readerSession(options: { session?: string }) {
   if (options.session) return options.session;
   try {
     return clientCommentSession(process.env) ?? DEFAULT_SESSION;
