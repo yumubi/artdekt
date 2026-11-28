@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,3 +54,75 @@ test('an unknown --format value is rejected and names the accepted values', () =
   expect(status).toBe(1);
   expect(`${lines.join('\n')}\n${stderr}`).toMatch(/--format.*json.*text/);
 });
+
+test('--format json wraps an unexpected failure in the envelope too', () => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-format-project-'));
+  dirs.push(project);
+  const documents = path.join(project, '.artdekt/artifacts/document');
+  fs.mkdirSync(documents, { recursive: true });
+  const input = path.join(project, 'in.xml');
+  fs.writeFileSync(input, '<doc><p>x</p></doc>');
+  fs.chmodSync(documents, 0o500);
+  try {
+    const { status, lines } = run([
+      'write-document',
+      '--artifact',
+      'document/x',
+      '--input',
+      input,
+      '--project-dir',
+      project,
+      '--format',
+      'json',
+    ]);
+    expect(status).toBe(1);
+    expect(JSON.parse(lines.at(-1)!)).toMatchObject({
+      schema: 'artdekt.cli/v1',
+      command: 'write-document',
+      outcome: 'error',
+      data: { error: expect.stringMatching(/EACCES/) },
+    });
+  } finally {
+    fs.chmodSync(documents, 0o700);
+  }
+});
+
+test('--format json gives opening a project an envelope instead of a bare URL', async () => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-format-open-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-format-home-'));
+  dirs.push(project, home);
+  const env = {
+    ...process.env,
+    ARTDEKT_SERVER_HOME: path.join(home, 's'),
+    ARTDEKT_RUNTIME_DIR: path.join(home, 'r'),
+    ARTDEKT_ARTIFACTS_PORTS: '0',
+    ARTDEKT_ARTIFACTS_BOARD_PORTS: '0',
+    ARTDEKT_NO_UPDATE_CHECK: '1',
+  };
+  const child = spawn(process.execPath, [entry, project, '--no-open', '--format', 'json'], { env });
+  try {
+    const line = await new Promise<string>((resolve, reject) => {
+      let out = '';
+      const timer = setTimeout(() => reject(new Error(`no output: ${out}`)), 20000);
+      child.stdout.on('data', (chunk) => {
+        out += chunk;
+        const first = out.split('\n')[0];
+        if (out.includes('\n')) {
+          clearTimeout(timer);
+          resolve(first!);
+        }
+      });
+    });
+    expect(JSON.parse(line)).toMatchObject({
+      schema: 'artdekt.cli/v1',
+      command: 'open',
+      outcome: 'success',
+      data: { type: 'server-started', url: expect.stringMatching(/^http:\/\//) },
+    });
+  } finally {
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    child.kill('SIGINT');
+    await exited;
+    spawnSync(process.execPath, [entry, 'stop'], { env, timeout: 15000 });
+  }
+}, 40000);

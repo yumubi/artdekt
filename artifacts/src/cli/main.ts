@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
 
 import { labelProcess } from '../../../skills/artifacts/app/process-label.cjs';
-
 import {
   commandHelp,
   envelope,
@@ -41,7 +40,7 @@ function openBrowser(url: string) {
   execFile(command, args, () => {});
 }
 
-async function browse(argv: string[]) {
+async function browse(argv: string[], format: Format | null, emit: Emit) {
   const { values, positionals } = parse(argv, BROWSE_OPTIONS, 1);
   if (positionals.length && values['project-dir'])
     throw new CliError('Specify one project directory.');
@@ -59,8 +58,11 @@ async function browse(argv: string[]) {
         return;
       }
       if (value.type !== 'server-started') return;
-      console.info(value.url);
-      if (!value.reused) console.info('Press Ctrl+C to stop the server.');
+      if (format === 'json') emit(value);
+      else {
+        console.info(value.url);
+        if (!value.reused) console.info('Press Ctrl+C to stop the server.');
+      }
       if (!values['no-open']) openBrowser(value.url as string);
     },
   );
@@ -104,8 +106,13 @@ async function main(argv: string[]) {
       console.info(rootHelp(COMMANDS, BROWSE_OPTIONS));
       return 0;
     }
-    return await browse(argv);
+    return await browse(argv, format, emit);
   } catch (err) {
+    // Under --format json every result, an unexpected failure included, is one envelope.
+    if (!(err instanceof CliError) && format === 'json') {
+      emit({ error: (err as Error).message });
+      return 1;
+    }
     if (!(err instanceof CliError)) throw err;
     emit(err.message ? { error: err.message, ...err.fields } : err.fields);
     return err.code;
