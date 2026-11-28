@@ -3,10 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { AGENT_MARKERS } from '../src/server/agent';
 import { writeArtboard, writeDocument, writeHtml } from './helpers';
+
+// These tests start real CLI processes, and most start a Hub: one cold start is about 1.4 s and
+// each CLI call 80 ms alone, and a full parallel run nearly doubles that. The 5 s default left
+// under a second of headroom and timed out once under load; 20 s still catches a hang.
+vi.setConfig({ testTimeout: 20_000 });
 
 const cli = path.resolve(__dirname, '../../skills/artifacts/app/cli.cjs');
 let projects: string[] = [];
