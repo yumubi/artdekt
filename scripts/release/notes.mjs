@@ -5,12 +5,13 @@ export function parseNotes(text, strict = false) {
   const notes = { zh: [], en: [] };
   const blocks = [
     ...text.matchAll(
-      /<!-- artdekt:zh -->([\s\S]*?)<!-- artdekt:en -->([\s\S]*?)<!-- artdekt:end -->/g,
+      // CHANGELOG.md keeps the releases recorded before the rename with anjian markers.
+      /<!-- (artdekt|anjian):zh -->([\s\S]*?)<!-- \1:en -->([\s\S]*?)<!-- \1:end -->/g,
     ),
   ];
   for (const match of blocks) {
     for (const [index, language] of ['zh', 'en'].entries()) {
-      const value = match[index + 1]
+      const value = match[index + 2]
         .replaceAll(/^[ \t]*#{1,6}[ \t]+(?:中文|English)[ \t]*\r?$/gm, '')
         .trim();
       if (strict && !value) throw new Error(`Missing ${language} release notes`);

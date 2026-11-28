@@ -48,7 +48,8 @@ test('release notes export both languages and navigation without GitHub data req
     assert(!html.includes('api.github.com'));
   }
   assert(zh.includes('将状态面板的更新说明移入独立阅读对话框'));
-  assert(zh.includes('Artdekt的运行状态面板新增本构建的版本'));
+  // Release history before the rename is anjian's (案间) and keeps its name.
+  assert(zh.includes('案间的运行状态面板新增本构建的版本'));
   assert(en.includes('Move release notes from the status panel into a dedicated reading dialog'));
   assert(en.includes('Developers can read integration guidance'));
   const home = await readFile(join(output, 'index.html'), 'utf8');

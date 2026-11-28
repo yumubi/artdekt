@@ -245,3 +245,10 @@ test('legacy bump command cannot decide a new version', () => {
     execFileSync('bash', ['scripts/bump-version.sh', '9.9.9'], { cwd: root, stdio: 'pipe' }),
   );
 });
+
+test('release notes recorded with the inherited anjian markers still parse', () => {
+  const notes = parseNotes(
+    '### Patch Changes\n\n- x: <!-- anjian:zh -->\n  #### 中文\n  修复\n  <!-- anjian:en -->\n  #### English\n  Fix\n  <!-- anjian:end -->',
+  );
+  assert.deepEqual(notes, { zh: '修复', en: 'Fix' });
+});

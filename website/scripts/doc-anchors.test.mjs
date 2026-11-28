@@ -9,7 +9,7 @@ import { buildAnchorRoutes, releaseAnchorPairs } from '../lib/doc-anchor-validat
 const mapping = {
   local: {
     install: { zh: '安装与启动', en: 'install-and-start' },
-    update: { zh: '更新Artdekt', en: 'update-artdekt' },
+    update: { zh: '更新artdekt', en: 'update-artdekt' },
   },
   other: {
     first: { zh: '重复', en: 'same' },
@@ -59,9 +59,9 @@ test('semantic sections survive reordering, repeated titles and multiple pages i
 });
 
 test('hash decoding is single-pass and preserves unknown, malformed and absent fragments', () => {
-  const hashes = { '更新Artdekt': 'update-artdekt', 'a & b/%#?': 'special & %' };
-  assert.equal(translateHash('#更新Artdekt', hashes), '#update-artdekt');
-  assert.equal(translateHash('#%e6%9b%b4%e6%96%b0%e6%a1%88%e9%97%b4', hashes), '#update-artdekt');
+  const hashes = { '更新artdekt': 'update-artdekt', 'a & b/%#?': 'special & %' };
+  assert.equal(translateHash('#更新artdekt', hashes), '#update-artdekt');
+  assert.equal(translateHash('#%e6%9b%b4%e6%96%b0artdekt', hashes), '#update-artdekt');
   assert.equal(
     translateHash(`#${encodeURIComponent('a & b/%#?')}`, hashes),
     '#special%20%26%20%25',
@@ -94,7 +94,7 @@ test('hash decoding is single-pass and preserves unknown, malformed and absent f
 });
 
 test('legacy preference redirects reuse semantic pairs and retain unmatched fragments', () => {
-  const location = { pathname: '/docs/local/', search: '?audit=anchor', hash: '#更新Artdekt' };
+  const location = { pathname: '/docs/local/', search: '?audit=anchor', hash: '#更新artdekt' };
   assert.equal(
     legacyDocHref(location, '/en/docs/local', docAnchorMap),
     '/en/docs/local?audit=anchor#update-artdekt',

@@ -12,7 +12,7 @@ export const docAnchorMap = {
     systemd: { zh: 'linux-用户服务', en: 'linux-user-service' },
     state: { zh: '作品和服务状态', en: 'artifacts-and-service-state' },
     devices: { zh: '让其他设备打开', en: 'open-from-another-device' },
-    update: { zh: '更新Artdekt', en: 'update-artdekt' },
+    update: { zh: '更新artdekt', en: 'update-artdekt' },
   },
   'agent': {
     skills: { zh: '读取内置-skill', en: 'read-the-built-in-skill' },
