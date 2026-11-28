@@ -21,7 +21,7 @@ requested or discussed.
 ## Human-authored summary (required, under 200 words)
 
 <!-- A human writes this section, in their own words: which tool they
-     work in and what they want Ryugi to do there. If an agent is
+     work in and what they want Artdekt to do there. If an agent is
      filing, that means your human partner, not you. -->
 
 ## Which IDE or platform?
@@ -35,7 +35,7 @@ requested or discussed.
 
 ## Have you tried manual installation?
 
-<!-- Many tools work with Ryugi through manual setup even without
+<!-- Many tools work with Artdekt through manual setup even without
      official support. Did you try? What happened? -->
 
 ## Environment (required)

@@ -50,7 +50,7 @@ What your human partner asked you to do, in their words:
 
 ## Is this change appropriate for the core library?
 
-<!-- Ryugi core contains general-purpose skills and infrastructure
+<!-- Artdekt core contains general-purpose skills and infrastructure
      that benefit all users. Ask yourself:
 
      - Would this be useful to someone working on a completely different

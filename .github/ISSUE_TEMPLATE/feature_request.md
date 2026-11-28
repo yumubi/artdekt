@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Propose a change or improvement to Ryugi
+about: Propose a change or improvement to Artdekt
 labels: enhancement
 ---
 
@@ -22,7 +22,7 @@ progress, and some were intentionally declined.
 ## Human-authored summary (required, under 200 words)
 
 <!-- A human writes this section, in their own words: what they were
-     trying to do and what they wished Ryugi did instead. If an agent is
+     trying to do and what they wished Artdekt did instead. If an agent is
      filing, that means your human partner, not you. -->
 
 ## What problem does this solve?
@@ -41,7 +41,7 @@ progress, and some were intentionally declined.
 <!-- What other approaches could solve the same problem? Why is your
      proposal better? -->
 
-## Is this appropriate for core Ryugi?
+## Is this appropriate for core Artdekt?
 
 <!-- Would this benefit someone working on a completely different kind
      of project? If this is specific to your domain, workflow, or a
@@ -55,7 +55,7 @@ progress, and some were intentionally declined.
 
 | Field                               | Value |
 | ----------------------------------- | ----- |
-| Ryugi version                       |       |
+| Artdekt version                     |       |
 | Harness (Claude Code, Cursor, etc.) |       |
 | Harness version                     |       |
 | Your model + version                |       |

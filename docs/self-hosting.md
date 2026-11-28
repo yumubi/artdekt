@@ -6,9 +6,9 @@ artdekt 目前不提供发布包，按 [发布说明](releasing.md) 从源码构
 
 画板预览使用独立 HTTPS origin。独立 HTML 作品通过不含 allow-same-origin 的 iframe 沙箱加载，使用不透明来源。两条路径均限制作品脚本取得主界面的同源权限。
 
-| 服务                                | 容器端口 | 示例域名                      | 配置                   |
-| ----------------------------------- | -------- | ----------------------------- | ---------------------- |
-| 作品库、文档、评论 API 与 WebSocket | 27319    | `https://artdekt.example.com`  | `ARTDEKT_PUBLIC_ORIGIN` |
+| 服务                                | 容器端口 | 示例域名                      | 配置                    |
+| ----------------------------------- | -------- | ----------------------------- | ----------------------- |
+| 作品库、文档、评论 API 与 WebSocket | 27319    | `https://artdekt.example.com` | `ARTDEKT_PUBLIC_ORIGIN` |
 | 画板预览                            | 27329    | `https://preview.example.net` | `ARTDEKT_BOARD_ORIGIN`  |
 
 origin 是协议、主机和可选端口，不含路径或查询参数。公网部署需为两个来源提供 HTTPS，反向代理需支持 WebSocket。示例不是已分配的域名；建议为可执行预览选择独立站点，实际隔离效果还需浏览器验证。
@@ -50,7 +50,7 @@ Dokploy 的部署任务显示完成只表示部署命令结束，不证明应用
 
 作品库右上角版本状态面板提供“退出登录”。打开中的作品在返回标签页或每 30 秒检查登录状态；凭据失效时跳回登录页，网络暂时不可用不会被当作退出登录。网页退出仅清除当前浏览器登录，不撤销已授权的 CLI 设备。
 
-访问密钥仍是服务器管理员凭据，不是账号密码。部署时保存的带密钥完整链接继续可用；如果密钥遗失，需由管理员从服务器配置恢复。线上发布与验收范围见 [上游交付记录](upstream-history/DELIVERY_GOAL.md)。
+访问密钥仍是服务器管理员凭据，不是账号密码。部署时保存的带密钥完整链接继续可用；如果密钥遗失，需由管理员从服务器配置恢复。
 
 ## 本地 Agent 与远程工作台
 
@@ -62,7 +62,7 @@ Dokploy 的部署任务显示完成只表示部署命令结束，不证明应用
 
 ## GitHub 管理员登录
 
-GitHub 登录为可选配置。首个版本只允许一个指定的 GitHub 用户进入，权限等同于此实例的管理员；没有开放注册、普通成员角色、用户列表或按用户隔离作品。CLI 设备仍按原有项目授权独立管理。不要把其他人的账号配置为 Owner 来代替成员管理。
+GitHub 登录为可选配置。配置的 GitHub 用户是此实例的管理员（Owner）；没有开放注册。其他人只能通过管理员发出的邀请成为成员，各自拥有独立的作品空间和设备，额度和暂停由管理员管理，见 [成员与存储管理](members-storage.md)。CLI 设备按各自账号的项目授权独立管理。不要把其他人的账号配置为 Owner 来代替成员管理。
 
 在 GitHub 的 Settings → Developer settings → OAuth Apps 中创建专用应用：
 
@@ -84,7 +84,7 @@ ARTDEKT_GITHUB_OWNER_ID=<允许登录的 GitHub 数字用户 ID>
 
 退出清除当前浏览器 Cookie；不撤销其他浏览器会话、已连接的 WebSocket 或已授权 CLI 设备。设备撤销仍在“设备与 CLI”页面处理。服务重启会让未完成的 OAuth 流程失效，重新点击登录即可；已签发会话在配置未变且未过期时仍有效。
 
-OAuth 使用 state、PKCE 和固定回调地址。取消授权、使用未允许账号及 GitHub 暂不可用时可在登录页重试，有效流程保留原作品或配对地址。协议依据：[GitHub OAuth web application flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)。实际发布状态见交付记录。
+OAuth 使用 state、PKCE 和固定回调地址。取消授权、使用未允许账号及 GitHub 暂不可用时可在登录页重试，有效流程保留原作品或配对地址。协议依据：[GitHub OAuth web application flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)。
 
 ## 文档首页与工作台入口
 
