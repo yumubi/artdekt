@@ -2,7 +2,7 @@ import { createLoroBinding, TREE_NAME } from '@haklex/rich-collab-loro';
 import { createEditor, type CreateEditorArgs, type SerializedEditorState } from 'lexical';
 import type { Change, LoroDoc, LoroTreeNode, OpId, TreeID } from 'loro-crdt';
 
-import { agentAuthorOf, isAgentRevision } from '../../shared/agent-revision';
+import { agentAuthorOf, isAgentRevision, isInternalRevision } from '../../shared/agent-revision';
 import { i18n } from '../i18n';
 
 export interface HistoryEntry {
@@ -54,6 +54,15 @@ export async function readHistory(doc: LoroDoc): Promise<History> {
             : change.message?.startsWith('session ')
               ? 'session'
               : 'unknown';
+      if (isInternalRevision(change.message)) {
+        // Server bookkeeping joins the edit before it; before any edit it has nothing to show.
+        const last = groups.at(-1);
+        if (last) {
+          last.entries.push(entry);
+          last.id = entry.id;
+        }
+        continue;
+      }
       const author = source === 'agent' ? agentAuthorOf(change.message) : undefined;
       const last = groups.at(-1);
       const previous = last?.entries.at(-1)?.change;

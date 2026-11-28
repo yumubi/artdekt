@@ -11,7 +11,7 @@ import {
 import { $getRoot, type SerializedEditorState } from 'lexical';
 import { decodeImportBlobMeta, LoroDoc, type OpId } from 'loro-crdt';
 
-import { agentRevisionMessage } from '../shared/agent-revision';
+import { agentRevisionMessage, internalRevisionMessage } from '../shared/agent-revision';
 import { approvalViewKey } from '../shared/approval-view';
 import { validateArtifactReference } from '../shared/artifact-reference';
 import { DOCUMENT_FEATURES } from '../shared/document-features';
@@ -291,6 +291,7 @@ export async function createDocumentSession(
   }
 
   const editor = createDocumentHeadlessEditor();
+  loro.setNextCommitMessage(internalRevisionMessage('document root'));
   const binding = createLoroBinding(editor, loro);
   loro.subscribeLocalUpdates((bytes) => emit({ type: 'update', bytes }));
 
@@ -507,8 +508,10 @@ export async function createDocumentSession(
     }
     const current = editor.getEditorState().toJSON();
     const stamped = stampBlockIds(current);
-    if (stamped !== current && JSON.stringify(stamped) !== JSON.stringify(current))
+    if (stamped !== current && JSON.stringify(stamped) !== JSON.stringify(current)) {
+      loro.setNextCommitMessage(internalRevisionMessage('block ids'));
       editor.update(() => $reconcileRoot(stamped.root as never), { discrete: true });
+    }
     const text = serializeDocument(editor.getEditorState().toJSON());
     const version = versionKey();
     const changed = text !== lastFileText;
@@ -660,8 +663,10 @@ export async function createDocumentSession(
         candidateBinding = createLoroBinding(candidateEditor, candidate);
         const before = candidateEditor.getEditorState().toJSON();
         const stamped = stampBlockIds(before);
-        if (JSON.stringify(stamped) !== JSON.stringify(before))
+        if (JSON.stringify(stamped) !== JSON.stringify(before)) {
+          candidate.setNextCommitMessage(internalRevisionMessage('block ids'));
           candidateEditor.update(() => $reconcileRoot(stamped.root as never), { discrete: true });
+        }
         xml = serializeDocument(candidateEditor.getEditorState().toJSON());
         snapshot = candidate.export({ mode: 'snapshot' });
         update = candidate.export({ mode: 'update', from });
@@ -715,8 +720,10 @@ export async function createDocumentSession(
         throw error;
       }
       const stamped = stampBlockIds(beforeStamp);
-      if (stamped !== beforeStamp && JSON.stringify(stamped) !== JSON.stringify(beforeStamp))
+      if (stamped !== beforeStamp && JSON.stringify(stamped) !== JSON.stringify(beforeStamp)) {
+        candidate.setNextCommitMessage(internalRevisionMessage('block ids'));
         candidateEditor.update(() => $reconcileRoot(stamped.root as never), { discrete: true });
+      }
       const xml = serializeDocument(candidateEditor.getEditorState().toJSON());
       const warnings = boxDrawingDiagrams(candidateEditor.getEditorState().toJSON()).map(
         (id) =>

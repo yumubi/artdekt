@@ -1,10 +1,10 @@
 import { setImmediate } from 'node:timers/promises';
 
 import { TREE_NAME } from '@haklex/rich-collab-loro';
-import { LoroDoc, VersionVector, type JsonOp, type OpId, type TreeID } from 'loro-crdt';
+import { type JsonOp, LoroDoc, type OpId, type TreeID,VersionVector } from 'loro-crdt';
 
+import { agentAuthorOf, isAgentRevision, isInternalRevision } from '../shared/agent-revision';
 import { RemoteTransferError } from './remote-transfer';
-import { agentAuthorOf, isAgentRevision } from '../shared/agent-revision';
 
 interface ChangesQuery {
   from?: string;
@@ -13,15 +13,15 @@ interface ChangesQuery {
 }
 
 interface Operation {
-  id: string;
   container: string;
+  id: string;
   type: string;
 }
 
 interface BlockEvidence {
-  treeId: TreeID;
   blockId?: string;
   operations: Operation[];
+  treeId: TreeID;
 }
 
 const NODE_DATA = /^cid:(\d+@\d+):Map$/;
@@ -44,7 +44,7 @@ function versionToken(lineage: TreeID, frontiers: OpId[]) {
 function parseVersion(doc: LoroDoc, lineage: TreeID, token: string): VersionVector {
   let parsed: unknown;
   try {
-    if (!/^v1\.[A-Za-z0-9_-]+$/.test(token)) throw new Error('Invalid version token');
+    if (!/^v1\.[\w-]+$/.test(token)) throw new Error('Invalid version token');
     parsed = JSON.parse(Buffer.from(token.slice(3), 'base64url').toString('utf8'));
     if (
       !Array.isArray(parsed) ||
@@ -147,11 +147,22 @@ async function listVersions(doc: LoroDoc, lineage: TreeID, floor: VersionVector)
   const earliest = versionToken(lineage, doc.vvToFrontiers(floor));
   const latest = versionToken(lineage, doc.oplogFrontiers());
   try {
-    const versions = [];
+    const versions: {
+      author?: string;
+      source: ReturnType<typeof sourceOf>;
+      timestamp: number | null;
+      version: string;
+    }[] = [];
     for (const change of changes) {
       const end = change.counter + change.length;
       if (end <= (prefix.get(change.peer) ?? 0)) continue;
       prefix.setEnd({ peer: change.peer, counter: end });
+      if (isInternalRevision(change.message)) {
+        // Bookkeeping belongs to the version before it, so restoring that version keeps it.
+        const previous = versions.at(-1);
+        if (previous) previous.version = versionToken(lineage, doc.vvToFrontiers(prefix));
+        continue;
+      }
       const author = agentAuthorOf(change.message);
       versions.push({
         version: versionToken(lineage, doc.vvToFrontiers(prefix)),

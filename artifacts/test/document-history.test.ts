@@ -213,3 +213,19 @@ test('an agent edit group carries the agent name, and different agents never sha
   expect(history.groups.map((group) => group.author)).toEqual(['Codex', 'Claude Code']);
   doc.free();
 });
+
+test('an internal commit joins the edit before it instead of showing as its own edit', async () => {
+  const doc = new LoroDoc();
+  doc.setPeerId('1');
+  doc.getMap('data').set('root', true);
+  doc.commit({ timestamp: 100, message: 'internal: document root' });
+  doc.getMap('data').set('a', 1);
+  doc.commit({ timestamp: 200, message: 'agent(Pi): +1 ~0 -0 blocks' });
+  doc.getMap('data').set('ids', 1);
+  doc.commit({ timestamp: 500, message: 'internal: block ids' });
+  const history = await readHistory(doc);
+  expect(history.groups.map((group) => [group.source, group.entries.length])).toEqual([
+    ['agent', 2],
+  ]);
+  doc.free();
+});

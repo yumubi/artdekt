@@ -202,7 +202,10 @@ test('versions name the agent recorded in a revision and keep older unnamed revi
     block.data.set('text', 'older agent edit');
     doc.commit({ timestamp: 300, message: 'agent: 1 changed' });
     block.data.set('text', 'named agent edit');
-    doc.commit({ timestamp: 400, message: `agent(${encodeURIComponent('Claude Code')}): 1 changed` });
+    doc.commit({
+      timestamp: 400,
+      message: `agent(${encodeURIComponent('Claude Code')}): 1 changed`,
+    });
     const result = await documentChanges(snapshot(doc), { versions: true });
     if (!('versions' in result)) throw new Error('Expected a version list');
     const agents = result.versions.filter((version) => version.source === 'agent');
@@ -227,4 +230,21 @@ test('the changes text output names the agent of each version', async () => {
   });
   expect(text).toContain('v1.b  agent (Codex)');
   expect(text).toMatch(/v1\.a {2}agent$/m);
+});
+
+test('an internal block-id commit folds into the version before it', async () => {
+  const { doc, block } = setup();
+  try {
+    block.data.set('text', 'agent text');
+    doc.commit({ timestamp: 200, message: 'agent(Pi): +1 ~0 -0 blocks' });
+    block.data.set('$', { blockId: 'stamped' });
+    doc.commit({ timestamp: 201, message: 'internal: block ids' });
+    const result = await documentChanges(snapshot(doc), { versions: true });
+    if (!('versions' in result)) throw new Error('Expected a version list');
+    expect(result.versions.map((v) => v.source)).toEqual(['agent', 'session']);
+    // Restoring the agent version keeps the ids the server stamped right after it.
+    expect(result.versions[0]!.version).toBe(result.latest);
+  } finally {
+    doc.free();
+  }
 });

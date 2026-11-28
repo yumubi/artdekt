@@ -22,3 +22,14 @@ export function agentAuthorOf(message: string | null | undefined) {
     return undefined;
   }
 }
+
+/** Server bookkeeping (the empty root, stamped block ids) that no reader should see as an edit. */
+const INTERNAL_PREFIX = 'internal: ';
+
+export function internalRevisionMessage(what: string) {
+  return `${INTERNAL_PREFIX}${what}`;
+}
+
+export function isInternalRevision(message: string | null | undefined) {
+  return !!message && message.startsWith(INTERNAL_PREFIX);
+}

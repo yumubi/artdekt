@@ -438,6 +438,26 @@ describe('live document', () => {
     ]);
   });
 
+  test('server bookkeeping commits never show as unlabelled versions', async () => {
+    const { server, root } = await start();
+    writeDocument(root, 'tidy', { 'doc.xml': '<doc><p>first</p></doc>' });
+    await waitFor(() => fs.readFileSync(docFile(root, 'tidy'), 'utf8').includes(' id="'));
+    await api(server, '/api/document/tidy/state');
+    const current = fs.readFileSync(docFile(root, 'tidy'), 'utf8');
+    fs.writeFileSync(docFile(root, 'tidy'), current.replace('</doc>', '<p>second</p></doc>'));
+    expect(await agentVersions(server, 'tidy')).toHaveLength(1);
+    await waitFor(
+      () => (fs.readFileSync(docFile(root, 'tidy'), 'utf8').match(/<p id=/g) ?? []).length === 2,
+    );
+    const res = await post(
+      `${base(server)}/api/agent/document/tidy/changes`,
+      Buffer.from(JSON.stringify({ versions: true })),
+      { 'Content-Type': 'application/json' },
+    );
+    const sources = (JSON.parse(res.body).versions as { source: string }[]).map((v) => v.source);
+    expect(sources).not.toContain('unknown');
+  });
+
   test('a rejected agent edit is a warning in warnings.json', async () => {
     const { root } = await start();
     writeDocument(root, 'relay', { 'doc.xml': '<doc><p>one</p></doc>' });
