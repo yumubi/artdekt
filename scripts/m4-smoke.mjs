@@ -3,6 +3,10 @@
 // home and ports, check that the viewer and one artifact of each type answer HTTP 200 and pass
 // `check`, and that a comment survives a server restart. Writes reports/m4/smoke.json.
 // --keep leaves the server running and prints the links, for browser screenshots.
+// --launcher <file> runs an installed entry point (a standalone package's `artdekt`, or an npm
+// bin) instead of node + dist/cli.cjs. --clean-env gives it a machine with nothing configured:
+// a fresh HOME, no proxy variables and only `dirname` and `ps` on PATH (M5).
+// --out <dir> writes the evidence somewhere other than reports/m4.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,15 +15,31 @@ import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(repo, 'artifacts/dist/cli.cjs');
-const keep = process.argv.includes('--keep');
-const out = path.join(repo, 'reports/m4');
+const argv = process.argv.slice(2);
+const option = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
+const keep = argv.includes('--keep');
+const cleanEnv = argv.includes('--clean-env');
+const launcher = option('--launcher') && path.resolve(option('--launcher'));
+const out = path.resolve(repo, option('--out') ?? 'reports/m4');
+// Either `node dist/cli.cjs …` or the installed launcher itself.
+const entry = launcher ? [launcher, []] : [process.execPath, [cli]];
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-m4-'));
 const project = path.join(scratch, 'fixture');
+const bin = path.join(scratch, 'bin');
+if (cleanEnv) {
+  fs.mkdirSync(bin);
+  fs.mkdirSync(path.join(scratch, 'user'));
+  fs.symlinkSync('/usr/bin/dirname', path.join(bin, 'dirname'));
+  if (process.platform === 'darwin') fs.symlinkSync('/bin/ps', path.join(bin, 'ps'));
+}
+const base = cleanEnv
+  ? { PATH: bin, HOME: path.join(scratch, 'user') }
+  : Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !/^(?:CLAUDE|CODEX|AI_AGENT$)/.test(key)),
+    );
 const env = {
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !/^(?:CLAUDE|CODEX|AI_AGENT$)/.test(key)),
-  ),
+  ...base,
   ARTDEKT_SERVER_HOME: path.join(scratch, 'home'),
   ARTDEKT_RUNTIME_DIR: path.join(scratch, 'runtime'),
   ARTDEKT_ARTIFACTS_PORTS: '0',
@@ -92,7 +112,7 @@ function fixture() {
 }
 
 function run(...args) {
-  const result = spawnSync(process.execPath, [cli, ...args, '--json', '--project-dir', project], {
+  const result = spawnSync(entry[0], [...entry[1], ...args, '--json', '--project-dir', project], {
     env,
     encoding: 'utf8',
     timeout: 60000,
@@ -108,7 +128,7 @@ function run(...args) {
 }
 
 function startForeground() {
-  const child = spawn(process.execPath, [cli, project, '--no-open'], {
+  const child = spawn(entry[0], [...entry[1], project, '--no-open'], {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -150,7 +170,10 @@ async function main() {
   fixture();
   const report = {
     startedAt: new Date().toISOString(),
-    command: `node artifacts/dist/cli.cjs <fixture> --no-open`,
+    command: launcher
+      ? `${launcher} <fixture> --no-open`
+      : `node artifacts/dist/cli.cjs <fixture> --no-open`,
+    cleanEnv,
     version: run('version').json,
     steps: [],
   };
@@ -230,7 +253,9 @@ async function main() {
   report.passed = report.steps.every((entry) => entry.ok);
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'smoke.json'), `${JSON.stringify(report, null, 2)}\n`);
-  console.log(`${report.passed ? 'ALL PASSED' : 'FAILED'} · reports/m4/smoke.json`);
+  console.log(
+    `${report.passed ? 'ALL PASSED' : 'FAILED'} · ${path.relative(repo, path.join(out, 'smoke.json'))}`,
+  );
 
   if (keep) {
     console.log(JSON.stringify({ links, project, stop: 'Ctrl+C' }));

@@ -107,32 +107,67 @@ function diskImage(bundledNode) {
     execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const image = path.join(temporary, `${artifact}.dmg`);
   const entitlements = path.join(temporary, 'node-entitlements.plist');
-  fs.writeFileSync(entitlements, [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<plist version="1.0"><dict>',
-    '<key>com.apple.security.cs.allow-jit</key><true/>',
-    // The pinned Intel Node runtime also uses executable allocations without MAP_JIT.
-    ...(architecture === 'x64' ? ['<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>'] : []),
-    '</dict></plist>',
-  ].join('\n'));
+  fs.writeFileSync(
+    entitlements,
+    [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<plist version="1.0"><dict>',
+      '<key>com.apple.security.cs.allow-jit</key><true/>',
+      // The pinned Intel Node runtime also uses executable allocations without MAP_JIT.
+      ...(architecture === 'x64'
+        ? ['<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>']
+        : []),
+      '</dict></plist>',
+    ].join('\n'),
+  );
   run('/usr/bin/codesign', [
-    '--force', '--sign', identity ?? '-', identity ? '--timestamp' : '--timestamp=none',
-    '--identifier', 'ren.cosine.artdekt.cli', '--options', 'runtime',
-    '--entitlements', entitlements, bundledNode,
+    '--force',
+    '--sign',
+    identity ?? '-',
+    identity ? '--timestamp' : '--timestamp=none',
+    '--identifier',
+    'local.artdekt.cli',
+    '--options',
+    'runtime',
+    '--entitlements',
+    entitlements,
+    bundledNode,
   ]);
   run('/usr/bin/codesign', ['--verify', '--strict', bundledNode]);
   run('/usr/bin/hdiutil', [
-    'create', '-quiet', '-ov', '-format', 'UDZO', '-volname', `Artdekt ${info.version}`,
-    '-srcfolder', bundle, image,
+    'create',
+    '-quiet',
+    '-ov',
+    '-format',
+    'UDZO',
+    '-volname',
+    `Artdekt ${info.version}`,
+    '-srcfolder',
+    bundle,
+    image,
   ]);
   run('/usr/bin/hdiutil', ['verify', '-quiet', image]);
   if (identity) {
     run('/usr/bin/codesign', [
-      '--sign', identity, '--timestamp', '--identifier', 'ren.cosine.artdekt.cli.disk-image', image,
+      '--sign',
+      identity,
+      '--timestamp',
+      '--identifier',
+      'local.artdekt.cli.disk-image',
+      image,
     ]);
-    const result = JSON.parse(run('/usr/bin/xcrun', [
-      'notarytool', 'submit', image, '--keychain-profile', profile, '--wait', '--output-format', 'json',
-    ]));
+    const result = JSON.parse(
+      run('/usr/bin/xcrun', [
+        'notarytool',
+        'submit',
+        image,
+        '--keychain-profile',
+        profile,
+        '--wait',
+        '--output-format',
+        'json',
+      ]),
+    );
     if (result.status !== 'Accepted')
       throw new Error(`Apple notarization ${result.status} (submission ${result.id})`);
     run('/usr/bin/xcrun', ['stapler', 'staple', image]);
@@ -182,7 +217,8 @@ try {
   if (version.version !== info.version || version.sha !== sha || version.state !== 'clean')
     throw new Error('Compiled CLI identity does not match the package source checkout');
 
-  const repositoryUrl = 'https://github.com/yusixian/anjian';
+  // artdekt has no public repository yet, so the package names its exact source commit instead of a URL.
+  // Whoever hands this package to someone else must offer that source with it (AGPL-3.0).
   fs.writeFileSync(
     path.join(bundle, 'build.json'),
     `${JSON.stringify(
@@ -192,15 +228,14 @@ try {
         platform,
         architecture,
         node: process.version,
-        source: `${repositoryUrl}/archive/${sha}.tar.gz`,
+        source: `artdekt commit ${sha}; no public repository yet. Distribute the matching source with this package.`,
         nodeSource: `https://nodejs.org/dist/${process.version}/node-${process.version}.tar.gz`,
-        install: `${repositoryUrl}/blob/${sha}/docs/install.md`,
+        install: 'docs/install.md in the artdekt source',
       },
       null,
       2,
     )}\n`,
   );
-
   const entries = [artifact, ...sortedEntries(bundle, artifact)];
   const timestamp = new Date('2000-01-01T00:00:00Z');
   for (const file of entries) {

@@ -36,3 +36,6 @@ verification/
 # Local IDE settings and discussion artifacts
 .idea/
 .artideck/
+
+# Local install packages (docs/install.md)
+dist-packages/

@@ -1,10 +1,38 @@
 # Artdekt 本地安装
 
-从Artdekt GitHub Releases 获取适合你的 macOS 或 Linux 安装包，也可以从本仓库源码构建。[Artdekt Releases](https://github.com/yusixian/anjian/releases)
+artdekt 目前没有公开的发行页，安装包需要在目标平台上从源码自己打。有两种形态：
+
+- **独立安装包**（推荐）：一个 `.tar.gz`，里面带 Node.js、构建信息和许可证，解压即用，目标机器不需要装 Node 或 pnpm。
+- **npm 包**：`pnpm pack` 打出的 `.tgz`，用 `npm install -g` 安装，目标机器需要 Node.js。
+
+## 打独立安装包
+
+在要支持的平台上（macOS 或使用 glibc 的 Linux），用官方 Node.js 发行版，在干净的源码检出里执行：
+
+```bash
+cd artifacts && pnpm install --frozen-lockfile && pnpm build && cd ..
+sha=$(git rev-parse HEAD)
+node scripts/release/package-standalone.mjs dist-packages "$sha" "$(node -p process.arch)"
+node scripts/release/smoke-standalone-package.mjs "dist-packages/artdekt-v版本-$(node -p process.platform)-$(node -p process.arch).tar.gz" "$sha" "$(node -p process.arch)"
+```
+
+打包脚本要求工作区没有未提交的改动，并会复制当前 Node.js 进包里，不联网。第二条命令是安装器自检：在一个只有 `dirname` 和 `ps` 的 `PATH`、全新 `HOME` 的环境里解压、启动、停止。
+
+把这个安装包交给别人时，要连同对应提交的源码一起提供（AGPL-3.0）；包里的 `build.json` 记着提交号。
+
+## 打 npm 包
+
+```bash
+cd artifacts && pnpm build && pnpm pack
+npm install -g ./artdekt-artifacts-版本.tgz
+artdekt version
+```
+
+包里只有打包好的 `dist/` 和启动脚本，没有运行时依赖，安装不需要联网。
 
 ## macOS 安装包
 
-Apple 芯片使用 `darwin-arm64`，Intel 使用 `darwin-x64`。运行 `uname -m` 可查看当前终端架构。下载同一发行页上对应的 `.tar.gz` 和 `.tar.gz.sha256`。发行流程分别在 Apple 芯片和 Intel 的 macOS 15 环境中验证安装包。
+Apple 芯片使用 `darwin-arm64`，Intel 使用 `darwin-x64`。运行 `uname -m` 可查看当前终端架构。准备好按上文打出的 `.tar.gz` 和 `.tar.gz.sha256`。
 
 以下以 Apple 芯片为例，将 `版本` 替换为实际版本号。
 
@@ -23,7 +51,7 @@ tar -xzf "$file.tar.gz"
 
 ## Linux 安装包
 
-在使用 glibc 的 Linux 上，按 `uname -m` 的结果选择 `linux-x64`（`x86_64`）或 `linux-arm64`（`aarch64`）。从同一个发行页下载归档和 SHA-256 校验文件。发行流程在原生 Ubuntu 24.04 x64 和 arm64 上验证两种包。
+在使用 glibc 的 Linux 上，按 `uname -m` 的结果选择 `linux-x64`（`x86_64`）或 `linux-arm64`（`aarch64`）。拿到按上文打出的归档和 SHA-256 校验文件。
 
 以 x64 为例，将 `版本` 替换为实际版本号。
 
