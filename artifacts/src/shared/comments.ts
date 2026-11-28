@@ -1,3 +1,5 @@
+import { type DiagramAnchor, readDiagramAnchor } from './mermaid-anchors';
+
 export type Author = 'human' | 'agent';
 
 export interface Message {
@@ -23,6 +25,8 @@ export interface TextRangeAnchor {
 export interface Anchor {
   blockId: string;
   blockIds?: string[];
+  /** A node or edge inside the Mermaid block `blockId`. */
+  diagram?: DiagramAnchor;
   quote: string;
   textRanges?: TextRangeAnchor[];
 }
@@ -95,6 +99,8 @@ export const documentAnchors: AnchorSpec<Anchor> = {
     )
       return null;
     const ids = (blockIds as string[] | undefined) ?? [value.blockId];
+    const diagram = value.diagram === undefined ? undefined : readDiagramAnchor(value.diagram);
+    if (diagram === null || (diagram && ids.length > 1)) return null;
     if (
       textRanges !== undefined &&
       (!Array.isArray(textRanges) ||
@@ -115,6 +121,7 @@ export const documentAnchors: AnchorSpec<Anchor> = {
     return {
       blockId: value.blockId,
       ...(blockIds ? { blockIds: blockIds as string[] } : {}),
+      ...(diagram ? { diagram } : {}),
       quote: typeof value.quote === 'string' ? value.quote : '',
       ...(textRanges
         ? {
@@ -129,6 +136,7 @@ export const documentAnchors: AnchorSpec<Anchor> = {
   },
   same: (a, b) =>
     a.quote === b.quote &&
+    JSON.stringify(a.diagram ?? null) === JSON.stringify(b.diagram ?? null) &&
     anchorBlockIds(a).length === anchorBlockIds(b).length &&
     anchorBlockIds(a).every((id, index) => id === anchorBlockIds(b)[index]) &&
     a.textRanges?.length === b.textRanges?.length &&

@@ -1,7 +1,12 @@
 import { type Anchor, anchorBlockIds } from '../../shared/comments';
+import { diagramLabel } from '../../shared/mermaid-anchors';
 import { t } from '../i18n';
 
 export function anchorLabel(anchor: Anchor): string {
+  if (anchor.diagram)
+    return anchor.diagram.kind === 'node'
+      ? t('document.diagramNode', { id: anchor.diagram.id })
+      : diagramLabel(anchor.diagram, false);
   if (anchor.quote) return anchor.quote;
   const count = anchorBlockIds(anchor).length;
   return count > 1 ? t('document.wholeBlocks', { count }) : t('document.wholeBlock');

@@ -273,6 +273,10 @@ node app/artdekt.cjs comment ack --json --project-dir /path/to/project --artifac
 
 - Ask about a passage: `comment add … --block <blockId> --quote "<text>"`,
   message on stdin.
+- Ask about one part of a Mermaid flowchart or sequence diagram:
+  `--block <blockId> --node <id>`, or `--edge "A->B"` (`"A->B#2"` for the
+  second edge between the same two nodes). An unknown node or edge is
+  refused with the list that exists.
 - Settled: `comment resolve … --thread <thread-id>`.
 - An error saying the server is older than the CLI: for local mode run `start`
   again. For remote mode, report the version mismatch and update the self-hosted

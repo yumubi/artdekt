@@ -564,6 +564,67 @@ describe('artboard comments', () => {
     ).toEqual(['q1']);
   }, 20_000);
 
+  test('a comment can point at a Mermaid node or edge, and the target must exist', async () => {
+    const dir = await project({ running: false });
+    fs.writeFileSync(
+      path.join(dir, '.artdekt/artifacts/document/relay/doc.xml'),
+      '<doc><p id="b1">按事件粒度推送</p><mermaid id="m"><![CDATA[flowchart LR\n  A --> B\n  A --> B]]></mermaid></doc>',
+    );
+    expect((await run(['start', '--project-dir', dir, '--background'])).out.type).toBe(
+      'server-started',
+    );
+    expect(
+      (await run(['comment', 'add', ...doc(dir), '--block', 'm', '--node', 'B', '--text', '改名']))
+        .code,
+    ).toBe(0);
+    expect(
+      (
+        await run([
+          'comment',
+          'add',
+          ...doc(dir),
+          '--block',
+          'm',
+          '--edge',
+          'A->B#2',
+          '--text',
+          '这条多余',
+        ])
+      ).code,
+    ).toBe(0);
+    expect(
+      comments(dir).threads.map((t: { anchor: { diagram?: unknown } }) => t.anchor.diagram),
+    ).toEqual([
+      { kind: 'node', id: 'B' },
+      { kind: 'edge', from: 'A', to: 'B', index: 1 },
+    ]);
+    expect(
+      (await run(['comment', 'add', ...doc(dir), '--block', 'm', '--node', 'Z', '--text', 'x'])).out
+        .error,
+    ).toMatch(/no node Z.*A, B/);
+    expect(
+      (await run(['comment', 'add', ...doc(dir), '--block', 'b1', '--node', 'A', '--text', 'x']))
+        .out.error,
+    ).toMatch(/b1 is not a Mermaid block/);
+    expect(
+      (
+        await run([
+          'comment',
+          'add',
+          ...doc(dir),
+          '--block',
+          'm',
+          '--node',
+          'A',
+          '--edge',
+          'A->B',
+          '--text',
+          'x',
+        ])
+      ).out.error,
+    ).toMatch(/--node or --edge/);
+  }, 20_000);
+
   test('pass and reject record a verdict on a verify group, marked as the agent', async () => {
     const dir = await artboardProject({
       boards: {
@@ -1045,5 +1106,15 @@ describe('the review protocol on whiteboards and artboard groups', () => {
       (await run(['comment', 'ack', ...wb, '--receipt', delivered.out.receipt])).out.result,
     ).toBe('acknowledged');
     expect((await run(['comment', 'list', ...wb])).out.threads.unread).toBe(0);
+    const added = await run(['comment', 'add', ...wb, '--element', 'a', '--text', '已放大']);
+    expect(added.code).toBe(0);
+    const whiteboardComments = JSON.parse(
+      fs.readFileSync(path.join(board, 'comments.json'), 'utf8'),
+    );
+    expect(whiteboardComments.threads.at(-1).anchor.elementIds).toEqual(['a']);
+    expect(
+      (await run(['comment', 'add', ...wb, '--element', 'a', '--elements', 'a', '--text', 'x'])).out
+        .error,
+    ).toMatch(/pass one/);
   }, 20_000);
 });

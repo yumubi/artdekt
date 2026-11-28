@@ -2,6 +2,7 @@ import fs from 'node:fs';
 
 import { clientCommentSession } from '../../../skills/artifacts/app/comment-subscriptions.cjs';
 import { detectAgent } from '../server/agent';
+import { type DiagramAnchor, diagramLabel, parseEdgeRef } from '../shared/mermaid-anchors';
 import { isSlideId, type SlideAnchor } from '../shared/slides';
 import { isStoryboardId, type StoryboardAnchor } from '../shared/storyboard';
 import { isWhiteboardPageId, type WhiteboardAnchor } from '../shared/whiteboard';
@@ -36,10 +37,13 @@ export interface CommentOptions {
   clip?: string;
   cursor?: string;
   detail?: boolean;
+  edge?: string;
+  element?: string;
   elements?: string;
   group?: string;
   kind?: string;
   limit?: string;
+  node?: string;
   page?: string;
   peek?: boolean;
   projectDir: string;
@@ -172,7 +176,9 @@ function requestOf(
     return { op: 'add', slideId: options.slide, text: messageText(options) };
   }
   if (action === 'add' && type === 'whiteboard') {
-    const elementIds = options.elements?.split(',').map((id) => id.trim());
+    if (options.element !== undefined && options.elements !== undefined)
+      throw new CliError('--element and --elements name the same thing; pass one');
+    const elementIds = (options.elements ?? options.element)?.split(',').map((id) => id.trim());
     if (!elementIds?.length || elementIds.some((id) => !id))
       throw new CliError('comment add on a whiteboard needs --elements <id1,id2>');
     if (options.page !== undefined && !isWhiteboardPageId(options.page))
@@ -181,9 +187,22 @@ function requestOf(
   }
   if (action === 'add') {
     if (!options.block) throw new CliError('comment add needs --block <blockId>');
+    if (options.node !== undefined && options.edge !== undefined)
+      throw new CliError('a comment points at one place: pass --node or --edge, not both');
+    let diagram: DiagramAnchor | undefined;
+    if (options.node !== undefined) {
+      if (!options.node.trim()) throw new CliError('--node needs a Mermaid node id');
+      diagram = { kind: 'node', id: options.node.trim() };
+    } else if (options.edge !== undefined) {
+      const edge = parseEdgeRef(options.edge);
+      if (!edge)
+        throw new CliError('--edge takes "From->To", or "From->To#2" for the second such edge');
+      diagram = { kind: 'edge', ...edge };
+    }
     return {
       op: 'add',
       blockId: options.block,
+      ...(diagram ? { diagram } : {}),
       ...(options.quote ? { quote: options.quote } : {}),
       text: messageText(options),
     };
@@ -684,7 +703,7 @@ interface ListedBoardAnchor {
 
 interface ListedThread {
   anchor:
-    | { blockId: string; blockIds?: string[]; quote: string }
+    | { blockId: string; blockIds?: string[]; diagram?: DiagramAnchor; quote: string }
     | ListedBoardAnchor
     | SlideAnchor
     | StoryboardAnchor
@@ -762,8 +781,9 @@ function anchorLines(thread: ListedThread): string[] {
     ];
   if ('blockId' in anchor) {
     const ids = anchor.blockIds ?? [anchor.blockId];
+    const at = anchor.diagram ? ` at ${diagramLabel(anchor.diagram, false)}` : '';
     return [
-      `  on ${ids.length > 1 ? 'blocks' : 'block'} ${ids.join(', ')}${anchor.quote ? ` "${clip(anchor.quote, 120)}"` : ''}`,
+      `  on ${ids.length > 1 ? 'blocks' : 'block'} ${ids.join(', ')}${at}${anchor.quote ? ` "${clip(anchor.quote, 120)}"` : ''}`,
     ];
   }
   const file = anchor.board ? thread.files?.[anchor.board] : undefined;
@@ -892,11 +912,11 @@ export const commentCommand: CommandSpec = {
     'list    --artifact <document|artboard|whiteboard>/<id> [--section threads|groups|rounds | --sections all] [--detail] [--all] [--session <id>]',
     'read    --artifact <document|artboard|whiteboard>/<id> --thread <threadId> [--session <id>]',
     'ack     --artifact <document|artboard|whiteboard>/<id> --receipt <receipt> [--session <id>]',
-    'add     --artifact document/<id> --block <blockId> [--quote <text>] [--text <text>]',
+    'add     --artifact document/<id> --block <blockId> [--quote <text> | --node <id> | --edge <From->To[#n]>] [--text <text>]',
     'add     --artifact artboard/<id> --board <boardId> [--x <px> --y <px>] [--text <text>]',
     'add     --artifact storyboard/<id> --clip <clipId> [--text <text>]',
     'add     --artifact slides/<id> --slide <slideId> [--text <text>]',
-    'add     --artifact whiteboard/<id> --elements <id1,id2> [--page <id>] [--text <text>]',
+    'add     --artifact whiteboard/<id> --elements <id1,id2> | --element <id> [--page <id>] [--text <text>]',
     'reply   --artifact <document|artboard|slides|storyboard|whiteboard>/<id> --thread <threadId> [--text <text>]',
     'resolve --artifact <document|artboard|slides|storyboard|whiteboard>/<id> --thread <threadId>',
     'choose  --artifact artboard/<id> --group <groupId> (--board <boardId> | --clear)',
@@ -969,6 +989,13 @@ export const commentCommand: CommandSpec = {
       value: '<id1,id2>',
       help: 'add: selected whiteboard element IDs',
     },
+    'element': { type: 'string', value: '<id>', help: 'add: same as --elements' },
+    'node': { type: 'string', value: '<id>', help: 'add: a node inside the Mermaid block --block' },
+    'edge': {
+      type: 'string',
+      value: '<From->To[#n]>',
+      help: 'add: an edge inside the Mermaid block --block; #2 is the second edge between the same nodes',
+    },
     'page': {
       type: 'string',
       value: '<pageId>',
@@ -1028,6 +1055,9 @@ export const commentCommand: CommandSpec = {
         clip: values.clip as string | undefined,
         slide: values.slide as string | undefined,
         elements: values.elements as string | undefined,
+        element: values.element as string | undefined,
+        node: values.node as string | undefined,
+        edge: values.edge as string | undefined,
         page: values.page as string | undefined,
         peek: values.peek as boolean | undefined,
         session: values.session as string | undefined,

@@ -304,6 +304,7 @@
   },
   "document": {
     "wholeBlock": "Whole block",
+    "diagramNode": "Node {{id}}",
     "wholeBlocks": "{{count}} blocks",
     "waitingAgentReply": "Waiting on {{agent}}",
     "agentReplied": "{{agent}} replied",

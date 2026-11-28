@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
 
+import { diagramAnchor } from '../../shared/mermaid-anchors';
 import { artifactKeyOf, artifactSignature, resolveArtifactDir } from '../artifacts';
 import { agentAddOnBoard, asBoardAgentOp, boardFiles, boardSpecs } from '../board-comments';
 import type { ServerContext } from '../context';
@@ -58,12 +59,17 @@ const agentName = (fields: Record<string, unknown>) =>
     ? fields.agent
     : undefined;
 
+// Top-level block ids, each with its Mermaid source when the block is a diagram.
 const blockIdsOf = async (ctx: ServerContext, id: string, dir: string) => {
   await (await ctx.documents.open(id))?.flush();
   const state = parseDocument(fs.readFileSync(path.join(dir, 'doc.xml'), 'utf8'));
-  return new Set(
-    (state.root.children as { $?: { blockId?: string } }[]).flatMap((block) =>
-      block.$?.blockId ? [block.$.blockId] : [],
+  return new Map(
+    (
+      state.root.children as { type?: string; diagram?: string; $?: { blockId?: string } }[]
+    ).flatMap((block) =>
+      block.$?.blockId
+        ? [[block.$.blockId, block.type === 'mermaid' ? (block.diagram ?? '') : null] as const]
+        : [],
     ),
   );
 };
@@ -130,7 +136,7 @@ async function serveAgentComments(
     return;
   }
   if (op.op === 'add') {
-    let blocks: Set<string>;
+    let blocks: Map<string, string | null>;
     try {
       blocks = await blockIdsOf(ctx, id, dir);
     } catch (err) {
@@ -141,6 +147,24 @@ async function serveAgentComments(
     if (missing) {
       sendJson(res, 400, { error: `no block ${missing} in document/${id}` });
       return;
+    }
+    if (op.diagram) {
+      const source = blocks.get(op.blockId);
+      if (typeof source !== 'string') {
+        sendJson(res, 400, {
+          error: `${op.blockId} is not a Mermaid block; --node and --edge point inside one`,
+        });
+        return;
+      }
+      try {
+        diagramAnchor(
+          source,
+          op.diagram.kind === 'node' ? { node: op.diagram.id } : { edge: op.diagram },
+        );
+      } catch (err) {
+        sendJson(res, 400, { error: (err as Error).message });
+        return;
+      }
     }
   }
   try {
