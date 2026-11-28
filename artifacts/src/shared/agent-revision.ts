@@ -28,6 +28,15 @@ export function agentAuthorOf(message: string | null | undefined) {
   }
 }
 
+/** The message as a person reads it: a named agent revision shows its decoded name. */
+export function readableRevision(message: string | null | undefined) {
+  if (!message) return message ?? undefined;
+  const name = agentAuthorOf(message);
+  if (!name) return message;
+  const stats = message.replace(AGENT_MESSAGE, '').replace(LEGACY_NAMED, '').trimStart();
+  return `agent: [${name}] ${stats}`;
+}
+
 /** Server bookkeeping (the empty root, stamped block ids) that no reader should see as an edit. */
 const INTERNAL_PREFIX = 'internal: ';
 

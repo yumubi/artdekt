@@ -2,6 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, RotateCw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { readableRevision } from '../../shared/agent-revision';
 import { BottomSheet } from '../components/BottomSheet';
 import { t } from '../i18n';
 import type { HistoryModel } from './DocumentHistory';
@@ -234,7 +235,7 @@ function Timeline({ model, sheet }: { model: HistoryModel; sheet?: boolean }) {
                     <button
                       aria-current={entry === selected ? 'true' : undefined}
                       key={entry.id}
-                      title={entry.change.message}
+                      title={readableRevision(entry.change.message)}
                       type="button"
                       {...stylex.props(styles.buttonBase, styles.rawButton)}
                       onClick={() => model.select(entry)}
@@ -243,7 +244,7 @@ function Timeline({ model, sheet }: { model: HistoryModel; sheet?: boolean }) {
                         {historyClock(entry.change.timestamp, true)}
                       </span>
                       <code {...stylex.props(styles.rawCode)}>
-                        {entry.change.message || t('history.sourceUnknown')}
+                        {readableRevision(entry.change.message) || t('history.sourceUnknown')}
                       </code>
                     </button>
                   ))}

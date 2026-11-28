@@ -248,3 +248,18 @@ test('an internal block-id commit folds into the version before it', async () =>
     doc.free();
   }
 });
+
+test('server bookkeeping inside a change interval is not counted as an unknown author', async () => {
+  const { doc, block } = setup();
+  try {
+    const from = await latest(doc);
+    block.data.set('text', 'typed in the browser');
+    doc.commit({ timestamp: 200, message: 'human' });
+    block.data.set('$', { blockId: 'stamped' });
+    doc.commit({ timestamp: 201, message: 'internal: block ids' });
+    const result = await documentChanges(snapshot(doc), { from });
+    expect(result).toMatchObject({ empty: false, unknownChanges: 0 });
+  } finally {
+    doc.free();
+  }
+});

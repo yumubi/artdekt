@@ -1,7 +1,7 @@
 import { setImmediate } from 'node:timers/promises';
 
 import { TREE_NAME } from '@haklex/rich-collab-loro';
-import { type JsonOp, LoroDoc, type OpId, type TreeID,VersionVector } from 'loro-crdt';
+import { type JsonOp, LoroDoc, type OpId, type TreeID, VersionVector } from 'loro-crdt';
 
 import { agentAuthorOf, isAgentRevision, isInternalRevision } from '../shared/agent-revision';
 import { RemoteTransferError } from './remote-transfer';
@@ -259,7 +259,8 @@ async function readChanges(doc: LoroDoc, lineage: TreeID, from: VersionVector, t
       const end = Math.min(original.counter + original.length, to.get(peer)!);
       const source = sourceOf(change.msg);
       if (source !== 'human') {
-        if (source === 'unknown') unknownChanges++;
+        // Server bookkeeping (stamped ids, the empty root) has no author to report.
+        if (source === 'unknown' && !isInternalRevision(change.msg)) unknownChanges++;
         prefix.setEnd({ peer, counter: end });
         continue;
       }
