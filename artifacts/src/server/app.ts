@@ -36,6 +36,7 @@ import { listen, readPersisted, send, urlHostForHttp } from './http';
 import type { PreparedStorageState } from './remote-transfer';
 import { createBoardRequestHandler, serveContent } from './routes/content';
 import { HTTP_ROUTES, UPGRADE_ROUTES } from './routes/index';
+import { closePreviewProxies } from './routes/preview';
 import { dispatchHttp, dispatchUpgrade } from './routes/table';
 import { slidesCommentsOf } from './slides-comments';
 import { writeJsonAtomic } from './state';
@@ -349,6 +350,7 @@ export async function startArtifactsServer(options: ServerOptions): Promise<Arti
         }
       };
       await step('storyboardJobs', () => closeStoryboardJobs(ctx));
+      await step('previewProxies', () => closePreviewProxies(ctx));
       await step('backgroundWrites', () => ctx.backgroundWrites.close());
       await step('watcher', () => watcher.close());
       await step('sockets', () => {

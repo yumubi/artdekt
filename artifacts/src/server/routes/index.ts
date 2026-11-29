@@ -12,6 +12,7 @@ import { commentRecoveryRoute } from './comment-recovery';
 import { boardCommentsRoute } from './comments';
 import { contentRoute, robotsRoute, statusRoute } from './content';
 import { documentStateRoute, documentWriteRoute } from './documents';
+import { previewAgentRoute, previewHumanRoute, previewStateRoute } from './preview';
 import { reviewEvidenceRoute } from './review-evidence';
 import { selectionSendRoute } from './selection-send';
 import { slideDeckRoute } from './slides';
@@ -71,6 +72,9 @@ export const HTTP_ROUTES: HttpRoute<ServerContext>[] = [
   whiteboardPagesRoute,
   whiteboardCommentRoute,
   whiteboardAgentCommentRoute,
+  previewStateRoute,
+  previewHumanRoute,
+  previewAgentRoute,
   artifactApiRoute,
   libraryRoute,
   shellRoute,

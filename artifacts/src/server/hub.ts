@@ -139,7 +139,7 @@ const MAX_BODY = 64 * 1024;
 const ARTIFACT_KEY = new RegExp(`^(?:${ARTIFACT_TYPE_PATH})/[a-z0-9][a-z0-9-]*$`);
 const DELETED_ARTIFACT_PATH = new RegExp(`^/(${ARTIFACT_TYPE_PATH})/([\\w-]+)/?$`);
 const ARTIFACT_MUTATION_PATH =
-  /^\/api\/(?:(?:agent\/)?(?:document|artboard|slides|storyboard|whiteboard)\/[^/]+\/comments|artboard\/[^/]+\/positions|document\/[^/]+\/update|(?:document|artboard|slides|storyboard|whiteboard)\/[^/]+\/comments\/(?:restore|recovery\/apply)|slides\/[^/]+|storyboard\/[^/]+(?:\/assets)?|whiteboard\/[^/]+(?:\/pages)?)$/;
+  /^\/api\/(?:dev-preview\/[^/]+\/(?:comments|config)|agent\/preview\/[^/]+\/(?:comments|open)|(?:agent\/)?(?:document|artboard|slides|storyboard|whiteboard)\/[^/]+\/comments|artboard\/[^/]+\/positions|document\/[^/]+\/update|(?:document|artboard|slides|storyboard|whiteboard)\/[^/]+\/comments\/(?:restore|recovery\/apply)|slides\/[^/]+|storyboard\/[^/]+(?:\/assets)?|whiteboard\/[^/]+(?:\/pages)?)$/;
 
 const ARTIFACT_CREATION = new Map<
   string,
@@ -748,11 +748,22 @@ export async function startHub(options: HubOptions): Promise<Hub> {
     return null;
   };
 
+  // A dev server preview is not an indexed artifact: its page names its project as ?project=.
+  const DEV_PREVIEW = /^\/(?:preview\/[a-z0-9][a-z0-9-]{0,63}\/?|api\/dev-preview\/.+)$/;
+  const previewProject = (req: http.IncomingMessage, at: URL) => {
+    const pathname = decode(at.pathname);
+    const reference = at.searchParams.get('project');
+    return pathname && reference && DEV_PREVIEW.test(pathname)
+      ? resolveProject(req, reference)
+      : null;
+  };
   const refererProject = (req: http.IncomingMessage) => {
     try {
       const referer = new URL(req.headers.referer ?? '');
       if (referer.host !== req.headers.host) return null;
       const pathname = decode(referer.pathname);
+      if (pathname !== null && /^\/preview\/[a-z0-9][a-z0-9-]{0,63}\/?$/.test(pathname))
+        return previewProject(req, referer);
       return pathname === null ? null : projectForPath(pathname);
     } catch {
       return null;
@@ -770,6 +781,7 @@ export async function startHub(options: HubOptions): Promise<Hub> {
   const route = async (req: http.IncomingMessage, url: URL, pathname: string) => {
     const project =
       headerProject(req, url) ??
+      previewProject(req, url) ??
       (pathname.startsWith('/api/') ? refererProject(req) : null) ??
       projectForPath(pathname) ??
       refererProject(req) ??
