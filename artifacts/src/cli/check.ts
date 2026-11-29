@@ -6,14 +6,21 @@ import type { Emit } from './start';
 
 export interface CheckOptions {
   artifact?: string;
+  page?: string;
   projectDir: string;
 }
 
 export async function check(options: CheckOptions, emit: Emit): Promise<number> {
   if (!options.artifact || !ARTIFACT_PATTERN.test(options.artifact))
     throw new CliError(ARTIFACT_ERROR);
+  if (options.page !== undefined && !options.artifact.startsWith('whiteboard/'))
+    throw new CliError('--page applies to whiteboards only');
   const server = serverClient(options.projectDir);
-  const { status, json } = await server.call('POST', `/api/agent/${options.artifact}/check`);
+  const { status, json } = await server.call(
+    'POST',
+    `/api/agent/${options.artifact}/check`,
+    options.page === undefined ? undefined : { page: options.page },
+  );
   if (status === 404 && typeof json.error !== 'string') {
     throw new CliError(
       `The running artifacts server is older than this CLI. Run \`${invocation()} start --project-dir ${server.project}\` to replace it, then run this again.`,
@@ -65,8 +72,20 @@ export const checkCommand: CommandSpec = {
   usage: ['--artifact <type>/<id> [options]'],
   options: {
     artifact: { type: 'string', value: '<type>/<id>', help: 'The artifact to check' },
+    page: {
+      type: 'string',
+      value: '<page-id>',
+      help: 'Whiteboards: check only this page and the board-wide warnings',
+    },
   },
   run: ({ values, projectDir }, emit) =>
-    check({ projectDir, artifact: values.artifact as string | undefined }, emit),
+    check(
+      {
+        projectDir,
+        artifact: values.artifact as string | undefined,
+        page: values.page as string | undefined,
+      },
+      emit,
+    ),
   text: checkText,
 };

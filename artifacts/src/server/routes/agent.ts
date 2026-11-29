@@ -14,6 +14,7 @@ import { RemoteTransferError } from '../remote-transfer';
 import { artifactStateWarnings } from '../state';
 import { requestStorageAdmission } from '../storage/request-admission';
 import { verifyItems } from '../verify-items';
+import { readWhiteboardPages } from '../whiteboard';
 import { ASK_OPS, serveAgentAsks } from './agent-asks';
 import { readCommentBody } from './comments';
 import type { HttpRoute } from './table';
@@ -375,17 +376,39 @@ async function serveAgentBoardComments(
 
 // The watcher debounces and its backup poll can lag a second, and a document's warnings arrive only after its merge plays out.
 async function serveAgentCheck(
+  req: http.IncomingMessage,
   res: http.ServerResponse,
   ctx: ServerContext,
   type: string,
   id: string,
 ) {
+  let page: string | undefined;
+  try {
+    const body = await readCommentBody(req);
+    if (body && typeof body === 'object' && typeof (body as { page?: unknown }).page === 'string')
+      page = (body as { page: string }).page;
+  } catch {
+    // An older CLI posts no body: check the whole artifact.
+  }
   const { root, documents, signatures } = ctx;
   const ref = artifactKeyOf(`${type}/${id}`);
   const dir = ref && resolveArtifactDir(root, ref.type, ref.id);
   if (!ref || !dir) {
     sendJson(res, 404, { error: `${type}/${id} not found in ${root}` });
     return;
+  }
+  if (page !== undefined) {
+    if (ref.type !== 'whiteboard') {
+      sendJson(res, 400, { error: '--page applies to whiteboards only' });
+      return;
+    }
+    const pages = readWhiteboardPages(dir).map((entry) => entry.id);
+    if (!pages.includes(page)) {
+      sendJson(res, 400, {
+        error: `page ${page} is not on whiteboard/${ref.id}; pages: ${pages.join(', ')}`,
+      });
+      return;
+    }
   }
   const key = `${ref.type}/${ref.id}`;
   for (
@@ -413,6 +436,16 @@ async function serveAgentCheck(
   ctx.writeState(ref, dir);
   const current = ctx.stateSnapshot(ref, dir);
   let state = artifactStateWarnings(current.payload, current.extra);
+  // One page: its own warnings and the board-wide ones, not the other pages'.
+  if (page !== undefined)
+    state = {
+      ...state,
+      warnings: state.warnings.filter(
+        (warning) =>
+          !/^page \S+ could not be read$/.test(warning) ||
+          warning === `page ${page} could not be read`,
+      ),
+    };
   if (unopened)
     state = {
       ...state,
@@ -442,5 +475,5 @@ export const agentCheckRoute: HttpRoute<ServerContext> = {
   path: API_AGENT_CHECK_ROUTE,
   methods: ['POST'],
   auth: 'agent',
-  handle: (_req, res, ctx, { match }) => serveAgentCheck(res, ctx, match[1]!, match[2]!),
+  handle: (req, res, ctx, { match }) => serveAgentCheck(req, res, ctx, match[1]!, match[2]!),
 };

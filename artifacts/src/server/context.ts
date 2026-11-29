@@ -37,7 +37,7 @@ import { createPreparedStateFiles } from './storage/prepared-files';
 import { listStoryboardAssets, readStoryboard } from './storyboard-source';
 import type { createVerificationRuns } from './verification-runs';
 import { createVerifyRecordings } from './verify-recordings';
-import { readWhiteboardScene, whiteboardTitle } from './whiteboard';
+import { readWhiteboardPages, readWhiteboardScene, whiteboardTitle } from './whiteboard';
 import { textFrame } from './ws';
 
 export interface ServerOptions {
@@ -93,12 +93,28 @@ export function readArtifactSource(
 ): ArtifactPayload {
   if (ref.type === 'artboard') return readCanvas(dir);
   if (ref.type === 'whiteboard') {
+    let title = ref.id;
+    const warnings: string[] = [];
     try {
-      const { scene } = readWhiteboardScene(dir);
-      return { title: whiteboardTitle(scene, dir), version: 0, warnings: [] };
+      title = whiteboardTitle(readWhiteboardScene(dir).scene, dir);
     } catch {
-      return { title: ref.id, version: 0, warnings: ['Whiteboard scene could not be read'] };
+      warnings.push('Whiteboard scene could not be read');
     }
+    // Every added page must read too; its warning names the page, so check --page can pick it.
+    let pages: { id: string }[] = [];
+    try {
+      pages = readWhiteboardPages(dir).slice(1);
+    } catch {
+      warnings.push('pages.json is invalid');
+    }
+    for (const page of pages) {
+      try {
+        readWhiteboardScene(dir, page.id);
+      } catch {
+        warnings.push(`page ${page.id} could not be read`);
+      }
+    }
+    return { title, version: 0, warnings };
   }
   if (ref.type === 'document') {
     const payload = readDocument(dir, ref.id);
