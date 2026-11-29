@@ -76,10 +76,16 @@ export interface PullResult {
 }
 
 export interface PullOptions {
-  /** One local artifact; without it, every artifact of the project. */
+  /** One artifact; without it (and without a link), every artifact of the project. */
   artifact?: string;
+  /** With one target: the local id to pull it under. */
+  as?: string;
   dryRun: boolean;
   force: boolean;
+  /** A Hub link to one artifact. */
+  link?: string;
+  /** Another Hub project, by id or name; its artifacts keep pushing there. */
+  project?: string;
 }
 
 interface Target {
@@ -107,14 +113,40 @@ async function listTargets(dir: string, binding: RemoteBinding, projectId: strin
       return [`${target.projectId} ${target.artifact}`, local];
     }),
   );
-  return (result.json.artifacts as { artifact: string }[])
+  return (result.json.artifacts as { artifact: string; url?: unknown }[])
     .filter((entry) => typeof entry?.artifact === 'string')
-    .map(({ artifact }) => ({
+    .map(({ artifact, url }) => ({
       local: placed.get(`${projectId} ${artifact}`) ?? artifact,
       projectId,
       remote: artifact,
+      url: typeof url === 'string' ? url : null,
     }));
 }
+
+/** The Hub project `wanted` names, by id or by name, among those this device may read. */
+async function resolveProject(dir: string, wanted: string | undefined, linked: string) {
+  const response = await authenticatedRequest(dir, '/api/remote/projects').catch(() => null);
+  const projects = Array.isArray(response?.json.projects)
+    ? (response!.json.projects as { id: string; name: string }[])
+    : [];
+  if (wanted === undefined)
+    return { id: linked, name: projects.find((entry) => entry.id === linked)?.name };
+  if (!response || response.status !== 200)
+    throw permissionError(response?.status ?? 0, response?.json ?? {});
+  const byId = projects.find((entry) => entry.id === wanted);
+  if (byId) return byId;
+  const named = projects.filter((entry) => entry.name === wanted);
+  if (named.length > 1)
+    throw new CliError(
+      `Two or more projects are named ${wanted}: ${named.map((entry) => entry.id).join(', ')}; pass --project <id>`,
+    );
+  if (named.length === 1) return named[0]!;
+  throw new CliError(
+    `This device has no access to project ${wanted}; projects: ${projects.map((entry) => `${entry.name} (${entry.id})`).join(', ') || 'none'}`,
+  );
+}
+
+const AS_ID = /^[a-z0-9][a-z0-9-]*$/;
 
 function backupOf(artifact: string, files: Record<string, string>) {
   const backup = path.join(
@@ -188,23 +220,49 @@ async function pullOne(
  * a download or write failed (the others still went on).
  */
 export async function pullArtifacts(dir: string, options: PullOptions, emit: Emit) {
+  if (options.as !== undefined) {
+    if (Boolean(options.artifact) === Boolean(options.link))
+      throw new CliError('--as needs one target: --artifact <type>/<id> or a Hub link');
+    if (!AS_ID.test(options.as))
+      throw new CliError('--as must be lowercase letters, digits and hyphens');
+  }
+  if (options.artifact && options.link)
+    throw new CliError('Give either --artifact or a link, not both');
   const { binding } = bindingFor(dir);
-  const projectId = binding.projectId;
-  const targets: Target[] = options.artifact
-    ? [
-        {
-          local: options.artifact,
-          projectId: remoteTarget(binding, options.artifact).projectId,
-          remote: remoteTarget(binding, options.artifact).artifact,
-        },
-      ]
-    : await listTargets(dir, binding, projectId);
+  const project = await resolveProject(dir, options.project, binding.projectId);
+  const projectId = project.id;
+  let targets: Target[];
+  if (options.link) {
+    let link: URL;
+    try {
+      link = new URL(options.link);
+    } catch {
+      throw new CliError(`Not a Hub link: ${options.link}`);
+    }
+    if (link.origin !== new URL(binding.origin).origin)
+      throw new CliError(`This link is not on the linked Hub ${binding.origin}`);
+    const found = (await listTargets(dir, binding, projectId)).find(
+      (entry) => entry.url !== null && new URL(entry.url).pathname === link.pathname,
+    );
+    if (!found)
+      throw new CliError(`No artifact of project ${project.name ?? projectId} has this link`);
+    targets = [found];
+  } else if (options.artifact) {
+    const bound = remoteTarget(binding, options.artifact);
+    targets = [
+      options.project === undefined
+        ? { local: options.artifact, projectId: bound.projectId, remote: bound.artifact }
+        : { local: options.artifact, projectId, remote: options.artifact },
+    ];
+  } else targets = await listTargets(dir, binding, projectId);
+  if (options.as !== undefined)
+    targets = targets.map((target) => ({
+      ...target,
+      local: `${target.remote.split('/')[0]}/${options.as}`,
+    }));
   const results: PullResult[] = [];
   for (const target of targets) results.push(await pullOne(dir, binding, target, options));
-  const projects = await authenticatedRequest(dir, '/api/remote/projects').catch(() => null);
-  const name = (projects?.json.projects as { id: string; name: string }[] | undefined)?.find(
-    (entry) => entry.id === projectId,
-  )?.name;
+  const name = project.name;
   emit({
     type: 'remote-pull',
     project: projectId,

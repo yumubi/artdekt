@@ -433,12 +433,26 @@ const commands: CommandSpec[] = [
   },
   {
     name: 'pull',
+    positionals: 1,
     summary: 'Download a single artifact with local change protection',
-    usage: ['[--artifact <type>/<id>] [--dry-run] [--force]'],
+    usage: [
+      '[--project <id-or-name>] [--dry-run] [--force]',
+      '--artifact <type>/<id> | <hub-link> [--as <id>] [--project <id-or-name>] [--dry-run] [--force]',
+    ],
     details:
       'Pulls every artifact of the linked Hub project, or one with --artifact. Each gets a status: created, updated, bound (same content was already here), up_to_date, local_ahead (edited here; push it), conflict (edited here and changed on the Hub; nothing written), name_clash (the directory holds something else; nothing written), failed (the local copy is as it was). Comments and .state stay as they are.',
     options: {
       ...transferOptions,
+      'project': {
+        type: 'string',
+        value: '<id-or-name>',
+        help: 'Pull from another project on the same Hub; its artifacts keep pushing there',
+      },
+      'as': {
+        type: 'string',
+        value: '<id>',
+        help: 'With one target: the local id to pull it under',
+      },
       'dry-run': { type: 'boolean', help: 'Report what each artifact would do; write nothing' },
       'force': {
         type: 'boolean',
@@ -447,11 +461,14 @@ const commands: CommandSpec[] = [
       // The older spelling of --force.
       'backup-local': { type: 'boolean' },
     },
-    run: ({ projectDir, values }, emit) =>
+    run: ({ projectDir, values, positionals }, emit) =>
       pullArtifacts(
         projectDir,
         {
           artifact: values.artifact as string | undefined,
+          as: values.as as string | undefined,
+          link: positionals[0],
+          project: values.project as string | undefined,
           dryRun: !!values['dry-run'],
           force: !!values.force || !!values['backup-local'],
         },

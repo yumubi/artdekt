@@ -323,3 +323,122 @@ test('an older Hub without the list still pulls one artifact by name', async () 
   expect((await run('pull', { artifact: 'document/plan' })).code).toBe(0);
   expect(local('document/plan')).toEqual(doc('plan'));
 });
+
+test('--as pulls one artifact under another id, and push goes back to it', async () => {
+  const hub = await fakeHub([{ id: 'p1', name: 'Personal' }]);
+  linkTo(hub, 'p1');
+  hub.set('p1', 'document/plan', doc('hub plan'));
+  applyLocalFiles(project, 'document/plan', doc('my own plan'));
+  const { code, out } = await run('pull', { artifact: 'document/plan', as: 'plan-v2' });
+  expect(code).toBe(0);
+  expect(statuses(out)).toEqual({ 'document/plan-v2': 'created' });
+  expect(remoteText(out[0]!)).toContain('  created     document/plan-v2 (from document/plan)');
+  expect(local('document/plan-v2')).toEqual(doc('hub plan'));
+  expect(local('document/plan')).toEqual(doc('my own plan'));
+  expect(revisions()['document/plan-v2']).toMatchObject({ source: 'document/plan' });
+
+  applyLocalFiles(project, 'document/plan-v2', doc('hub plan, edited here'));
+  expect((await run('push', { artifact: 'document/plan-v2' })).code).toBe(0);
+  expect(hub.get('p1', 'document/plan')!.files).toEqual(doc('hub plan, edited here'));
+  // A later pull of everything keeps it where it was put.
+  expect(statuses((await run('pull')).out)).toEqual({ 'document/plan-v2': 'up_to_date' });
+});
+
+test('--project by name pulls another project, and its artifacts push back there', async () => {
+  const hub = await fakeHub([
+    { id: 'p1', name: 'Personal' },
+    { id: 'p2', name: 'Team' },
+  ]);
+  linkTo(hub, 'p1');
+  hub.set('p2', 'document/roadmap', doc('team roadmap'));
+  const { code, out } = await run('pull', { project: 'Team' });
+  expect(code).toBe(0);
+  expect(out[0]).toMatchObject({ project: 'p2', projectName: 'Team' });
+  expect(statuses(out)).toEqual({ 'document/roadmap': 'created' });
+  expect(revisions()['document/roadmap']).toMatchObject({ projectId: 'p2' });
+  applyLocalFiles(project, 'document/roadmap', doc('roadmap, edited here'));
+  expect((await run('push', { artifact: 'document/roadmap' })).code).toBe(0);
+  expect(hub.get('p2', 'document/roadmap')!.files).toEqual(doc('roadmap, edited here'));
+  expect(hub.get('p1', 'document/roadmap')).toBeUndefined();
+  // The id works too, and so does one artifact of that project.
+  hub.set('p2', 'document/notes', doc('notes'));
+  expect(statuses((await run('pull', { project: 'p2', artifact: 'document/notes' })).out)).toEqual({
+    'document/notes': 'created',
+  });
+});
+
+test('a project name two projects share, or none has, is refused with the choices', async () => {
+  const hub = await fakeHub([
+    { id: 'p1', name: 'Personal' },
+    { id: 'p2', name: 'Team' },
+    { id: 'p3', name: 'Team' },
+  ]);
+  linkTo(hub, 'p1');
+  await expect(run('pull', { project: 'Team' })).rejects.toThrow(
+    'Two or more projects are named Team: p2, p3; pass --project <id>',
+  );
+  await expect(run('pull', { project: 'Nope' })).rejects.toThrow(
+    'This device has no access to project Nope; projects: Personal (p1), Team (p2), Team (p3)',
+  );
+});
+
+test('a Hub link pulls the artifact it points at', async () => {
+  const hub = await fakeHub([
+    { id: 'p1', name: 'Personal' },
+    { id: 'p2', name: 'Team' },
+  ]);
+  linkTo(hub, 'p1');
+  hub.set('p1', 'document/plan', doc('plan'));
+  hub.set('p1', 'whiteboard/flow', {
+    'scene.excalidraw': Buffer.from('{"type":"excalidraw","version":2,"elements":[]}').toString(
+      'base64',
+    ),
+  });
+  const { code, out } = await run('pull', {}, [`${hub.origin}/document/p1-plan?key=abc`]);
+  expect(code).toBe(0);
+  expect(statuses(out)).toEqual({ 'document/plan': 'created' });
+  hub.set('p2', 'document/roadmap', doc('roadmap'));
+  expect(
+    statuses(
+      (
+        await run('pull', { project: 'Team', as: 'team-roadmap' }, [
+          `${hub.origin}/document/p2-roadmap`,
+        ])
+      ).out,
+    ),
+  ).toEqual({
+    'document/team-roadmap': 'created',
+  });
+  await expect(run('pull', {}, ['http://elsewhere.example/document/p1-plan'])).rejects.toThrow(
+    `This link is not on the linked Hub ${hub.origin}`,
+  );
+  await expect(run('pull', {}, [`${hub.origin}/document/nothing`])).rejects.toThrow(
+    'No artifact of project Personal has this link',
+  );
+  await expect(
+    run('pull', { artifact: 'document/plan' }, [`${hub.origin}/document/p1-plan`]),
+  ).rejects.toThrow('Give either --artifact or a link, not both');
+});
+
+test('--as needs one target and a valid id', async () => {
+  const hub = await fakeHub([{ id: 'p1', name: 'Personal' }]);
+  linkTo(hub, 'p1');
+  await expect(run('pull', { as: 'copy' })).rejects.toThrow(
+    '--as needs one target: --artifact <type>/<id> or a Hub link',
+  );
+  await expect(run('pull', { artifact: 'document/plan', as: 'Bad_Id' })).rejects.toThrow(
+    '--as must be lowercase letters, digits and hyphens',
+  );
+});
+
+test('the command line takes one Hub link after pull', async () => {
+  const { parse } = await import('../src/cli/command');
+  const spec = command('pull');
+  const parsed = parse(
+    ['http://hub.local/document/x', '--as', 'copy'],
+    spec.options ?? {},
+    spec.positionals,
+  );
+  expect(parsed.positionals).toEqual(['http://hub.local/document/x']);
+  expect(parsed.values.as).toBe('copy');
+});
