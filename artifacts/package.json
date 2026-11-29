@@ -108,6 +108,7 @@
     "lexical": "0.53.0",
     "loro-crdt": "1.16.4",
     "lucide-react": "^1.59.0",
+    "lucide-static": "1.59.0",
     "motion": "^14.3.0",
     "nanoid": "^5.1.16",
     "react": "^19.3.1",

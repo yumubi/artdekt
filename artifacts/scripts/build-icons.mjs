@@ -14,12 +14,21 @@ for (const Icon of Object.values(icons)) {
   const name = /\blucide-([a-z0-9-]+)/.exec(svg)?.[1];
   if (name) glyphs[name] = svg;
 }
-glyphs.refresh = glyphs['refresh-cw'];
-glyphs.trash = glyphs['trash-2'];
+// Old names (lucide-react's alias files) draw the icon they now name.
+const iconDir = path.join(root, 'node_modules/lucide-react/dist/esm/icons');
+const aliases = {};
+for (const file of fs.readdirSync(iconDir).filter((entry) => entry.endsWith('.mjs'))) {
+  const target = /export \{ default \} from '\.\/([a-z0-9-]+)\.mjs'/.exec(
+    fs.readFileSync(path.join(iconDir, file), 'utf8'),
+  )?.[1];
+  if (target && glyphs[target]) aliases[file.slice(0, -4)] = target;
+}
+// A short name kept for older pages, only where Lucide has none of its own.
+if (!glyphs.refresh && glyphs['refresh-cw']) aliases.refresh = 'refresh-cw';
 const outfile = path.join(root, 'dist/runtime/artdekt-icons.js');
 await build({
   stdin: {
-    contents: `import { registerIcons } from './src/runtime/icons'; registerIcons(${JSON.stringify(glyphs)});`,
+    contents: `import { registerIcons } from './src/runtime/icons'; registerIcons(${JSON.stringify(glyphs)}, ${JSON.stringify(aliases)});`,
     resolveDir: root,
     loader: 'ts',
   },
@@ -34,5 +43,9 @@ await build({
 });
 fs.copyFileSync(outfile, path.join(root, '../skills/artifacts/app/runtime/artdekt-icons.js'));
 console.log(
-  JSON.stringify({ icons: Object.keys(glyphs).length, bytes: fs.statSync(outfile).size }),
+  JSON.stringify({
+    icons: Object.keys(glyphs).length,
+    aliases: Object.keys(aliases).length,
+    bytes: fs.statSync(outfile).size,
+  }),
 );

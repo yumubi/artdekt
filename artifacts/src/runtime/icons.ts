@@ -1,4 +1,5 @@
-export function registerIcons(icons: Record<string, string>) {
+/** Draw Lucide icons by name; an old name (alias) draws the icon it now names. */
+export function registerIcons(icons: Record<string, string>, aliases: Record<string, string> = {}) {
   if (customElements.get('artdekt-icon')) return;
 
   class ArtdektIcon extends HTMLElement {
@@ -15,7 +16,12 @@ export function registerIcons(icons: Record<string, string>) {
     }
 
     render() {
-      const name = this.getAttribute('name') ?? '';
+      const requested = this.getAttribute('name') ?? '';
+      const name = Object.hasOwn(icons, requested)
+        ? requested
+        : Object.hasOwn(aliases, requested)
+          ? aliases[requested]!
+          : requested;
       const source = Object.hasOwn(icons, name) ? icons[name] : '';
       this.#root.innerHTML =
         '<style>:host{display:inline-flex;vertical-align:middle;flex:none}svg{display:block;width:100%;height:100%}</style>' +
