@@ -345,10 +345,20 @@ export function DevPreviewLayout({ id }: { id: string }) {
     void load();
   }, [load]);
   // While the dev server is down, probe it every two seconds; reconnect once it answers.
+  // Otherwise refresh every three seconds and on focus, so replies from the terminal appear.
   useEffect(() => {
-    if (online) return;
-    const timer = setInterval(() => void load(), 2000);
-    return () => clearInterval(timer);
+    const timer = setInterval(
+      () => {
+        if (online && document.hidden) return;
+        void load();
+      },
+      online ? 3000 : 2000,
+    );
+    window.addEventListener('focus', load);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', load);
+    };
   }, [online, load]);
 
   const send = useCallback((message: Record<string, unknown>) => {

@@ -160,3 +160,23 @@ test('a stopped dev server shows the offline panel and retries every two seconds
   expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
   expect(document.body.textContent).not.toContain('Waiting for the local server');
 });
+
+test('a reply the agent writes from the terminal shows up without reloading the page', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await render();
+  await fromPage({ type: 'artdekt:preview:route', route: '/' });
+  await act(async () => button('Comments list').click());
+  const [first] = state.threads as ReturnType<typeof thread>[];
+  first!.messages.push({
+    id: 'a1',
+    author: 'agent',
+    name: 'Claude Code',
+    text: '已改成主色按钮',
+    at: '2026-11-29T08:09:00.000Z',
+  } as never);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3100);
+  });
+  expect(document.body.textContent).toContain('已改成主色按钮');
+  expect(document.body.textContent).toContain('Claude Code');
+});

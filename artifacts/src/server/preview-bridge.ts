@@ -80,12 +80,13 @@ export const PREVIEW_BRIDGE = `(() => {
     return el && el.nodeType === 1 && el !== outline ? el : null;
   };
   addEventListener('pointermove', (event) => { if (mode === 'comment') show(target(event)); }, true);
-  for (const name of ['pointerdown', 'mousedown', 'mouseup', 'click']) {
+  // Pick on pointer release: a press that never becomes a click still names the element.
+  for (const name of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
     addEventListener(name, (event) => {
       if (mode !== 'comment') return;
       event.preventDefault();
       event.stopPropagation();
-      if (name !== 'click') return;
+      if (name !== 'pointerup') return;
       const el = target(event);
       if (!el) return;
       post('pick', {

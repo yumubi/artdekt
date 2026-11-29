@@ -35,8 +35,11 @@ test('in comment mode a click reports the element as an anchor instead of acting
   expect(messages.some((m) => m.type === 'artdekt:preview:pick')).toBe(false);
 
   send({ action: 'mode', mode: 'comment' });
+  // Selection happens on pointer release, so a press without a click (clickCount 0) still picks.
+  pay.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 20, clientY: 30 }));
   pay.click();
   expect(clicked).toHaveBeenCalledTimes(1);
+  expect(messages.filter((m) => m.type === 'artdekt:preview:pick')).toHaveLength(1);
   const pick = messages.find((m) => m.type === 'artdekt:preview:pick')!;
   expect(pick.anchor).toMatchObject({
     route: '/settings',
@@ -45,7 +48,7 @@ test('in comment mode a click reports the element as an anchor instead of acting
     text: '立即支付',
     selector: 'body > main > ul > li:nth-of-type(2) > button',
   });
-  document.getElementById('save')!.click();
+  document.getElementById('save')!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
   expect(messages.filter((m) => m.type === 'artdekt:preview:pick').at(-1)!.anchor.selector).toBe(
     'button#save',
   );
