@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import { type DocumentQuestion, validateDocumentQuestion } from '../../shared/document-questions';
 import {
+  type AskActor,
+  type AskNote,
   type DesignDecision,
   type FeedbackConnection,
   type FeedbackQuestionContext,
@@ -14,6 +16,7 @@ import { isArtifactAddress } from '../../shared/ids';
 import { RemoteTransferError } from '../remote-transfer';
 
 export interface FeedbackData {
+  askSubmissions?: AskSubmission[];
   connections: FeedbackConnection[];
   decisions?: DesignDecision[];
   localQuestions?: LocalQuestionSubmission[];
@@ -25,9 +28,22 @@ export interface QuestionDraft {
   answer?: string;
   artifact: string;
   artifactAddress?: string;
+  by?: AskActor;
   definition: DocumentQuestion;
   version: string;
 }
+/** One press of "submit all answers": every answered plain question on the page at that moment. */
+export interface AskSubmission {
+  answers: { answer: string; answeredBy: AskActor; definition: DocumentQuestion; note?: AskNote }[];
+  artifact: string;
+  artifactAddress?: string;
+  id: string;
+  revision: string;
+  state: 'submitted' | 'withdrawn';
+  submittedAt: number;
+  submittedBy: AskActor;
+}
+
 export interface LocalQuestionSubmission {
   artifact: string;
   artifactAddress: string;
@@ -115,6 +131,70 @@ function validAnswer(answer: unknown, definition: DocumentQuestion): boolean {
   );
 }
 
+function validActor(actor: unknown): actor is AskActor {
+  const a = actor as Record<string, unknown> | null;
+  if (!a || typeof a !== 'object') return false;
+  if (a.kind === 'human') return Object.keys(a).length === 1;
+  return (
+    a.kind === 'agent' &&
+    typeof a.name === 'string' &&
+    a.name.length > 0 &&
+    a.name.length <= 100 &&
+    (a.session === undefined || (typeof a.session === 'string' && a.session.length <= 128))
+  );
+}
+
+function validNote(note: AskNote | undefined): boolean {
+  return (
+    note === undefined ||
+    (!!note &&
+      typeof note.text === 'string' &&
+      note.text.trim().length > 0 &&
+      note.text.length <= MAX_QUESTION_ANSWER_LENGTH &&
+      validActor(note.by) &&
+      Number.isSafeInteger(note.at) &&
+      note.at >= 0)
+  );
+}
+
+function validAskSubmissions(rows: AskSubmission[] | undefined): boolean {
+  if (rows === undefined) return true;
+  if (!Array.isArray(rows)) return false;
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (
+      !row ||
+      typeof row.id !== 'string' ||
+      !row.id ||
+      ids.has(row.id) ||
+      !isDocument(row.artifact) ||
+      (row.artifactAddress !== undefined &&
+        (typeof row.artifactAddress !== 'string' || !isArtifactAddress(row.artifactAddress))) ||
+      typeof row.revision !== 'string' ||
+      !row.revision ||
+      (row.state !== 'submitted' && row.state !== 'withdrawn') ||
+      !Number.isSafeInteger(row.submittedAt) ||
+      row.submittedAt < 0 ||
+      !validActor(row.submittedBy) ||
+      !Array.isArray(row.answers) ||
+      row.answers.length === 0 ||
+      new Set(row.answers.map((a) => a?.definition?.id)).size !== row.answers.length ||
+      !row.answers.every(
+        (a) =>
+          a &&
+          validDefinition(a.definition) &&
+          a.definition.approve === undefined &&
+          validAnswer(a.answer, a.definition) &&
+          validActor(a.answeredBy) &&
+          validNote(a.note),
+      )
+    )
+      return false;
+    ids.add(row.id);
+  }
+  return true;
+}
+
 function validQuestionDrafts(drafts: QuestionDraft[] | undefined): boolean {
   if (drafts === undefined) return true;
   if (!Array.isArray(drafts)) return false;
@@ -127,6 +207,7 @@ function validQuestionDrafts(drafts: QuestionDraft[] | undefined): boolean {
         (typeof draft.artifactAddress !== 'string' || !isArtifactAddress(draft.artifactAddress))) ||
       !validDefinition(draft.definition) ||
       (draft.answer !== undefined && !validAnswer(draft.answer, draft.definition)) ||
+      (draft.by !== undefined && !validActor(draft.by)) ||
       typeof draft.version !== 'string' ||
       !draft.version
     )
@@ -219,6 +300,7 @@ function validate(value: unknown): asserts value is FeedbackData {
     !Array.isArray(data.connections) ||
     !Array.isArray(data.tasks) ||
     !validQuestionDrafts(data.questionDrafts) ||
+    !validAskSubmissions(data.askSubmissions) ||
     !validLocalQuestions(data.localQuestions) ||
     !validDecisions(data.decisions) ||
     !data.connections.every(

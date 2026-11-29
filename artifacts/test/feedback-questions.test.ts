@@ -136,12 +136,14 @@ test('validates the selected option and makes one immutable submission for a que
   expect(() =>
     submitQuestion(reloaded, connection, artifact, 'duplicate', input, [choice], 'revision', 4),
   ).toThrow('question_already_submitted');
-  expect(() =>
-    saveQuestionDraft(reloaded, artifact, [choice], { ...initial, answer: 'a' }),
-  ).toThrow('question_already_submitted');
+  // An answer sent the old way no longer locks the question: the page can answer it again.
+  const current = questionItems(reloaded, artifact, [choice])[0]!;
+  expect(
+    saveQuestionDraft(reloaded, artifact, [choice], { ...current, answer: 'a' }),
+  ).toMatchObject({ answer: 'a', by: { kind: 'human' } });
   const updated = { ...choice, prompt: 'Choose again?' };
   expect(questionItems(reloaded, artifact, [updated])[0]).toMatchObject({
-    answer: 'b',
+    answer: 'a',
     previousDefinition: choice,
     task: { id: task.id, state: 'queued', withdrawable: true },
   });

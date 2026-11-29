@@ -8,13 +8,8 @@ import {
   MAX_QUESTION_ANSWER_LENGTH,
 } from '../../shared/feedback';
 import { matchesFeedbackArtifact } from './artifact';
-import {
-  type FeedbackData,
-  feedbackError,
-  hash,
-  type LocalQuestionSubmission,
-  type QuestionDraft,
-} from './store';
+import { assertAskOpen, draftOf, latestAsk, writeDraft } from './asks';
+import { type FeedbackData, feedbackError, hash, type LocalQuestionSubmission } from './store';
 import { enqueueTask } from './tasks';
 
 interface QuestionWrite {
@@ -28,12 +23,6 @@ function canWithdraw(task: FeedbackTask): boolean {
     !task.operation &&
     !task.questionResult &&
     (task.state === 'queued' || task.state === 'running' || task.state === 'needs_attention')
-  );
-}
-
-function draftOf(data: FeedbackData, artifact: string, id: string, address?: string | null) {
-  return data.questionDrafts?.find(
-    (draft) => matchesFeedbackArtifact(draft, artifact, address) && draft.definition.id === id,
   );
 }
 
@@ -69,8 +58,18 @@ function questionItem(
   const draft = draftOf(data, artifact, definition.id, address);
   const task = taskOf(data, artifact, definition.id, address);
   const local = activeLocalSubmission(data, artifact, definition.id, address);
-  const saved = task?.questionContext ?? local?.input ?? draft;
+  // A page submission waiting on an agent, then a draft, then a settled page submission, then an
+  // answer sent the old way, one question at a time.
+  const ask = latestAsk(data, artifact, definition.id, address);
+  const shown =
+    ask && (!ask.entry.note || !draft?.answer)
+      ? { answer: ask.entry.answer, definition: ask.entry.definition, by: ask.entry.answeredBy }
+      : draft?.answer !== undefined
+        ? { answer: draft.answer, definition: draft.definition, by: draft.by }
+        : (task?.questionContext ?? local?.input ?? draft);
+  const saved = shown;
   const answer = saved?.answer;
+  const by = shown && 'by' in shown ? shown.by : undefined;
   const previousDefinition =
     answer !== undefined && saved && hash(saved.definition) !== hash(definition)
       ? saved.definition
@@ -81,10 +80,21 @@ function questionItem(
     version: hash({
       definition,
       draftVersion: draft?.version ?? null,
+      ...(ask ? { ask: [ask.submission.id, ask.entry.note?.at ?? null] } : {}),
       ...(address ? { address } : {}),
     }),
     ...(answer !== undefined ? { answer } : {}),
+    ...(answer !== undefined && by ? { by } : {}),
     ...(previousDefinition ? { previousDefinition } : {}),
+    ...(ask && (!ask.entry.note || !draft?.answer)
+      ? {
+          submission: {
+            id: ask.submission.id,
+            state: ask.entry.note ? ('settled' as const) : ('submitted' as const),
+            ...(ask.entry.note ? { note: ask.entry.note } : {}),
+          },
+        }
+      : {}),
     ...(local && local.state !== 'cancelled'
       ? {
           localSubmission: {
@@ -122,10 +132,15 @@ function writableQuestion(
   definitions: readonly DocumentQuestion[],
   input: QuestionWrite,
   address?: string | null,
+  legacy = false,
 ): DocumentQuestion {
+  assertAskOpen(data, artifact, input.id, address);
+  // Answers sent the old way no longer lock a question for drafting; they still stop a second
+  // old-style send of the same question.
   if (
-    taskOf(data, artifact, input.id, address) ||
-    activeLocalSubmission(data, artifact, input.id, address)
+    legacy &&
+    (taskOf(data, artifact, input.id, address) ||
+      activeLocalSubmission(data, artifact, input.id, address))
   )
     feedbackError('question_already_submitted');
   const definition = definitions.find(({ id }) => id === input.id);
@@ -147,29 +162,6 @@ function checkOption(definition: DocumentQuestion, answer: string) {
     feedbackError('invalid_question_answer', undefined, 400);
 }
 
-function writeDraft(
-  data: FeedbackData,
-  artifact: string,
-  definition: DocumentQuestion,
-  answer: string,
-  address?: string | null,
-) {
-  const draft: QuestionDraft = {
-    artifact,
-    ...(address ? { artifactAddress: address } : {}),
-    definition: structuredClone(definition),
-    ...(answer ? { answer } : {}),
-    version: crypto.randomUUID(),
-  };
-  const drafts = (data.questionDrafts ??= []);
-  const index = drafts.findIndex(
-    (draft) =>
-      matchesFeedbackArtifact(draft, artifact, address) && draft.definition.id === definition.id,
-  );
-  if (index === -1) drafts.push(draft);
-  else drafts[index] = draft;
-}
-
 export function saveQuestionDraft(
   data: FeedbackData,
   artifact: string,
@@ -180,7 +172,7 @@ export function saveQuestionDraft(
   const definition = writableQuestion(data, artifact, definitions, input, address);
   const answer = answerText(input.answer);
   checkOption(definition, answer);
-  writeDraft(data, artifact, definition, answer, address);
+  writeDraft(data, artifact, definition, answer, address, { kind: 'human' });
   return questionItem(data, artifact, definition, address);
 }
 
@@ -254,7 +246,7 @@ function prepareSubmission(
   input: QuestionWrite,
   address?: string | null,
 ) {
-  const definition = writableQuestion(data, artifact, definitions, input, address);
+  const definition = writableQuestion(data, artifact, definitions, input, address, true);
   const answer = answerText(input.answer);
   if (!answer) feedbackError('invalid_question_answer', undefined, 400);
   checkOption(definition, answer);

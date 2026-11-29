@@ -88,13 +88,26 @@ export interface DesignApproval {
   state: 'pending' | 'approved' | 'changes_requested' | 'needs_review';
 }
 
+/** Who wrote an answer, submitted a page or settled an ask: the human on the page, or a named agent. */
+export type AskActor = { kind: 'human' } | { kind: 'agent'; name: string; session?: string };
+
+export interface AskNote {
+  at: number;
+  by: AskActor;
+  text: string;
+}
+
 export interface FeedbackQuestionInput {
   answer?: string;
   approval?: DesignApproval;
+  /** Who wrote the answer shown. */
+  by?: AskActor;
   definition: DocumentQuestion;
   id: string;
   localSubmission?: { id: string; state: 'queued' | 'delivered'; withdrawable: boolean };
   previousDefinition?: DocumentQuestion;
+  /** Set once the answer is part of a page submission. */
+  submission?: { id: string; state: 'submitted' | 'settled'; note?: AskNote };
   task?: {
     id: string;
     state: FeedbackState;
