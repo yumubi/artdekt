@@ -14,8 +14,19 @@ interface Record {
   version: 1;
 }
 
-// Excalidraw bumps these on every save, also when nothing visible changed.
-const VOLATILE = new Set(['version', 'versionNonce', 'updated', 'seed']);
+// Excalidraw rewrites these itself, also when nothing visible changed: version stamps, the
+// fractional drawing order, bound elements derived from the other side of a binding.
+const VOLATILE = new Set([
+  'version',
+  'versionNonce',
+  'updated',
+  'seed',
+  'index',
+  'boundElements',
+  'lastCommittedPoint',
+]);
+// A text element's size and baseline are measured from its font when the page loads it.
+const MEASURED = new Set(['width', 'height', 'baseline', 'lineHeight', 'autoResize']);
 
 const fileOf = (stateDir: string, id: string) =>
   path.join(stateDir, 'whiteboard', id, 'authors.json');
@@ -23,7 +34,14 @@ const fileOf = (stateDir: string, id: string) =>
 function hashOf(element: { [key: string]: unknown }) {
   const kept = Object.fromEntries(
     Object.entries(element)
-      .filter(([key]) => !VOLATILE.has(key))
+      // A field the page adds as null is the same as one left out.
+      .filter(
+        ([key, value]) =>
+          value !== null &&
+          value !== undefined &&
+          !VOLATILE.has(key) &&
+          !(element.type === 'text' && MEASURED.has(key)),
+      )
       .sort(([a], [b]) => a.localeCompare(b)),
   );
   return createHash('sha256').update(JSON.stringify(kept)).digest('hex').slice(0, 16);

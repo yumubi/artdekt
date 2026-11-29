@@ -108,3 +108,67 @@ test('a save from the page is the human; a file the agent writes is the agent', 
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(readWhiteboardAuthors(state, 'flow', 'main').sketch).toEqual({ author: 'human' });
 });
+
+test('the page repairing what the agent wrote is not an edit by the human', () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-authors-'));
+  dirs.push(state);
+  const box = { ...element('box'), boundElements: [] };
+  const label = {
+    id: 'label',
+    type: 'text',
+    x: 0,
+    y: 0,
+    width: 10,
+    height: 20,
+    text: '客户端',
+    version: 1,
+  };
+  const arrow = {
+    id: 'arrow',
+    type: 'arrow',
+    x: 0,
+    y: 0,
+    points: [
+      [0, 0],
+      [9, 0],
+    ],
+    version: 1,
+  };
+  recordWhiteboardAuthors(state, 'flow', 'main', [box, label, arrow], 'agent');
+  // Excalidraw on load: fractional order, bound text listed on its box, measured text, new versions.
+  recordWhiteboardAuthors(
+    state,
+    'flow',
+    'main',
+    [
+      {
+        ...box,
+        index: 'a1',
+        boundElements: [{ type: 'text', id: 'label' }],
+        version: 2,
+        versionNonce: 9,
+      },
+      { ...label, index: 'a2', width: 60, height: 25, baseline: 18, version: 2 },
+      { ...arrow, index: 'a3', lastCommittedPoint: null, link: null, version: 2 },
+    ],
+    'human',
+  );
+  expect(readWhiteboardAuthors(state, 'flow', 'main')).toEqual({
+    box: { author: 'agent' },
+    label: { author: 'agent' },
+    arrow: { author: 'agent' },
+  });
+  // Moving the box or rewording the label still is.
+  recordWhiteboardAuthors(
+    state,
+    'flow',
+    'main',
+    [{ ...box, x: 400 }, { ...label, text: '服务端' }, arrow],
+    'human',
+  );
+  expect(readWhiteboardAuthors(state, 'flow', 'main')).toEqual({
+    box: { author: 'agent', editedBy: 'human' },
+    label: { author: 'agent', editedBy: 'human' },
+    arrow: { author: 'agent' },
+  });
+});
