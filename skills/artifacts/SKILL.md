@@ -82,7 +82,14 @@ Load the project's design system (tokens, components, type) before the first
 frame; if it has none, say which type, scale and palette you are using. Use
 real copy and data, never lorem ipsum.
 
-For preview icons, read [icons.md](./icons.md). When implementing the
+For preview icons, read [icons.md](./icons.md).
+
+Tag what an artifact serves with the project's module vocabulary: run
+`modules` to list it (its `--help` explains how to write `.artdekt/modules.json`)
+and `modules --artifact <type>/<id> --set <id>` to tag, at most three. `check`
+prints a `hint:` when a project with a vocabulary has an untagged artifact; the
+choice is a business call, so ask your human partner when no module clearly
+fits. When implementing the
 approved design, map its actions to the app's existing business icons;
 the preview glyphs are visual references.
 

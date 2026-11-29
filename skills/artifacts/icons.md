@@ -11,7 +11,10 @@ Lucide library. It loads locally, without a CDN or a React/theme runtime:
 <artdekt-icon name="ellipsis" size="18"></artdekt-icon>
 ```
 
-Use Lucide's kebab-case names. `size` defaults to 20 pixels, `stroke-width`
+Use Lucide's kebab-case names. Find one by what the icon should show, in
+English, offline: `node app/artdekt.cjs icons delete trash` lists the names
+that fit every word first (`--limit` up to 50). Old names listed after `also`
+draw too. `size` defaults to 20 pixels, `stroke-width`
 to 2, and color inherits `currentColor`. The SVG lives in a shadow root,
 so page rules such as `.preview svg` cannot resize it. Unknown names are
 reported as runtime errors; use an existing name from [Lucide](https://lucide.dev/icons/).

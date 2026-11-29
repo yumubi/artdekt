@@ -13,7 +13,9 @@ The source is `.artdekt/artifacts/whiteboard/<id>/scene.excalidraw`, a native Ex
 }
 ```
 
-Read the latest file before editing, and reread it just before saving. Apply your changes to the latest version so that the human's edits to other shapes survive. If both of you changed the same shape, reconcile it before saving. Give each new element an ID unique within its page. Keep media inside the native `files` map. For a self-hosted project, pull before editing and use the remote push command so the revision check can protect a newer update.
+Read the latest file before editing, and reread it just before saving.
+
+Before editing, read the structure with `scene --artifact whiteboard/<id>`: it lists the pages, and `--page <pageId>` lists one page's frames, elements and arrows (`--frame <frameId>` one frame). Each line says who drew it, `agent`, `human` or `unknown`, and `edited by human` when the human changed one of yours: read those first. `check --page <pageId>` checks one page. Apply your changes to the latest version so that the human's edits to other shapes survive. If both of you changed the same shape, reconcile it before saving. Give each new element an ID unique within its page. Keep media inside the native `files` map. For a self-hosted project, pull before editing and use the remote push command so the revision check can protect a newer update.
 
 To see a human's targets, read `anchor.page` and `anchor.elementIds` from the CLI output. An omitted page means `main`. Match the IDs to `elements[*].id` on that page. If an ID was deleted, mention it in the reply instead of guessing another target. Reply to the thread through the CLI. Set `project` to the project directory and `thread` to the returned thread ID.
 

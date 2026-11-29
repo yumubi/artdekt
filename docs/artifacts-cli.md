@@ -152,3 +152,18 @@ artdekt preview ack --receipt 27b3fab9-900c-438d-8a1f-a1fd4f0f757d
 ```
 
 `--id` 区分多个预览（默认 `dev`）。`preview comments` 交付未读评论并给出回执，用完后 `preview ack`。同一批评论也可以用 `comment list/read/ack/reply/resolve --artifact preview/<id>` 读写。开发服务器停掉时，页面显示「等待本机服务启动」，每 2 秒自动重连，也可以当场改绑地址。
+
+## 小命令：icons、modules、scene、check --page
+
+```bash
+artdekt icons delete trash
+artdekt modules
+artdekt modules --artifact document/plan --set billing,sharing
+artdekt scene --artifact whiteboard/flow --page main
+artdekt check --artifact whiteboard/flow --page detail
+```
+
+- `icons`：离线按英文描述找 `<artdekt-icon>` 能画的 Lucide 图标名，每个词都命中的排在前面；`also` 后面的旧名字同样画得出来。
+- `modules`：项目的业务模块词表放在 `.artdekt/modules.json`，`--help` 里有写法；作品最多打 3 个标签，写进本机的 `.artdekt/config.json`。项目有词表而作品没打标签时，`check` 输出一行 `hint:`，不影响退出码。
+- `scene`：读白板的页、框、元素和箭头，每行写明是谁画的（`agent`、`human`、`unknown`），人改过 Agent 画的元素时写 `edited by human`。作者记录在 `.state/whiteboard/<id>/authors.json`，服务启动前就有的元素记为 `unknown`。`Render` 这一行暂时固定为 `none`。
+- `check --page`：只检查白板的某一页；不带 `--page` 时检查页清单和每一页能否读取。
