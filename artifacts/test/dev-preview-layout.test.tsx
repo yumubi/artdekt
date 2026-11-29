@@ -180,3 +180,65 @@ test('a reply the agent writes from the terminal shows up without reloading the 
   expect(document.body.textContent).toContain('已改成主色按钮');
   expect(document.body.textContent).toContain('Claude Code');
 });
+
+test('navigation inside the page keeps the frame loaded and re-finds the markers', async () => {
+  await render();
+  const post = vi.spyOn(frame().contentWindow!, 'postMessage');
+  await fromPage({ type: 'artdekt:preview:route', route: '/' });
+  expect(post).toHaveBeenCalledWith(
+    { type: 'artdekt:preview', action: 'locate', id: 't1', selector: 'button#pay' },
+    '*',
+  );
+  await fromPage({ type: 'artdekt:preview:route', route: '/settings' });
+  // A single-page app navigated: the frame is not reloaded behind it.
+  expect(frame().getAttribute('src')).toBe('http://127.0.0.1:50355/');
+  expect(post).toHaveBeenCalledWith(
+    { type: 'artdekt:preview', action: 'locate', id: 't2', selector: 'button#save' },
+    '*',
+  );
+  post.mockClear();
+  await fromPage({ type: 'artdekt:preview:layout' });
+  expect(post).toHaveBeenCalledWith(
+    { type: 'artdekt:preview', action: 'locate', id: 't2', selector: 'button#save' },
+    '*',
+  );
+  await fromPage({ type: 'artdekt:preview:located', id: 't2', rect: null });
+  await act(async () => button('Comments list').click());
+  expect(document.body.textContent).toContain('Element no longer found');
+});
+
+test('locating a comment on another route navigates there, then scrolls to it', async () => {
+  await render();
+  await fromPage({ type: 'artdekt:preview:route', route: '/' });
+  await act(async () => button('Comments list').click());
+  await act(async () => button('All (2)').click());
+  const post = vi.spyOn(frame().contentWindow!, 'postMessage');
+  const locate = [...document.querySelectorAll('aside button')].filter((entry) =>
+    entry.textContent?.includes('Locate element'),
+  )[1] as HTMLButtonElement;
+  await act(async () => locate.click());
+  expect(post).toHaveBeenCalledWith(
+    { type: 'artdekt:preview', action: 'navigate', to: '/settings' },
+    '*',
+  );
+  await fromPage({ type: 'artdekt:preview:route', route: '/settings' });
+  expect(post).toHaveBeenCalledWith(
+    { type: 'artdekt:preview', action: 'locate', id: 't2', selector: 'button#save', scroll: true },
+    '*',
+  );
+});
+
+test('the shortcuts work while the focus is inside the page', async () => {
+  await render();
+  const post = vi.spyOn(frame().contentWindow!, 'postMessage');
+  await fromPage({ type: 'artdekt:preview:key', key: 'E', meta: true, shift: true });
+  expect(post).toHaveBeenCalledWith(
+    { type: 'artdekt:preview', action: 'mode', mode: 'comment' },
+    '*',
+  );
+  await fromPage({ type: 'artdekt:preview:key', key: 'Escape' });
+  expect(post).toHaveBeenLastCalledWith(
+    { type: 'artdekt:preview', action: 'mode', mode: 'browse' },
+    '*',
+  );
+});

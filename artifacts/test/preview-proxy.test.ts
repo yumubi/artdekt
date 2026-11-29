@@ -76,7 +76,7 @@ test('HTML through the proxy carries the bridge script and loses its script poli
   expect(page.body).toMatch(
     /^<!doctype html><html><head><script src="\/__artdekt\/preview-bridge\.js"><\/script><meta charset/,
   );
-  expect(page.headers.get('content-security-policy')).toBeNull();
+  expect(page.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
   expect(page.body).toContain(`localhost:${dev.port}`);
   const gz = await get(`${origin}/gz`);
   expect(gz.body).toContain(
@@ -150,4 +150,132 @@ test('the proxy keeps its port when rebound and refuses foreign hosts', async ()
       .end();
   });
   expect(foreign).toBe(403);
+});
+
+const SHELL = ['http://localhost:27419', 'http://127.0.0.1:27419'];
+
+async function hostile() {
+  const seen: { origin?: string; url?: string }[] = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ origin: req.headers.origin, url: req.url });
+    if (req.url === '/gbk') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=gbk' });
+      // 「你好」 in GBK.
+      res.end(
+        Buffer.concat([
+          Buffer.from('<html><head></head><body>'),
+          Buffer.from([0xc4, 0xe3, 0xba, 0xc3]),
+          Buffer.from('</body></html>'),
+        ]),
+      );
+      return;
+    }
+    if (req.url === '/login') {
+      res.writeHead(302, {
+        Location: `http://localhost:${(server.address() as AddressInfo).port}/signin?next=%2F`,
+      });
+      res.end();
+      return;
+    }
+    if (req.url === '/zstd') {
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Encoding': 'zstd' });
+      res.end(Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 1, 2, 3]));
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/html',
+      'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "frame-ancestors 'none'",
+    });
+    res.end(
+      `<html><head></head><body>accept-encoding=${req.headers['accept-encoding'] ?? ''}</body></html>`,
+    );
+  });
+  const sockets = new WebSocketServer({ server });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  closers.push(
+    () =>
+      new Promise<void>((resolve) => {
+        sockets.close();
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  );
+  return {
+    url: `http://localhost:${(server.address() as AddressInfo).port}`,
+    seen,
+    port: (server.address() as AddressInfo).port,
+  };
+}
+
+test('another site cannot drive the dev server through the proxy', async () => {
+  const dev = await hostile();
+  const proxies = createPreviewProxies();
+  closers.push(() => proxies.close());
+  const { port } = await proxies.ensure('/project', 'dev', dev.url, SHELL);
+  const request = (headers: Record<string, string>, method = 'POST') =>
+    new Promise<number>((resolve) => {
+      http
+        .request(
+          {
+            host: '127.0.0.1',
+            port,
+            path: '/api',
+            method,
+            headers: { Host: `127.0.0.1:${port}`, ...headers },
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode!);
+          },
+        )
+        .end('{}');
+    });
+  expect(await request({ Origin: 'https://evil.example' })).toBe(403);
+  expect(dev.seen.filter(({ origin }) => origin === 'https://evil.example')).toEqual([]);
+  // The previewed page itself keeps working, and the dev server sees its own origin.
+  expect(await request({ Origin: `http://127.0.0.1:${port}` })).toBe(200);
+  expect(dev.seen.at(-1)!.origin).toBe(`http://localhost:${dev.port}`);
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/hmr`, {
+    headers: { Origin: 'https://evil.example' },
+  });
+  const refused = await new Promise<boolean>((resolve) => {
+    socket.once('open', () => resolve(false));
+    socket.once('error', () => resolve(true));
+    socket.once('unexpected-response', () => resolve(true));
+  });
+  socket.terminate();
+  expect(refused).toBe(true);
+});
+
+test('pages may be framed only by the preview shell, whatever the dev server says', async () => {
+  const dev = await hostile();
+  const proxies = createPreviewProxies();
+  closers.push(() => proxies.close());
+  const { origin } = await proxies.ensure('/project', 'dev', dev.url, SHELL);
+  const page = await fetch(`${origin}/`, {
+    headers: { 'Accept-Encoding': 'gzip, deflate, br, zstd' },
+  });
+  expect(page.headers.get('x-frame-options')).toBeNull();
+  expect(page.headers.get('content-security-policy')).toBe(`frame-ancestors ${SHELL.join(' ')}`);
+  // Only encodings the proxy can open are asked for.
+  expect(await page.text()).not.toContain('zstd');
+  const bridge = await fetch(`${origin}${PREVIEW_BRIDGE_PATH}`).then((res) => res.text());
+  expect(bridge).toContain(JSON.stringify(SHELL));
+});
+
+test('the page keeps its bytes, its redirects stay inside the preview, and unknown encodings pass through', async () => {
+  const dev = await hostile();
+  const proxies = createPreviewProxies();
+  closers.push(() => proxies.close());
+  const { origin } = await proxies.ensure('/project', 'dev', dev.url, SHELL);
+  const gbk = Buffer.from(await (await fetch(`${origin}/gbk`)).arrayBuffer());
+  expect(gbk.includes(Buffer.from([0xc4, 0xe3, 0xba, 0xc3]))).toBe(true);
+  expect(gbk.toString('latin1')).toContain(
+    `<head><script src="${PREVIEW_BRIDGE_PATH}"></script></head>`,
+  );
+  const login = await fetch(`${origin}/login`, { redirect: 'manual' });
+  expect(login.headers.get('location')).toBe(`${origin}/signin?next=%2F`);
+  const zstd = await fetch(`${origin}/zstd`);
+  expect(zstd.headers.get('content-encoding')).toBe('zstd');
 });

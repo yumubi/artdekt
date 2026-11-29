@@ -46,6 +46,16 @@ export async function closePreviewProxies(ctx: ServerContext) {
   proxies.delete(ctx);
 }
 
+/** The preview shell's origins: the page frames the proxy and is the only party its bridge trusts. */
+function shellOf(req: http.IncomingMessage, ctx: ServerContext) {
+  const port = /:(\d+)$/.exec(req.headers.host ?? '')?.[1] ?? String(ctx.port);
+  return { port, origins: [`http://localhost:${port}`, `http://127.0.0.1:${port}`] };
+}
+
+/** The proxy under the page's own host name, so its cookies are same-site with the shell. */
+const proxyOrigin = (req: http.IncomingMessage, port: number) =>
+  `http://${req.headers.host?.startsWith('localhost:') ? 'localhost' : '127.0.0.1'}:${port}`;
+
 /** `<project>/.artdekt/artifacts` is the served root; previews live beside it. */
 export const projectOf = (ctx: ServerContext) => path.resolve(ctx.root, '../..');
 
@@ -77,10 +87,10 @@ const publicThread = <T extends { messages: { avatar?: string }[] }>(thread: T) 
   messages: thread.messages.map(({ avatar: _avatar, ...message }) => message),
 });
 
-async function state(ctx: ServerContext, id: string) {
+async function state(req: http.IncomingMessage, ctx: ServerContext, id: string) {
   const project = projectOf(ctx);
   const config = configOf(ctx, id);
-  const proxy = await proxiesOf(ctx).ensure(project, id, config.url);
+  const proxy = await proxiesOf(ctx).ensure(project, id, config.url, shellOf(req, ctx).origins);
   const upstream = await probeUpstream(config.url);
   const comments = previewCommentsOf(ctx, project, id);
   comments.sync();
@@ -88,7 +98,7 @@ async function state(ctx: ServerContext, id: string) {
     id,
     url: config.url,
     viewport: config.viewport,
-    proxy: proxy.origin,
+    proxy: proxyOrigin(req, proxy.port),
     upstream,
     threads: comments.current().threads,
   };
@@ -103,7 +113,7 @@ export const previewStateRoute: HttpRoute<ServerContext> = {
     res.setHeader('Cache-Control', 'no-store');
     try {
       assertLocal(req, ctx);
-      sendJson(res, 200, await state(ctx, match[1]!));
+      sendJson(res, 200, await state(req, ctx, match[1]!));
     } catch (error) {
       fail(res, error);
     }
@@ -135,7 +145,7 @@ export const previewHumanRoute: HttpRoute<ServerContext> = {
           throw new PreviewError(400, 'viewport must be full, mobile or tablet');
         writePreviewConfig(project, id, { url, viewport: viewport as PreviewViewport });
         ctx.broadcast({ type: 'change', artifact: `preview/${id}`, files: ['preview.json'] });
-        sendJson(res, 200, await state(ctx, id));
+        sendJson(res, 200, await state(req, ctx, id));
         return;
       }
       const op = asPreviewHumanOp(body);
@@ -190,7 +200,7 @@ export const previewAgentRoute: HttpRoute<ServerContext> = {
           throw new PreviewError(400, LOOPBACK_URL_ERROR);
         const viewport = readPreviewConfig(project, id)?.viewport ?? 'full';
         writePreviewConfig(project, id, { url: body.url, viewport });
-        await proxiesOf(ctx).ensure(project, id, body.url);
+        await proxiesOf(ctx).ensure(project, id, body.url, shellOf(req, ctx).origins);
         const upstream = await probeUpstream(body.url);
         const host = req.headers.host?.replace(/^127\.0\.0\.1(?=:)/, 'localhost') ?? 'localhost';
         sendJson(res, 200, {

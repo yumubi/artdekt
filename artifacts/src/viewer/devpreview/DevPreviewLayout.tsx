@@ -319,7 +319,16 @@ export function DevPreviewLayout({ id }: { id: string }) {
   const [rects, setRects] = useState<Record<string, Rect | null>>({});
   const [rebind, setRebind] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  // The frame loads a route once; later navigation happens inside it.
+  const [frameRoute, setFrameRoute] = useState('/');
+  const routeRef = useRef('/');
+  const pendingLocate = useRef<{ id: string; route: string; selector: string } | null>(null);
+  const relocate = useRef<(at: string) => void>(() => undefined);
   const frame = useRef<HTMLIFrameElement>(null);
+  const reload = () => {
+    setFrameRoute(routeRef.current);
+    setReloadKey((key) => key + 1);
+  };
   const online = data?.upstream.online ?? true;
 
   const load = useCallback(async () => {
@@ -330,8 +339,10 @@ export function DevPreviewLayout({ id }: { id: string }) {
       if (!response.ok) throw new Error(String(response.status));
       const next = (await response.json()) as PreviewState;
       setData((previous) => {
-        if (previous && !previous.upstream.online && next.upstream.online)
+        if (previous && !previous.upstream.online && next.upstream.online) {
+          setFrameRoute(routeRef.current);
           setReloadKey((key) => key + 1);
+        }
         return next;
       });
       setRebind((current) => current || next.url);
@@ -370,12 +381,36 @@ export function DevPreviewLayout({ id }: { id: string }) {
   }, [mode, send]);
 
   useEffect(() => {
+    const toggle = (key: { ctrl?: boolean; key: string; meta?: boolean; shift?: boolean }) => {
+      if (key.key === 'Escape') {
+        setMode('browse');
+        setDraft(null);
+        return false;
+      }
+      if ((key.meta || key.ctrl) && key.shift && key.key.toLowerCase() === 'e') {
+        setMode((current) => (current === 'comment' ? 'browse' : 'comment'));
+        return true;
+      }
+      return false;
+    };
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       const message = event.data as { type?: string } & Record<string, any>;
       if (message?.type === 'artdekt:preview:route' && typeof message.route === 'string') {
+        routeRef.current = message.route;
         setRoute(message.route);
         send({ action: 'mode', mode });
+        const pending = pendingLocate.current;
+        if (pending?.route === message.route) {
+          pendingLocate.current = null;
+          send({ action: 'locate', id: pending.id, selector: pending.selector, scroll: true });
+        }
+        relocate.current(message.route);
+      } else if (message?.type === 'artdekt:preview:layout') {
+        relocate.current(routeRef.current);
+      } else if (message?.type === 'artdekt:preview:key' && typeof message.key === 'string') {
+        // The page forwards the shell's shortcuts while it has the focus.
+        toggle(message as never);
       } else if (message?.type === 'artdekt:preview:pick' && message.anchor) {
         setDraft({
           anchor: message.anchor,
@@ -387,17 +422,10 @@ export function DevPreviewLayout({ id }: { id: string }) {
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMode('browse');
-        setDraft(null);
-      } else if (
-        (event.metaKey || event.ctrlKey) &&
-        event.shiftKey &&
-        event.key.toLowerCase() === 'e'
-      ) {
+      if (
+        toggle({ key: event.key, meta: event.metaKey, ctrl: event.ctrlKey, shift: event.shiftKey })
+      )
         event.preventDefault();
-        setMode((current) => (current === 'comment' ? 'browse' : 'comment'));
-      }
     };
     window.addEventListener('message', onMessage);
     window.addEventListener('keydown', onKey);
@@ -413,12 +441,17 @@ export function DevPreviewLayout({ id }: { id: string }) {
   );
   const here = threads.filter((thread) => thread.anchor.route === route);
   const open = threads.filter((thread) => thread.status === 'open');
-  // Find where each open comment on this route sits now.
-  useEffect(() => {
-    for (const thread of here)
-      if (thread.status === 'open')
+  // Find where each open comment on a route sits now: on every route report, page load and
+  // layout change the bridge sends, and when the comments change.
+  relocate.current = (at: string) => {
+    for (const thread of threads)
+      if (thread.status === 'open' && thread.anchor.route === at)
         send({ action: 'locate', id: thread.id, selector: thread.anchor.selector });
-  }, [here.map((thread) => thread.id).join(','), route, send]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  const threadKey = threads.map((thread) => `${thread.id}:${thread.status}`).join(',');
+  useEffect(() => {
+    relocate.current(routeRef.current);
+  }, [threadKey]);
 
   const post = async (suffix: 'comments' | 'config', body: unknown) => {
     const response = await fetch(`/api/dev-preview/${encodeURIComponent(id)}/${suffix}${query}`, {
@@ -441,8 +474,17 @@ export function DevPreviewLayout({ id }: { id: string }) {
   };
 
   const locate = (thread: Thread<PreviewAnchor>) => {
-    if (thread.anchor.route !== route) send({ action: 'navigate', to: thread.anchor.route });
-    else send({ action: 'locate', id: thread.id, selector: thread.anchor.selector, scroll: true });
+    if (thread.anchor.route === route) {
+      send({ action: 'locate', id: thread.id, selector: thread.anchor.selector, scroll: true });
+      return;
+    }
+    // Scroll to it once the page reports that route.
+    pendingLocate.current = {
+      id: thread.id,
+      route: thread.anchor.route,
+      selector: thread.anchor.selector,
+    };
+    send({ action: 'navigate', to: thread.anchor.route });
   };
 
   if (failed && !data)
@@ -473,7 +515,7 @@ export function DevPreviewLayout({ id }: { id: string }) {
         >
           <ArrowRight size={14} />
         </Icon>
-        <Icon label={t('devPreview.reload')} onClick={() => setReloadKey((key) => key + 1)}>
+        <Icon label={t('devPreview.reload')} onClick={reload}>
           <RotateCw size={14} />
         </Icon>
         <div {...stylex.props(styles.address)}>
@@ -546,10 +588,13 @@ export function DevPreviewLayout({ id }: { id: string }) {
               <iframe
                 key={reloadKey}
                 ref={frame}
-                src={`${data.proxy}${route}`}
+                src={`${data.proxy}${frameRoute}`}
                 title={`preview/${id}`}
                 {...stylex.props(styles.frame)}
-                onLoad={() => send({ action: 'mode', mode })}
+                onLoad={() => {
+                  send({ action: 'mode', mode });
+                  relocate.current(routeRef.current);
+                }}
               />
               {online &&
                 here

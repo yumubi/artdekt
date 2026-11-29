@@ -207,3 +207,40 @@ test('the preview page is served on this machine with its proxy allowed as a fra
   const hidden = await fetch(`${base(remote.server)}/preview/dev?key=${remote.server.token}`);
   expect(hidden.status).toBe(404);
 });
+
+test('the proxy shares the page host, so dev server cookies are not cross-site, and only the shell may frame it', async () => {
+  const dev = await devServer();
+  const { server } = await start();
+  await call(server, '/api/agent/preview/dev/open', { url: dev.url });
+  const res = await new Promise<{ status: number; body: string }>((resolve) => {
+    http
+      .get(
+        {
+          host: '127.0.0.1',
+          port: server.port,
+          path: `/api/dev-preview/dev?key=${server.token}`,
+          headers: { Host: `localhost:${server.port}`, Cookie: page(server).Cookie },
+        },
+        (answer) => {
+          let body = '';
+          answer.on('data', (chunk) => (body += chunk));
+          answer.on('end', () => resolve({ status: answer.statusCode!, body }));
+        },
+      )
+      .end();
+  });
+  expect(res.status, res.body).toBe(200);
+  const state = JSON.parse(res.body);
+  expect(state.proxy).toMatch(/^http:\/\/localhost:\d+$/);
+  const port = new URL(state.proxy).port;
+  const framed = await fetch(`http://127.0.0.1:${port}/`);
+  expect(framed.headers.get('content-security-policy')).toBe(
+    `frame-ancestors http://localhost:${server.port} http://127.0.0.1:${server.port}`,
+  );
+  const shell = await fetch(`${base(server)}/preview/dev?project=x`, {
+    headers: { 'Sec-Fetch-Site': 'none' },
+  });
+  expect(shell.headers.get('content-security-policy')).toMatch(
+    /frame-src [^;]*http:\/\/localhost:\*/,
+  );
+});

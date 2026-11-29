@@ -146,7 +146,7 @@ export const devPreviewShellRoute: HttpRoute<ServerContext> = {
     const locale = resolveLocale(parseAcceptLanguage(req.headers['accept-language']));
     const csp = viewerCsp(ctx.boardOrigins()).replace(
       /frame-src ([^;]*)/,
-      (_, sources: string) => `frame-src ${sources.trim()} http://127.0.0.1:*`,
+      (_, sources: string) => `frame-src ${sources.trim()} http://127.0.0.1:* http://localhost:*`,
     );
     const origin = `http://${urlHostForHttp(ctx.options.urlHost)}:${ctx.port}`;
     void fs.promises

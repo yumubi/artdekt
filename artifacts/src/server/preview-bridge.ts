@@ -8,10 +8,14 @@ export const PREVIEW_BRIDGE_PATH = '/__artdekt/preview-bridge.js';
  * body. Messages: page → shell `artdekt:preview:{route,pick,located}`; shell → page
  * `{type:'artdekt:preview', action:'mode'|'locate'|'navigate'}`.
  */
-export const PREVIEW_BRIDGE = `(() => {
+export const previewBridge = (shell: string[]) => `(() => {
   if (window.__artdektPreview || window.parent === window) return;
   window.__artdektPreview = true;
-  const post = (type, data) => window.parent.postMessage(Object.assign({ type: 'artdekt:preview:' + type }, data), '*');
+  // Only the preview shell may hear this page or drive it.
+  const SHELL = ${JSON.stringify(shell)};
+  const post = (type, data) => {
+    for (const origin of SHELL) window.parent.postMessage(Object.assign({ type: 'artdekt:preview:' + type }, data), origin);
+  };
   const route = () => location.pathname + location.search + location.hash;
   let last = null;
   const report = () => {
@@ -103,9 +107,28 @@ export const PREVIEW_BRIDGE = `(() => {
       });
     }, true);
   }
+  // The shell's shortcuts still work while the focus is inside the page.
+  addEventListener('keydown', (event) => {
+    const toggle = (event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'e';
+    if (event.key !== 'Escape' && !toggle) return;
+    if (toggle) event.preventDefault();
+    post('key', { key: event.key, meta: event.metaKey, ctrl: event.ctrlKey, shift: event.shiftKey });
+  }, true);
+  // Comment markers follow the page: say when its layout may have moved.
+  let pending = false;
+  const layout = () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; post('layout', {}); });
+  };
+  addEventListener('scroll', layout, true);
+  addEventListener('resize', layout);
+  new MutationObserver((records) => {
+    if (records.some((record) => !outline || !outline.contains(record.target))) layout();
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
   addEventListener('message', (event) => {
     const data = event.data;
-    if (event.source !== window.parent || !data || data.type !== 'artdekt:preview') return;
+    if (event.source !== window.parent || !SHELL.includes(event.origin) || !data || data.type !== 'artdekt:preview') return;
     if (data.action === 'mode') {
       mode = data.mode === 'comment' ? 'comment' : 'browse';
       document.documentElement.style.cursor = mode === 'comment' ? 'crosshair' : '';
