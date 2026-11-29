@@ -1,9 +1,15 @@
 import type http from 'node:http';
+import path from 'node:path';
 
 import { ARTIFACT_LOCATOR_SOURCE } from '../shared/ids';
 import type { ArtifactType } from '../shared/types';
 import type { MountedProject } from './app';
-import { ArtifactTrashError, assertArtifactNotTrashed } from './artifact-trash';
+import {
+  ArtifactTrashError,
+  assertArtifactNotTrashed,
+  findTrashedArtifact,
+} from './artifact-trash';
+import { listArtifacts } from './artifacts';
 import { sendJson } from './http';
 import { withProjectMutation } from './project-mutations';
 import { type createRemoteEvents, RemoteCursorError } from './remote-events';
@@ -44,6 +50,7 @@ const AGENT_ROUTE = new RegExp(
   `^/api/remote/projects/([a-f0-9]{32})/agent/(document|artboard|html|slides|storyboard|whiteboard)/(${ARTIFACT_LOCATOR_SOURCE})/(comments|check|changes|review|scene)$`,
 );
 const EVENTS_ROUTE = /^\/api\/remote\/projects\/([a-f0-9]{32})\/events$/;
+const LIST_ROUTE = /^\/api\/remote\/projects\/([a-f0-9]{32})\/artifacts$/;
 
 async function readBody(req: http.IncomingMessage) {
   let size = 0;
@@ -86,7 +93,8 @@ export function createRemoteApi(options: Options) {
     const artifactMatch = ARTIFACT_ROUTE.exec(url.pathname);
     const agentMatch = AGENT_ROUTE.exec(url.pathname);
     const eventsMatch = EVENTS_ROUTE.exec(url.pathname);
-    const match = artifactMatch ?? agentMatch ?? eventsMatch;
+    const listMatch = LIST_ROUTE.exec(url.pathname);
+    const match = artifactMatch ?? agentMatch ?? eventsMatch ?? listMatch;
     const project =
       match && options.projects().find((p) => p.id === match[1] && device.projects.includes(p.id));
     if (!project || !match) {
@@ -105,6 +113,26 @@ export function createRemoteApi(options: Options) {
           return true;
         }
         sendJson(res, 200, options.events.since(project.id, url.searchParams.get('cursor')));
+        return true;
+      }
+      if (listMatch) {
+        if (req.method !== 'GET') {
+          sendJson(res, 405, { error: 'Method not allowed' });
+          return true;
+        }
+        // What the project holds, for a pull of all of it. A revision here is the source on
+        // disk; the single-artifact read settles a document first and is the one pull trusts.
+        const mounted = await options.mount(project.dir);
+        const artifacts = listArtifacts(path.join(project.dir, '.artdekt', 'artifacts'))
+          .artifacts.filter(({ type, id }) => !findTrashedArtifact(project.dir, type, id))
+          .flatMap(({ type, id }) => {
+            const { revision } = readRemoteArtifact(project.dir, `${type}/${id}`);
+            if (revision === null) return [];
+            const link = new URL(mounted.linkFor(type, id));
+            link.searchParams.delete('key');
+            return [{ artifact: `${type}/${id}`, revision, url: link.href }];
+          });
+        sendJson(res, 200, { artifacts });
         return true;
       }
       const type = match[2] as ArtifactType;
