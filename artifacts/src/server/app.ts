@@ -43,7 +43,8 @@ import { writeJsonAtomic } from './state';
 import { cumulativeStorageAdmission } from './storage/quota';
 import { storyboardCommentsOf } from './storyboard-comments';
 import { closeStoryboardJobs } from './storyboard-jobs';
-import { whiteboardCommentsOf } from './whiteboard';
+import { readWhiteboardPages, readWhiteboardScene, whiteboardCommentsOf } from './whiteboard';
+import { recordWhiteboardFromDisk } from './whiteboard-authors';
 import { rejectUpgrade } from './ws';
 
 export type { ArtifactPayload, MountSettings, ServerOptions } from './context';
@@ -240,6 +241,19 @@ export async function startArtifactsServer(options: ServerOptions): Promise<Arti
     const payload = ctx.refreshState(entry, entry.dir);
     initialChanges.push({ ref: entry, payload, files: [] });
     if (entry.type === 'document') void ctx.documents.open(entry.id);
+    // What a whiteboard already holds when the server first sees it has no known author.
+    if (entry.type === 'whiteboard')
+      try {
+        recordWhiteboardFromDisk(
+          stateDir,
+          entry.id,
+          readWhiteboardPages(entry.dir),
+          (page) => readWhiteboardScene(entry.dir, page).scene,
+          'baseline',
+        );
+      } catch {
+        // An unreadable page list is reported by check; authors start on the next change.
+      }
   }
   writeJsonAtomic(path.join(stateDir, 'server-info'), {
     type: 'server-started',

@@ -35,6 +35,7 @@ import {
   whiteboardTitle,
   writeWhiteboardScene,
 } from '../whiteboard';
+import { recordWhiteboardAuthors } from '../whiteboard-authors';
 import { readCommentBody } from './comments';
 import type { HttpRoute } from './table';
 
@@ -163,6 +164,8 @@ export const whiteboardSceneRoute: HttpRoute<ServerContext> = {
         requestStorageAdmission(req),
         page,
       );
+      // A save from the page is the human's: record who drew or changed each element.
+      recordWhiteboardAuthors(ctx.stateDir, path.basename(dir), page, scene.elements, 'human');
       sendSnapshot(req, res, { page, pages, scene, revision, title, ...comments });
     } catch (error) {
       fail(res, error);

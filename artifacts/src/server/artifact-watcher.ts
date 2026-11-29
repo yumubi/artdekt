@@ -9,7 +9,8 @@ import type { ServerContext } from './context';
 import { slidesCommentsOf } from './slides-comments';
 import { storyboardCommentsOf } from './storyboard-comments';
 import { watchTree } from './watch';
-import { whiteboardCommentsOf } from './whiteboard';
+import { readWhiteboardPages, readWhiteboardScene, whiteboardCommentsOf } from './whiteboard';
+import { recordWhiteboardFromDisk } from './whiteboard-authors';
 import { textFrame } from './ws';
 
 const watchedComments = {
@@ -87,6 +88,15 @@ export function watchArtifacts(
           const reported = runtimeWarnings.get(key);
           if (reported?.initialSignature === signature) delete reported.initialSignature;
           else runtimeWarnings.delete(key);
+          // A scene file changed outside the page's own save: the agent wrote it.
+          if (ref.type === 'whiteboard')
+            recordWhiteboardFromDisk(
+              ctx.stateDir,
+              ref.id,
+              readWhiteboardPages(dir),
+              (page) => readWhiteboardScene(dir, page).scene,
+              'agent',
+            );
           const payload = ctx.refreshState(ref, dir);
           const message = { type: 'change', artifact: key, files: changed } satisfies ServerMessage;
           if (ref.type === 'whiteboard') ctx.broadcast(message);
