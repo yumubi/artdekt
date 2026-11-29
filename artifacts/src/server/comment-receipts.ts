@@ -53,7 +53,7 @@ function changes<A>(
 
 export function createCommentReceipts(
   stateDir: string,
-  type: 'document' | 'artboard' | 'whiteboard',
+  type: 'document' | 'artboard' | 'whiteboard' | 'preview',
 ) {
   const fileFor = (artifact: string) =>
     path.join(stateDir, type, artifact, 'comment-receipts.json');
