@@ -161,3 +161,52 @@ test('check hints at an untagged artifact or a retired tag without failing', asy
     }),
   ).toBe('document/plan: no warnings\nhint: no module: x');
 });
+
+test('an unreadable configuration is never overwritten, and parallel tagging keeps every tag', async () => {
+  const dir = project(vocabulary);
+  const file = path.join(dir, '.artdekt', 'config.json');
+  fs.writeFileSync(file, '{"version": 1, "theme": "dark",}');
+  const refused = await run(dir, { artifact: 'document/plan', set: 'billing' });
+  expect(refused.error).toContain('.artdekt/config.json is not valid JSON');
+  expect(fs.readFileSync(file, 'utf8')).toBe('{"version": 1, "theme": "dark",}');
+  fs.writeFileSync(file, JSON.stringify({ version: 1 }));
+  const ids = Array.from({ length: 8 }, (_, n) => `doc-${n}`);
+  for (const id of ids)
+    writeDocument(path.join(dir, '.artdekt', 'artifacts'), id, {
+      'doc.xml': '<doc><h1 id="h">D</h1></doc>',
+    });
+  const launcher = path.resolve(__dirname, '../../skills/artifacts/app/artdekt.cjs');
+  const { execFile } = await import('node:child_process');
+  await Promise.all(
+    ids.map(
+      (id) =>
+        new Promise<void>((resolve, reject) =>
+          execFile(
+            process.execPath,
+            [
+              launcher,
+              'modules',
+              '--artifact',
+              `document/${id}`,
+              '--set',
+              'billing',
+              '--project-dir',
+              dir,
+              '--json',
+            ],
+            {
+              env: {
+                ...process.env,
+                CLAUDECODE: '',
+                CLAUDE_CODE_SESSION_ID: '',
+                CODEX_THREAD_ID: '',
+              },
+            },
+            (error) => (error ? reject(error) : resolve()),
+          ),
+        ),
+    ),
+  );
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8')).artifacts;
+  expect(ids.filter((id) => saved[`document/${id}`]?.modules?.[0] === 'billing')).toEqual(ids);
+}, 60_000);

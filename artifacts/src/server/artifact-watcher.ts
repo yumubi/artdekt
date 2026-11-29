@@ -88,15 +88,20 @@ export function watchArtifacts(
           const reported = runtimeWarnings.get(key);
           if (reported?.initialSignature === signature) delete reported.initialSignature;
           else runtimeWarnings.delete(key);
-          // A scene file changed outside the page's own save: the agent wrote it.
+          // A scene file changed outside the page's own save: the agent wrote it. A page list
+          // the agent is still writing (or broke) must not stop the server: check reports it.
           if (ref.type === 'whiteboard')
-            recordWhiteboardFromDisk(
-              ctx.stateDir,
-              ref.id,
-              readWhiteboardPages(dir),
-              (page) => readWhiteboardScene(dir, page).scene,
-              'agent',
-            );
+            try {
+              recordWhiteboardFromDisk(
+                ctx.stateDir,
+                ref.id,
+                readWhiteboardPages(dir),
+                (page) => readWhiteboardScene(dir, page).scene,
+                'agent',
+              );
+            } catch {
+              // Recorded on the next readable change.
+            }
           const payload = ctx.refreshState(ref, dir);
           const message = { type: 'change', artifact: key, files: changed } satisfies ServerMessage;
           if (ref.type === 'whiteboard') ctx.broadcast(message);

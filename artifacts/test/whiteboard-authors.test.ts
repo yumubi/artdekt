@@ -172,3 +172,69 @@ test('the page repairing what the agent wrote is not an edit by the human', () =
     arrow: { author: 'agent' },
   });
 });
+
+test('a broken page list from the agent leaves the server running and check names it', async () => {
+  const { root, viewer, runtime } = tempRoot();
+  const dir = path.join(root, 'whiteboard', 'flow');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, WHITEBOARD_SCENE_FILE),
+    JSON.stringify({ ...emptyWhiteboardScene(), elements: [element('a')] }),
+  );
+  const server = await startArtifactsServer({
+    root,
+    viewerDir: viewer,
+    runtimeDir: runtime,
+    host: '127.0.0.1',
+    urlHost: 'localhost',
+    debounceMs: 20,
+  });
+  active.push(server);
+  const crashes: unknown[] = [];
+  const onCrash = (error: unknown) => crashes.push(error);
+  process.on('uncaughtException', onCrash);
+  try {
+    fs.writeFileSync(path.join(dir, 'pages.json'), '{"pages": [');
+    fs.writeFileSync(
+      path.join(dir, WHITEBOARD_SCENE_FILE),
+      JSON.stringify({ ...emptyWhiteboardScene(), elements: [element('a'), element('b')] }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(crashes).toEqual([]);
+    const res = await fetch(
+      `http://127.0.0.1:${server.port}/api/agent/whiteboard/flow/check?key=${server.token}`,
+      { method: 'POST' },
+    );
+    expect((await res.json()).warnings).toContain('pages.json is invalid');
+  } finally {
+    process.off('uncaughtException', onCrash);
+  }
+});
+
+test('the defaults the page fills into a terse agent element are not an edit', () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-authors-'));
+  dirs.push(state);
+  const terse = { id: 'box', type: 'rectangle', x: 20, y: 40, width: 100, height: 80 };
+  recordWhiteboardAuthors(state, 'flow', 'main', [terse], 'agent');
+  const restored = {
+    ...terse,
+    angle: 0,
+    strokeColor: '#1e1e1e',
+    backgroundColor: 'transparent',
+    fillStyle: 'solid',
+    strokeWidth: 2,
+    strokeStyle: 'solid',
+    roughness: 1,
+    opacity: 100,
+    groupIds: [],
+    roundness: { type: 3 },
+    locked: false,
+    version: 3,
+  };
+  recordWhiteboardAuthors(state, 'flow', 'main', [restored], 'human');
+  expect(readWhiteboardAuthors(state, 'flow', 'main')).toEqual({ box: { author: 'agent' } });
+  recordWhiteboardAuthors(state, 'flow', 'main', [{ ...restored, x: 300 }], 'human');
+  expect(readWhiteboardAuthors(state, 'flow', 'main')).toEqual({
+    box: { author: 'agent', editedBy: 'human' },
+  });
+});

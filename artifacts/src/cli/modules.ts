@@ -108,12 +108,53 @@ export function readModules(project: string): Vocabulary {
 
 const configFile = (project: string) => path.join(project, '.artdekt', 'config.json');
 
-function readConfig(project: string): Record<string, any> {
+/** The project configuration; `strict` refuses a file it cannot read instead of starting over. */
+function readConfig(project: string, strict = false): Record<string, any> {
+  let text: string;
   try {
-    const value = JSON.parse(fs.readFileSync(configFile(project), 'utf8'));
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : { version: 1 };
+    text = fs.readFileSync(configFile(project), 'utf8');
   } catch {
     return { version: 1 };
+  }
+  try {
+    const value = JSON.parse(text);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch {
+    // Reported below.
+  }
+  if (strict)
+    throw new CliError(
+      '.artdekt/config.json is not valid JSON; fix it before tagging, so its other settings are not lost',
+    );
+  return { version: 1 };
+}
+
+const LOCK_WAIT_MS = 5000;
+const LOCK_STALE_MS = 10_000;
+
+/** One tagging at a time per project, so two CLIs tagging at once both keep their tags. */
+function withConfigLock<T>(project: string, work: () => T): T {
+  const lock = `${configFile(project)}.lock`;
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      const age =
+        Date.now() - (fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+      if (age > LOCK_STALE_MS) fs.rmSync(lock, { force: true });
+      else if (Date.now() > deadline)
+        throw new CliError('Another artdekt command is updating .artdekt/config.json; try again');
+      else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    fs.rmSync(lock, { force: true });
   }
 }
 
@@ -144,7 +185,11 @@ export function moduleHint(project: string, artifact: string): string | null {
 }
 
 function writeTags(project: string, artifact: string, ids: string[]) {
-  const config = readConfig(project);
+  withConfigLock(project, () => writeTagsLocked(project, artifact, ids));
+}
+
+function writeTagsLocked(project: string, artifact: string, ids: string[]) {
+  const config = readConfig(project, true);
   const artifacts =
     config.artifacts && typeof config.artifacts === 'object' ? config.artifacts : {};
   const next = {

@@ -10,7 +10,12 @@ export interface ElementAuthor {
 }
 
 interface Record {
-  pages: { [page: string]: { [id: string]: ElementAuthor & { hash: string } } };
+  pages: {
+    [page: string]: {
+      // `base`: the fields as the agent wrote them, kept until the page first saves the element.
+      [id: string]: ElementAuthor & { base?: { [key: string]: unknown }; hash: string };
+    };
+  };
   version: 1;
 }
 
@@ -31,8 +36,8 @@ const MEASURED = new Set(['width', 'height', 'baseline', 'lineHeight', 'autoResi
 const fileOf = (stateDir: string, id: string) =>
   path.join(stateDir, 'whiteboard', id, 'authors.json');
 
-function hashOf(element: { [key: string]: unknown }) {
-  const kept = Object.fromEntries(
+function meaningful(element: { [key: string]: unknown }) {
+  return Object.fromEntries(
     Object.entries(element)
       // A field the page adds as null is the same as one left out.
       .filter(
@@ -44,8 +49,18 @@ function hashOf(element: { [key: string]: unknown }) {
       )
       .sort(([a], [b]) => a.localeCompare(b)),
   );
-  return createHash('sha256').update(JSON.stringify(kept)).digest('hex').slice(0, 16);
 }
+
+const hashOf = (fields: { [key: string]: unknown }) =>
+  createHash('sha256').update(JSON.stringify(fields)).digest('hex').slice(0, 16);
+
+/**
+ * The page fills in Excalidraw's defaults (angle, colours, roughness…) for the terse elements an
+ * agent writes. A save that only adds fields to what the agent wrote, and keeps every field the
+ * agent set, is that repair, not an edit.
+ */
+const onlyAdds = (base: { [key: string]: unknown }, next: { [key: string]: unknown }) =>
+  Object.entries(base).every(([key, value]) => JSON.stringify(next[key]) === JSON.stringify(value));
 
 function read(stateDir: string, id: string): Record {
   try {
@@ -78,16 +93,28 @@ export function recordWhiteboardAuthors(
   let changed = record.pages[page] === undefined;
   for (const element of elements) {
     if (typeof element.id !== 'string' || element.isDeleted === true) continue;
-    const hash = hashOf(element);
+    const fields = meaningful(element);
+    const hash = hashOf(fields);
     const known = before[element.id];
+    const base = source === 'human' ? {} : { base: fields };
     if (!known) {
-      after[element.id] = { author: source === 'baseline' ? 'unknown' : source, hash };
+      after[element.id] = { author: source === 'baseline' ? 'unknown' : source, hash, ...base };
+      changed = true;
+    } else if (
+      known.hash !== hash &&
+      source === 'human' &&
+      known.base &&
+      onlyAdds(known.base, fields)
+    ) {
+      const { base: _base, ...rest } = known;
+      after[element.id] = { ...rest, hash };
       changed = true;
     } else if (known.hash !== hash && source !== 'baseline') {
-      const { editedBy: _previous, ...rest } = known;
+      const { editedBy: _previous, base: _base, ...rest } = known;
       after[element.id] = {
         ...rest,
         hash,
+        ...base,
         ...(known.author === source ? {} : { editedBy: source }),
       };
       changed = true;
@@ -110,7 +137,7 @@ export function readWhiteboardAuthors(
 ): { [id: string]: ElementAuthor } {
   const entries = read(stateDir, id).pages[page] ?? {};
   return Object.fromEntries(
-    Object.entries(entries).map(([key, { hash: _hash, ...author }]) => [key, author]),
+    Object.entries(entries).map(([key, { hash: _hash, base: _base, ...author }]) => [key, author]),
   );
 }
 

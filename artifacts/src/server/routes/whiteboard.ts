@@ -386,20 +386,29 @@ export const whiteboardAgentSceneRoute: HttpRoute<ServerContext> = {
         };
       };
       if (typeof fields.frame === 'string') {
-        const frames = pages.flatMap((page) => {
-          try {
-            return read(page.id)
-              .elements.filter((element) => element.type === 'frame' && !element.isDeleted)
-              .map((element) => ({ page: page.id, id: String(element.id) }));
-          } catch {
-            return [];
-          }
-        });
+        // Frame ids are unique per page only: with --page, look on that page.
+        const inPage = typeof fields.page === 'string' ? fields.page : null;
+        if (inPage !== null && !pages.some((entry) => entry.id === inPage))
+          throw new WhiteboardError(
+            404,
+            `page ${inPage} is not on ${artifact}; pages: ${pages.map((entry) => entry.id).join(', ')}`,
+          );
+        const frames = pages
+          .filter((page) => inPage === null || page.id === inPage)
+          .flatMap((page) => {
+            try {
+              return read(page.id)
+                .elements.filter((element) => element.type === 'frame' && !element.isDeleted)
+                .map((element) => ({ page: page.id, id: String(element.id) }));
+            } catch {
+              return [];
+            }
+          });
         const found = frames.find((entry) => entry.id === fields.frame);
         if (!found)
           throw new WhiteboardError(
             404,
-            `no frame ${fields.frame} on ${artifact}; frames: ${frames.map((entry) => entry.id).join(', ') || 'none'}`,
+            `no frame ${fields.frame} on ${artifact}${inPage === null ? '' : ` page ${inPage}`}; frames: ${frames.map((entry) => entry.id).join(', ') || 'none'}`,
           );
         sendJson(res, 200, onePage(found.page, found.id));
         return;

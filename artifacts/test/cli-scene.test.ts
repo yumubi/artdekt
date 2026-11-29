@@ -98,6 +98,18 @@ test('scene lists the pages, reads one page, one frame, and refuses what is not 
   const frame = await run('scene', '--artifact', 'whiteboard/flow', '--frame', 'f1');
   expect(frame.out).toContain('Page: main');
   expect(frame.out).not.toContain('外部服务');
+  // A frame id is unique per page only: --page says which page's frame.
+  const other = await run(
+    'scene',
+    '--artifact',
+    'whiteboard/flow',
+    '--page',
+    'detail',
+    '--frame',
+    'f1',
+  );
+  expect(other.code).toBe(1);
+  expect(other.out).toContain('no frame f1 on whiteboard/flow page detail; frames: none');
   const missing = await run('scene', '--artifact', 'whiteboard/flow', '--frame', 'nope');
   expect(missing.code).toBe(1);
   expect(missing.out).toContain('no frame nope on whiteboard/flow; frames: f1');
