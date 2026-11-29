@@ -6,7 +6,10 @@ const os = require('node:os');
 const path = require('node:path');
 
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
-const ARTIFACT = /^(?:document|artboard|whiteboard|slides|storyboard|html)\/[a-z0-9][a-z0-9-]*$/;
+const ARTIFACT =
+  /^(?:document|artboard|whiteboard|slides|storyboard|html|preview)\/[a-z0-9][a-z0-9-]*$/;
+// Preview commands name their preview with --id (default dev); these ones read or answer it.
+const PREVIEW_ACTIONS = new Set(['open', 'comments', 'reply', 'resolve', 'ack']);
 const HOSTS = {
   codex: { env: 'CODEX_THREAD_ID', dir: 'codex-comment-watch' },
   claude: { env: 'CLAUDE_CODE_SESSION_ID', dir: 'claude-comment-watch' },
@@ -182,7 +185,12 @@ function register(args, env = process.env) {
       ? args[index + 1]
       : args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
   };
-  const requested = option('--artifact');
+  const requested =
+    args[0] === 'preview'
+      ? PREVIEW_ACTIONS.has(args[1])
+        ? `preview/${option('--id') || 'dev'}`
+        : null
+      : option('--artifact');
   if (!requested && args[0] !== 'start') return;
   const host = hostOf(env, Boolean(requested));
   if (!host) return;
@@ -214,5 +222,6 @@ module.exports = {
   sessionOf,
   subscriptionFile,
   subscriptionSources,
+  subscriptions,
   UUID,
 };

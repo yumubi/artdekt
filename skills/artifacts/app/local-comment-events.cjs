@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const isLoopback = (host) =>
   host === 'localhost' || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host);
-const ARTIFACT = /^(?:artboard|document|slides|storyboard|whiteboard)\/[a-z0-9][a-z0-9-]*$/;
+const ARTIFACT = /^(?:artboard|document|slides|storyboard|whiteboard|preview)\/[a-z0-9][a-z0-9-]*$/;
 const CHANNEL = /^[a-f0-9-]{36}$/;
 const hubProjectId = (dir) => createHash('sha256').update(dir).digest('hex').slice(0, 32);
 

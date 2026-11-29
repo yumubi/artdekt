@@ -683,3 +683,45 @@ test('a page of submitted answers wakes the session once with the asks to settle
   f.write(marker, { latest: 42 });
   assert.deepEqual(poll(), []);
 });
+
+test('a comment on a dev server preview wakes the session with the preview read command', (t) => {
+  const f = fixture(t);
+  const write = (threads) => {
+    const file = path.join(f.project, '.artdekt/preview/dev/comments.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ version: 1, threads }));
+  };
+  const poll = watch(f.project);
+  assert.deepEqual(poll(), []);
+  write([{ ...thread(), anchor: { route: '/', selector: '#pay', kind: 'element' } }]);
+  const [event, ...rest] = poll();
+  assert.deepEqual(rest, []);
+  assert.equal(event.type, 'artdekt-comments');
+  assert.equal(event.artifact, 'preview/dev');
+  assert.equal(event.unread, 1);
+  assert.ok(event.command.includes('preview comments --json'), event.command);
+  assert.ok(event.command.includes('--id dev'));
+  assert.ok(event.instruction.includes('preview ack --receipt'));
+  assert.deepEqual(poll(), []);
+});
+
+test('preview commands subscribe the calling session to that preview', () => {
+  const {
+    register,
+    subscriptions,
+  } = require('../../skills/artifacts/app/comment-subscriptions.cjs');
+  const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-preview-sub-')));
+  try {
+    fs.mkdirSync(path.join(project, '.artdekt', 'artifacts'), { recursive: true });
+    const env = { CLAUDE_CODE_SESSION_ID: randomUUID() };
+    register(['preview', 'open', '--url', 'http://localhost:5199', '--project-dir', project], env);
+    register(['preview', 'comments', '--id', 'app2', '--project-dir', project], env);
+    register(['preview', 'list', '--project-dir', project], env);
+    assert.deepEqual([...subscriptions(project, 'claude', env.CLAUDE_CODE_SESSION_ID)].sort(), [
+      'preview/app2',
+      'preview/dev',
+    ]);
+  } finally {
+    fs.rmSync(project, { recursive: true, force: true });
+  }
+});

@@ -148,6 +148,8 @@ export const previewHumanRoute: HttpRoute<ServerContext> = {
       }
       const comments = store.apply(op, requestStorageAdmission(req));
       ctx.broadcast({ type: 'change', artifact: `preview/${id}`, files: ['comments.json'] });
+      // Session watchers hear of it at once, as for a comments.json the artifact watcher sees.
+      ctx.mount?.commentFileChanged?.(`preview/${id}`);
       sendJson(res, 200, { threads: comments.threads });
     } catch (error) {
       fail(res, error);
@@ -258,6 +260,8 @@ export const previewAgentRoute: HttpRoute<ServerContext> = {
       }
       const { threadId, messageId } = store.applyAgent(op, agent, admit);
       ctx.broadcast({ type: 'change', artifact: `preview/${id}`, files: ['comments.json'] });
+      // Session watchers hear of it at once, as for a comments.json the artifact watcher sees.
+      ctx.mount?.commentFileChanged?.(`preview/${id}`);
       sendJson(res, 200, { threadId, ...(messageId ? { messageId } : {}) });
     } catch (error) {
       fail(res, error);

@@ -5,7 +5,7 @@ import { isLoopbackHost } from './access';
 import { safeEqual, send } from './http';
 
 const PROJECT = /^[a-f0-9]{32}$/;
-const ARTIFACT = /^(?:artboard|document|slides|storyboard|whiteboard)\/[a-z0-9][a-z0-9-]*$/;
+const ARTIFACT = /^(?:artboard|document|slides|storyboard|whiteboard|preview)\/[a-z0-9][a-z0-9-]*$/;
 type Scope = Map<string, Set<string>>;
 
 function parseScope(body: unknown): Scope | null {
