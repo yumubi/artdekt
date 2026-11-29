@@ -80,6 +80,33 @@ artdekt verify-report --input report.json --output .artdekt/artifacts/document/r
 
 在验收报告输入中增加 `designSpec`，字段包括相对于报告 JSON 的 `file`、规范的 `revision`，以及规范文档的稳定地址 `target`。在每条检查或人工验收项增加 `rules` 数组，填写相应规则 ID。报告会标明未覆盖的规则。人工验收项通过画板链接展示当前状态。
 
+### 核验报告的裁决
+
+只有人明确要求时才记裁决。人工验收条目的 id 由「画板 + 核验组」算出，未验证条目的 id 取输入里 `gaps[].id`，没写就按标题生成。
+
+```bash
+artdekt comment list --artifact document/review --kind verify
+artdekt comment pass --artifact document/review --claim review-3fa9c1d2
+artdekt comment reject --artifact document/review --claim review-3fa9c1d2 --text "收据邮件没有总价"
+artdekt comment waive --artifact document/review --gap gap-1a2b3c4d --text "本周没有 Windows 设备"
+```
+
+`pass`、`reject` 把结论写在条目指向的画板核验组上；`waive` 在未验证条目上留一条带「已豁免」标记的评论，删掉这条评论就是取消豁免。旧报告的未验证条目没有 id，需要重新生成报告。
+
+## 文档里的问题
+
+人在页面上逐题保存草稿，点「提交全部回答」整页提交；在有任一题被处理之前可以撤回。每个正在看这份文档的会话都会收到通知。
+
+```bash
+artdekt comment list --artifact document/plan --section asks --detail
+artdekt comment note --artifact document/plan --ask cadence --text "已改为每月发布"
+artdekt comment answer --artifact document/plan --ask cadence --choice monthly
+artdekt comment answer --artifact document/plan --ask notes --text "先在测试环境跑一周"
+artdekt comment submit --artifact document/plan [--withdraw]
+```
+
+`answer`、`submit` 是在人于终端说出答案、并要求提交时代为记录。批准题（`approve`）只能在页面上决定。同一道题第二次 `note` 报 `E_ASK_SETTLED`，并给出已有的说明。
+
 ## 确认设计批准
 
 在文档中用 `<ask approve="ship">` 标记批准题，`approve` 的值对应允许实施的选项 ID。其他选项会记录为需要修改。请明确选择并提交，Artdekt会记录该决定对应的文档修订和批准人。

@@ -57,13 +57,38 @@ the reader may select. A question without options accepts a typed answer. Escape
 XML attribute characters such as `&amp;` and `&gt;`. Run the document check
 before sending the artifact link.
 
-The reader can save a draft, reload it, and explicitly submit it to a connected
-Agent. Readers with document access share one draft per question. While
-withdrawal is available, it cancels that submission and retains the draft.
-Treat a submitted answer as a snapshot of that wording and those options.
-The answer, draft and reply are stored separately from `doc.xml`. Public views
-show the question and its options. See [remote.md](remote.md) for reading and
-replying to submitted answers.
+The reader saves a draft for each question, then submits every saved answer
+on the page at once with **Submit all answers**. Readers with document access
+share one draft per question. Until any answer in it is settled, the reader can
+withdraw the submission and the answers become drafts again. Treat a submitted
+answer as a snapshot of that wording and those options. Answers and drafts are
+stored separately from `doc.xml`; public views show the question and its
+options. Approval asks (`approve="…"`) are decided on the page only.
+
+Every session watching the document is told when a page is submitted. Read what
+waits and settle each answer after applying it:
+
+```bash
+node app/artdekt.cjs comment list --artifact document/ asks --detail < id > --section
+node app/artdekt.cjs comment note --artifact document/ "<what changed>" < id > --ask < askId > --text
+```
+
+`list` without `--section` shows the ask counts in its summary. A second note on
+the same ask fails with `E_ASK_SETTLED` and names who settled it: another
+session already applied it. Never invent an answer.
+
+When your human partner tells you an answer in the terminal, record it as a
+draft, and submit only when they say to:
+
+```bash
+node app/artdekt.cjs comment answer --artifact document/<id> --ask <askId> --choice <optionId>
+node app/artdekt.cjs comment answer --artifact document/<id> --ask <askId> --text "<their answer>"
+node app/artdekt.cjs comment answer --artifact document/<id> --ask <askId> --clear
+node app/artdekt.cjs comment submit --artifact document/<id> [--withdraw]
+```
+
+The page labels each answer you recorded as recorded by you, and shows your
+note under it once settled.
 
 ## Reference another artifact
 
@@ -117,6 +142,25 @@ entry when the reader asks for one link. It includes the pinned rule text, links
 the reusable design document and the live artboard verdict, and identifies unchecked
 rules. Preserve a separate file for a new spec revision and set its
 `previous` digest so older reports still identify the original rules.
+
+## Verdicts on a verification report
+
+Record a verdict only when your human partner asks for one. Each human review
+in a report is a claim on an artboard verify group; each unverified item is a
+gap with its own block ID (give `gaps[].id` in the input, or one is made from
+the title).
+
+```bash
+node app/artdekt.cjs comment list   --artifact document/<report> --kind verify
+node app/artdekt.cjs comment pass   --artifact document/<report> (--claim <claimId> | --all) [--text "<note>"]
+node app/artdekt.cjs comment reject --artifact document/<report> --claim <claimId> --text "<reason>"
+node app/artdekt.cjs comment waive  --artifact document/<report> --gap <gapId> [--text "<reason>"]
+```
+
+`pass` and `reject` write the verdict on the artboard group the claim points at,
+so the report and the artboard show the same state. `waive` leaves a comment on
+the gap marked as waived; deleting that comment takes the waiver back. A report
+generated before gaps had IDs asks to be generated again.
 
 ## Before writing: choose how to tell it
 

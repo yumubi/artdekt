@@ -245,6 +245,11 @@ uses a new file. Recheck returned state before editing; a replay may already be 
 
 ### Reply to a document question
 
+New answers are no longer sent as tasks: the reader submits a whole page, and
+you read and settle it with `comment list --section asks --detail` and
+`comment note`, as the document guide says. Question tasks sent before that
+change can still be answered as below.
+
 When the task contains `questionContext`, read its saved `definition` and
 `answer`. For a question with options, use the option's saved ID to look up its
 label. That snapshot governs the reply even if the document wording has changed.
