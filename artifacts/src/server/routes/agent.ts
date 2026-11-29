@@ -13,6 +13,7 @@ import { remoteCommentCursor } from '../remote-identity';
 import { RemoteTransferError } from '../remote-transfer';
 import { artifactStateWarnings } from '../state';
 import { requestStorageAdmission } from '../storage/request-admission';
+import { ASK_OPS, serveAgentAsks } from './agent-asks';
 import { readCommentBody } from './comments';
 import type { HttpRoute } from './table';
 
@@ -107,6 +108,10 @@ async function serveAgentComments(
           }
         : documents.receiptSnapshot(id, receipt.reader, fields.all === true, admit),
     );
+    return;
+  }
+  if ((ASK_OPS as readonly unknown[]).includes(fields.op)) {
+    await serveAgentAsks(req, res, ctx, id, fields, agent);
     return;
   }
   if (fields.op === 'list') {

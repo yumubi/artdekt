@@ -355,6 +355,8 @@ export async function startHub(options: HubOptions): Promise<Hub> {
               version: options.version,
               github,
               localQuestionHome,
+              feedbackHome: path.resolve(options.paths.home),
+              feedbackProject: projectId(project),
               verificationAccess: (req) =>
                 loopback ||
                 (originAllowed(policy, req.headers.origin) &&

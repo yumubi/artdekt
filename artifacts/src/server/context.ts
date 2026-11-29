@@ -6,11 +6,7 @@ import type { Duplex } from 'node:stream';
 import { missingStoryboardAsset, STORYBOARD_FILE } from '../shared/storyboard';
 import type { CanvasPayload, DocumentPayload, HtmlPayload, ServerMessage } from '../shared/types';
 import { accessPolicy, isLoopbackHost } from './access';
-import {
-  type ArtifactRef,
-  artifactSignature,
-  resolveArtifactDir,
-} from './artifacts';
+import { type ArtifactRef, artifactSignature, resolveArtifactDir } from './artifacts';
 import { createAvatars } from './avatars';
 import { type asBoardHumanOp, createBoardCommentRegistry } from './board-comments';
 import { originsFor } from './board-port';
@@ -30,7 +26,12 @@ import { readDocumentApprovalRevisions } from './remote-transfer';
 import { createSelectionStore, visibleSelectionObjects } from './selection';
 import { readSlideDeck } from './slides';
 import { socketAuthorized } from './socket-access';
-import { artifactLayoutState, artifactStateWarnings, readCanvas, writeArtifactState } from './state';
+import {
+  artifactLayoutState,
+  artifactStateWarnings,
+  readCanvas,
+  writeArtifactState,
+} from './state';
 import { createBackgroundWrites } from './storage/background-writes';
 import { createPreparedStateFiles } from './storage/prepared-files';
 import { listStoryboardAssets, readStoryboard } from './storyboard-source';
@@ -60,7 +61,13 @@ export interface MountSettings {
   backgroundWrite?: (work: (admit: CommentAdmission) => void) => Promise<void>;
   boardPort: number;
   commentFileChanged?: (artifact: string) => void;
-  contentAccess?: (req: http.IncomingMessage, ref: ArtifactRef) => { contentBase: string; contentExpiresAt: number; snapshotSecret?: string };
+  contentAccess?: (
+    req: http.IncomingMessage,
+    ref: ArtifactRef,
+  ) => { contentBase: string; contentExpiresAt: number; snapshotSecret?: string };
+  /** Where the Hub keeps this project's feedback store: page answers and their submissions. */
+  feedbackHome?: string;
+  feedbackProject?: string;
   github?: ReturnType<typeof createGitHubAuth>;
   libraryChanged?: (sourceChanged: boolean) => void;
   localQuestionHome?: string;
@@ -102,8 +109,12 @@ export function readArtifactSource(
       const { bytes, storyboard } = readStoryboard(dir);
       const assets = listStoryboardAssets(dir);
       const missing = missingStoryboardAsset(storyboard, new Set(assets.map(({ path }) => path)));
-      const warnings = bytes === 0 ? [`${STORYBOARD_FILE} not found`]
-        : missing ? [`Missing or invalid storyboard media: ${missing}`] : [];
+      const warnings =
+        bytes === 0
+          ? [`${STORYBOARD_FILE} not found`]
+          : missing
+            ? [`Missing or invalid storyboard media: ${missing}`]
+            : [];
       return { title: storyboard.title, version: 0, warnings };
     } catch {
       return { title: ref.id, version: 0, warnings: ['Storyboard could not be read'] };
@@ -175,7 +186,11 @@ export function createServerContext(options: ServerOptions) {
   const changeListeners: ChangeListener[] = [];
   const inputs = createDeferredInputs();
   const backgroundWrites = createBackgroundWrites({
-    execute: mount?.backgroundWrite ?? (async work => { work(() => undefined); }),
+    execute:
+      mount?.backgroundWrite ??
+      (async (work) => {
+        work(() => undefined);
+      }),
     onError: () => console.warn('Background artifact state could not be saved; retrying'),
   });
   const activityListeners: (() => void)[] = [];
@@ -184,9 +199,12 @@ export function createServerContext(options: ServerOptions) {
     ctx.lastActivity = Date.now();
     activityListeners.forEach((listener) => listener());
   };
-  const boardOrigins = () => options.boardOrigin
-    ? [options.boardOrigin]
-    : (ctx.boardPort ? originsFor(options.urlHost, ctx.boardPort) : []);
+  const boardOrigins = () =>
+    options.boardOrigin
+      ? [options.boardOrigin]
+      : ctx.boardPort
+        ? originsFor(options.urlHost, ctx.boardPort)
+        : [];
 
   const messageListeners: ((message: ServerMessage) => void)[] = [];
   const broadcast = (message: ServerMessage) => {
@@ -195,7 +213,10 @@ export function createServerContext(options: ServerOptions) {
     for (const socket of clients) if (socketAuthorized(socket)) socket.write(frame);
   };
   const avatars = createAvatars(options.fetch);
-  const names = commentNames({ agentFile: path.join(stateDir, 'agent'), projectDir: path.resolve(root, '../..') });
+  const names = commentNames({
+    agentFile: path.join(stateDir, 'agent'),
+    projectDir: path.resolve(root, '../..'),
+  });
   const recordings = createVerifyRecordings({
     stateDir,
     withWriteQuota: mount?.recordingWrite,
@@ -204,7 +225,10 @@ export function createServerContext(options: ServerOptions) {
       const dir = resolveArtifactDir(root, ref.type, id);
       if (!dir) return;
       const payload = refreshState(ref, dir);
-      backgroundWrites.enqueue(`artboard/${id}`, admit => { boardComments.sync(id, admit); boardComments.boardsChanged(id, admit); });
+      backgroundWrites.enqueue(`artboard/${id}`, (admit) => {
+        boardComments.sync(id, admit);
+        boardComments.boardsChanged(id, admit);
+      });
       const key = `artboard/${id}`;
       broadcast({ type: 'change', artifact: key, files: [] });
       changeListeners.forEach((listener) => listener(ref, payload, []));
@@ -223,7 +247,10 @@ export function createServerContext(options: ServerOptions) {
     names,
     evidenceHash: recordings.evidenceHash,
   });
-  const listeningTimer = setInterval(() => inputs.run('listening', () => boardComments.refreshListening()), 3000);
+  const listeningTimer = setInterval(
+    () => inputs.run('listening', () => boardComments.refreshListening()),
+    3000,
+  );
   listeningTimer.unref();
   const documents = createDocumentRegistry({
     root,
@@ -254,7 +281,10 @@ export function createServerContext(options: ServerOptions) {
   ) => {
     let approvalAssetsRevision: string | undefined;
     try {
-      if (options.mount && documentQuestions(session.state()).some((question) => question.approve)) {
+      if (
+        options.mount &&
+        documentQuestions(session.state()).some((question) => question.approve)
+      ) {
         approvalAssetsRevision = readDocumentApprovalRevisions(
           path.resolve(root, '../..'),
           id,
@@ -287,10 +317,12 @@ export function createServerContext(options: ServerOptions) {
 
   const isAuthorized = (req: http.IncomingMessage, keyFromQuery: string | null) => {
     if (mount?.authorize) return mount.authorize(req);
-    return loopback ||
+    return (
+      loopback ||
       (keyFromQuery !== null && safeEqual(keyFromQuery, token)) ||
       safeEqual(parseCookies(req.headers.cookie)[ctx.cookieName] ?? '', token) ||
-      Boolean(ctx.github?.authorized(req.headers.cookie));
+      Boolean(ctx.github?.authorized(req.headers.cookie))
+    );
   };
 
   const artifactMeta = (ref: ArtifactRef, dir: string, contentOrigin = '') => ({
@@ -321,7 +353,7 @@ export function createServerContext(options: ServerOptions) {
   };
   const writeState = (ref: ArtifactRef, dir: string) => {
     const { payload } = stateSnapshot(ref, dir);
-    backgroundWrites.enqueue(`metadata/${ref.type}/${ref.id}`, admit => {
+    backgroundWrites.enqueue(`metadata/${ref.type}/${ref.id}`, (admit) => {
       const currentDir = resolveArtifactDir(root, ref.type, ref.id);
       if (!currentDir) return;
       const current = stateSnapshot(ref, currentDir);
@@ -329,7 +361,12 @@ export function createServerContext(options: ServerOptions) {
     });
     return payload;
   };
-  const prepareDocumentMetadata = (id: string, xml: string, preparedWarnings: string[], files: string[]) => {
+  const prepareDocumentMetadata = (
+    id: string,
+    xml: string,
+    preparedWarnings: string[],
+    files: string[],
+  ) => {
     const urls = dynamicUrls(xml);
     const uploaded = new Set(files);
     const file = path.join(stateDir, 'document', id, 'warnings.json');
@@ -341,19 +378,31 @@ export function createServerContext(options: ServerOptions) {
       previousContents = fs.readFileSync(file, 'utf8');
       previous = Buffer.byteLength(previousContents);
       const parsed: unknown = JSON.parse(previousContents);
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { warnings?: unknown }).warnings) ||
-          !(parsed as { warnings: unknown[] }).warnings.every((warning) => typeof warning === 'string'))
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        !Array.isArray((parsed as { warnings?: unknown }).warnings) ||
+        !(parsed as { warnings: unknown[] }).warnings.every(
+          (warning) => typeof warning === 'string',
+        )
+      )
         throw new Error('Invalid document warning state');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     // The upload rewrites every managed asset, so the dynamic runtime states reset.
     // The staged file is the same JSON the watcher writes after the document opens.
-    const warnings = [...preparedWarnings, ...documents.commentWarnings(id),
-      ...urls.filter((url) => !uploaded.has(url)).map((url) => `${url} not found`)];
-    const value = artifactStateWarnings({ warnings }, {
-      dynamic: Object.fromEntries(urls.map((url) => [url, { ran: false }])),
-    });
+    const warnings = [
+      ...preparedWarnings,
+      ...documents.commentWarnings(id),
+      ...urls.filter((url) => !uploaded.has(url)).map((url) => `${url} not found`),
+    ];
+    const value = artifactStateWarnings(
+      { warnings },
+      {
+        dynamic: Object.fromEntries(urls.map((url) => [url, { ran: false }])),
+      },
+    );
     const data = `${JSON.stringify(value, null, 2)}\n`;
     return {
       file,
@@ -361,14 +410,20 @@ export function createServerContext(options: ServerOptions) {
       delta: Buffer.byteLength(data) - previous,
       validate: () => {
         try {
-          if (fs.readFileSync(file, 'utf8') !== previousContents) throw new Error('Document warning state changed during upload');
+          if (fs.readFileSync(file, 'utf8') !== previousContents)
+            throw new Error('Document warning state changed during upload');
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || previousContents !== null) throw error;
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || previousContents !== null)
+            throw error;
         }
       },
     };
   };
-  const prepareArtifactMetadata = (type: 'artboard' | 'html' | 'slides' | 'storyboard', id: string, stagedDir: string) => {
+  const prepareArtifactMetadata = (
+    type: 'artboard' | 'html' | 'slides' | 'storyboard',
+    id: string,
+    stagedDir: string,
+  ) => {
     let payload: ArtifactPayload;
     let extra: Record<string, unknown>;
     let validateRuntime = () => undefined;
@@ -377,24 +432,42 @@ export function createServerContext(options: ServerOptions) {
       const key = `${type}/${id}`;
       const runtime = [...(runtimeWarnings.get(key)?.messages ?? [])];
       const ran = ranVersions.get(key);
-      payload = { ...html, warnings: [...html.warnings, ...runtime.map((message) => `runtime: ${message}`)] };
+      payload = {
+        ...html,
+        warnings: [...html.warnings, ...runtime.map((message) => `runtime: ${message}`)],
+      };
       extra = { ran: ran === html.version };
       validateRuntime = () => {
-        if (JSON.stringify(runtimeWarnings.get(key)?.messages ?? []) !== JSON.stringify(runtime) || ranVersions.get(key) !== ran)
+        if (
+          JSON.stringify(runtimeWarnings.get(key)?.messages ?? []) !== JSON.stringify(runtime) ||
+          ranVersions.get(key) !== ran
+        )
           throw new Error('HTML runtime state changed during upload');
       };
     } else if (type === 'slides' || type === 'storyboard') {
       payload = readArtifactSource(stagedDir, { id, type });
       extra = {};
     } else {
-      const canvas = readCanvas(stagedDir, id, path.join(stateDir, 'artboard', id, 'manual-layout.json'));
-      const eligible = new Set(Object.values(canvas.canvas?.groups ?? {})
-        .filter((group) => group.verify).flatMap((group) => group.boards));
+      const canvas = readCanvas(
+        stagedDir,
+        id,
+        path.join(stateDir, 'artboard', id, 'manual-layout.json'),
+      );
+      const eligible = new Set(
+        Object.values(canvas.canvas?.groups ?? {})
+          .filter((group) => group.verify)
+          .flatMap((group) => group.boards),
+      );
       const pending = new Set(canvas.pending);
       const recordings: Record<string, { status: 'processing' }> = {};
       for (const [boardId, board] of Object.entries(canvas.canvas?.boards ?? {})) {
-        if (board.type !== 'video' || board.trim === false || !eligible.has(boardId) ||
-            !canvas.versions[board.file]) continue;
+        if (
+          board.type !== 'video' ||
+          board.trim === false ||
+          !eligible.has(boardId) ||
+          !canvas.versions[board.file]
+        )
+          continue;
         recordings[boardId] = { status: 'processing' };
         pending.add(boardId);
       }
@@ -415,24 +488,37 @@ export function createServerContext(options: ServerOptions) {
       }
       output.push({ file, data: `${JSON.stringify(value, null, 2)}\n`, previous });
     };
-    if (type === 'artboard') add('layout.json', artifactLayoutState((payload as CanvasPayload).layout, checkedAt));
+    if (type === 'artboard')
+      add('layout.json', artifactLayoutState((payload as CanvasPayload).layout, checkedAt));
     add('warnings.json', artifactStateWarnings(payload, extra, checkedAt));
-    const state = createPreparedStateFiles(stateDir, [{ file: output[0]!.file, data: output[0]!.data }]);
+    const state = createPreparedStateFiles(stateDir, [
+      { file: output[0]!.file, data: output[0]!.data },
+    ]);
     for (const item of output.slice(1)) state.addStateFile(item.file, item.data);
     return {
-      stateDeltaBytes: output.reduce((sum, item) => sum + Buffer.byteLength(item.data) -
-        (item.previous === null ? 0 : Buffer.byteLength(item.previous)), 0),
+      stateDeltaBytes: output.reduce(
+        (sum, item) =>
+          sum +
+          Buffer.byteLength(item.data) -
+          (item.previous === null ? 0 : Buffer.byteLength(item.previous)),
+        0,
+      ),
       validate: () => {
         validateRuntime();
         for (const item of output) {
           try {
-            if (fs.readFileSync(item.file, 'utf8') !== item.previous) throw new Error('Artifact state changed during upload');
+            if (fs.readFileSync(item.file, 'utf8') !== item.previous)
+              throw new Error('Artifact state changed during upload');
           } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || item.previous !== null) throw error;
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || item.previous !== null)
+              throw error;
           }
         }
       },
-      stage: state.stage, abort: state.abort, commit: state.commit, finalize: state.finalize,
+      stage: state.stage,
+      abort: state.abort,
+      commit: state.commit,
+      finalize: state.finalize,
     };
   };
   const refreshState = (ref: ArtifactRef, dir: string) => {

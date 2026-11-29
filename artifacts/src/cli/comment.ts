@@ -29,6 +29,8 @@ export const COMMENT_ACTIONS = [
   'submit',
   'pass',
   'reject',
+  'answer',
+  'note',
 ] as const;
 export type CommentAction = (typeof COMMENT_ACTIONS)[number];
 
@@ -36,8 +38,10 @@ export interface CommentOptions {
   action: string | undefined;
   all?: boolean;
   artifact?: string;
+  ask?: string;
   block?: string;
   board?: string;
+  choice?: string;
   choiceState?: string;
   clear?: boolean;
   clip?: string;
@@ -320,7 +324,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
   const action = COMMENT_ACTIONS.find((name) => name === options.action);
   if (!action)
     throw new CliError(
-      'comment needs an action: list, read, ack, add, reply, resolve, choose, submit, pass or reject',
+      'comment needs an action: list, read, ack, add, reply, resolve, choose, submit, pass, reject, answer or note',
     );
   const artifact = options.artifact;
   if (!artifact || !ARTIFACT.test(artifact))
@@ -355,6 +359,13 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       throw new CliError(json.error || `HTTP ${status}`, json.code ? { code: json.code } : {});
     return json;
   };
+
+  if (type === 'document' && (action === 'answer' || action === 'note' || action === 'submit'))
+    return documentAsks(options, action, artifact, call, emit);
+  if (action === 'answer' || action === 'note')
+    throw new CliError(`comment ${action} answers a document's asks; use --artifact document/<id>`);
+  if (type === 'document' && action === 'list' && options.section === 'asks')
+    return listAsks(options, artifact, call, emit);
 
   // The saved JSON list of an older CLI is confirmed exactly as it was before.
   if (action === 'read' && options.snapshot && fs.existsSync(options.snapshot)) {
@@ -500,11 +511,18 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       options.sections === 'all' ||
       options.section === 'threads' ||
       (options.sections ?? '').split(',').includes('threads');
-    if (options.detail && (wantsThreads || snapshotId))
+    // A document's asks ride along with its threads; an older or remote server without them is skipped.
+    const askList = async () =>
+      type === 'document' ? await call({ op: 'ask-list' }).catch(() => null) : null;
+    if (options.detail && (wantsThreads || snapshotId)) {
+      const listed = options.sections ? await askList() : null;
+      const waiting = listed ? toApply(listed.items as AskItem[]) : [];
       return deliver(options.sections ? filtered : page, captured.baseline, {
         ...(captured.groups ? { groups: captured.groups } : {}),
         ...(captured.rounds ? { rounds: captured.rounds } : {}),
+        ...(waiting.length ? { asks: waiting } : {}),
       });
+    }
     if (options.section === 'threads' || (options.section === undefined && options.sections)) {
       const current = await instance();
       const snapshot = snapshotId ?? saveSnapshot(projectDir, artifact, session, current, captured);
@@ -573,6 +591,8 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       return 0;
     }
     const unread = filtered.filter((thread) => thread.unread !== false);
+    const listedAsks = await askList();
+    const askCounts = listedAsks?.summary as AskCounts | undefined;
     emit({
       type: 'comment-summary',
       artifact,
@@ -585,6 +605,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
         ...(filtering ? { matched: filtered.length } : {}),
         ...(captured.groups ? { groups: captured.groups.length } : {}),
         ...(captured.rounds ? { rounds: captured.rounds.length } : {}),
+        ...(askCounts ? { asks: askCounts } : {}),
       },
       next: [
         {
@@ -599,6 +620,22 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
             ...filterArgs,
           ),
         },
+        ...(askCounts && (askCounts.submitted || askCounts.draft)
+          ? [
+              {
+                label: 'Asks',
+                command: commandLine(
+                  artifact,
+                  projectDir,
+                  session,
+                  'list',
+                  '--section',
+                  'asks',
+                  '--detail',
+                ),
+              },
+            ]
+          : []),
         {
           label: 'Review all',
           command: commandLine(
@@ -709,6 +746,136 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
       ...(json.messageId ? { messageId: json.messageId } : {}),
     });
   return 0;
+}
+
+interface AskCounts {
+  draft: number;
+  settled: number;
+  submitted: number;
+  withdrawable: boolean;
+}
+
+interface AskItem {
+  answer?: string;
+  answeredBy?: { kind: string; name?: string };
+  changed?: { prompt: string };
+  definition: { id: string; options?: { id: string; label: string }[]; prompt: string };
+  id: string;
+  note?: { text: string };
+  removed?: true;
+  state: 'unanswered' | 'draft' | 'submitted' | 'settled';
+}
+
+type Call = (body: Record<string, unknown>) => Promise<Record<string, any>>;
+
+const toApply = (items: AskItem[]) => items.filter((item) => item.state === 'submitted');
+
+const askCode = (error: unknown) => {
+  if (error instanceof CliError && typeof error.fields.code === 'string')
+    throw new CliError(error.message, { code: `E_${error.fields.code.toUpperCase()}` });
+  throw error;
+};
+
+function settleStep(artifact: string, projectDir: string, ask: string) {
+  return {
+    label: `Settle (${ask})`,
+    reason:
+      'Apply this submitted human answer, then replace the note argument with what changed. Never invent an answer.',
+    command: `${[invocation(), ...['comment', 'note', '--artifact', artifact, '--project-dir', projectDir, '--ask', ask, '--text'].map(quoted)].join(' ')} '<what changed>'`,
+  };
+}
+
+async function listAsks(options: CommentOptions, artifact: string, call: Call, emit: Emit) {
+  const listed = await call({ op: 'ask-list' }).catch(askCode);
+  const items = listed.items as AskItem[];
+  const waiting = toApply(items);
+  emit({
+    type: 'comment-section',
+    artifact,
+    section: 'asks',
+    items: options.detail
+      ? waiting
+      : waiting.map(({ definition, ...item }) => ({ ...item, prompt: definition.prompt })),
+    summary: { asks: listed.summary },
+    next: waiting.map((item) => settleStep(artifact, options.projectDir, item.id)),
+  });
+  return 0;
+}
+
+async function documentAsks(
+  options: CommentOptions,
+  action: 'answer' | 'note' | 'submit',
+  artifact: string,
+  call: Call,
+  emit: Emit,
+) {
+  const session = (() => {
+    try {
+      return options.session ?? clientCommentSession(process.env) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+  const agent = detectAgent(process.env);
+  const base = { ...(agent ? { agent } : {}), ...(session ? { session } : {}) };
+  if (action === 'submit') {
+    if (options.round)
+      throw new CliError(
+        'comment submit --round is for artboards; a document submits all its answers',
+      );
+    const json = await call({
+      op: options.withdraw ? 'ask-withdraw' : 'ask-submit',
+      ...base,
+    }).catch(askCode);
+    emit({
+      ...json,
+      next: options.withdraw
+        ? []
+        : ((json.asks as string[]) ?? []).map((ask) =>
+            settleStep(artifact, options.projectDir, ask),
+          ),
+    });
+    return 0;
+  }
+  if (!options.ask) throw new CliError(`comment ${action} needs --ask <askId>`);
+  if (action === 'note') {
+    if (!options.text?.trim()) throw new CliError('comment note needs --text <what changed>');
+    emit(
+      await call({ op: 'ask-note', id: options.ask, text: options.text, ...base }).catch(askCode),
+    );
+    return 0;
+  }
+  const given = [options.choice !== undefined, options.text !== undefined, !!options.clear].filter(
+    Boolean,
+  ).length;
+  if (given !== 1)
+    throw new CliError('comment answer needs exactly one of --choice, --text or --clear');
+  const kind = options.clear ? 'clear' : options.choice !== undefined ? 'choice' : 'text';
+  emit(
+    await call({
+      op: 'ask-answer',
+      id: options.ask,
+      kind,
+      ...(kind === 'clear' ? {} : { answer: options.choice ?? options.text }),
+      ...base,
+    }).catch(askCode),
+  );
+  return 0;
+}
+
+function askAnswerText(item: AskItem) {
+  const option = item.definition.options?.find((entry) => entry.id === item.answer);
+  return option ? `→ ${item.answer}（${option.label}）` : `"${item.answer}"`;
+}
+
+function askText(item: AskItem) {
+  const by = item.answeredBy?.kind === 'agent' ? ` · by ${item.answeredBy.name}` : '';
+  const changed = item.changed
+    ? ' · question changed since'
+    : item.removed
+      ? ' · question removed'
+      : '';
+  return `  ${item.id} · ${item.state} · ${askAnswerText(item)}${by}${changed}`;
 }
 
 interface ListedMessage {
@@ -858,8 +1025,43 @@ export function commentText(value: Record<string, unknown>): string | null {
     const head = threads.unread
       ? `${plural(threads.unread, 'unread thread')}, ${threads.waitingOnAgent} waiting on you`
       : 'nothing unread';
-    return [`Comments on ${value.artifact}: ${head}`, ...nextLines(value)].join('\n');
+    const asks = (value.summary as { asks?: AskCounts }).asks;
+    const askLine =
+      asks && (asks.submitted || asks.draft || asks.settled)
+        ? [`Asks: ${asks.submitted} to apply, ${asks.draft} draft, ${asks.settled} settled`]
+        : [];
+    return [`Comments on ${value.artifact}: ${head}`, ...askLine, ...nextLines(value)].join('\n');
   }
+  if (value.type === 'comment-section' && value.section === 'asks') {
+    const items = (value.items as AskItem[]) ?? [];
+    const counts = (value.summary as { asks: AskCounts }).asks;
+    const settled = counts.settled ? ` (${counts.settled} settled)` : '';
+    const head = counts.submitted
+      ? `${counts.submitted} to apply${settled}`
+      : `nothing to apply${settled}`;
+    return [
+      `Comment list: ${value.artifact} · ${head}`,
+      `Asks · ${head}`,
+      ...items.map((item) =>
+        askText({ ...item, definition: item.definition ?? { id: item.id, prompt: '' } }),
+      ),
+      ...nextLines(value),
+    ].join('\n');
+  }
+  if (value.type === 'ask-answered') {
+    const item = value.item as AskItem;
+    return item.state === 'unanswered'
+      ? `Cleared the answer to ${item.id}`
+      : `Recorded the answer to ${item.id} as a draft ${askAnswerText(item)}`;
+  }
+  if (value.type === 'asks-submitted')
+    return [
+      `Submitted ${plural((value.asks as string[]).length, 'answer')} on ${value.artifact}: ${(value.asks as string[]).join(', ')}`,
+      ...nextLines(value),
+    ].join('\n');
+  if (value.type === 'asks-withdrawn')
+    return `Withdrew the submission on ${value.artifact}; ${(value.asks as string[]).join(', ')} are drafts again`;
+  if (value.type === 'ask-settled') return `Settled ${(value.item as AskItem).id}`;
   if (value.type === 'comment-section') {
     const items = (value.items as ReturnType<typeof threadPreview>[]) ?? [];
     if (value.section !== 'threads')
@@ -947,6 +1149,10 @@ export const commentCommand: CommandSpec = {
     'resolve --artifact <document|artboard|slides|storyboard|whiteboard>/<id> --thread <threadId>',
     'choose  --artifact artboard/<id> --group <groupId> (--board <boardId> | --clear)',
     'submit  --artifact artboard/<id> --round <roundId> [--withdraw]',
+    'list    --artifact document/<id> --section asks [--detail]',
+    'answer  --artifact document/<id> --ask <askId> (--choice <optionId> | --text <answer> | --clear)',
+    'submit  --artifact document/<id> [--withdraw]',
+    'note    --artifact document/<id> --ask <askId> --text <what changed>',
     'pass    --artifact artboard/<id> (--group <groupId> | --all) [--text <note>]',
     'reject  --artifact artboard/<id> --group <groupId> --text <reason>',
   ],
@@ -1045,6 +1251,8 @@ export const commentCommand: CommandSpec = {
     'group': { type: 'string', value: '<groupId>', help: 'choose: the choice group' },
     'clear': { type: 'boolean', help: 'choose: clear the choice instead of naming a board' },
     'round': { type: 'string', value: '<roundId>', help: 'submit: the round' },
+    'ask': { type: 'string', value: '<askId>', help: 'answer, note: the document ask' },
+    'choice': { type: 'string', value: '<optionId>', help: 'answer: the option the human chose' },
     'withdraw': { type: 'boolean', help: 'submit: withdraw the submission' },
   },
   positionals: 1,
@@ -1095,6 +1303,8 @@ export const commentCommand: CommandSpec = {
         board: values.board as string | undefined,
         group: values.group as string | undefined,
         clear: values.clear as boolean | undefined,
+        ask: values.ask as string | undefined,
+        choice: values.choice as string | undefined,
         round: values.round as string | undefined,
         withdraw: values.withdraw as boolean | undefined,
         x: values.x as string | undefined,
