@@ -77,7 +77,7 @@ export interface CommentOptions {
   y?: string;
 }
 
-const ARTIFACT = /^(?:document|artboard|slides|storyboard|whiteboard)\/[a-z0-9][a-z0-9-]*$/;
+const ARTIFACT = /^(?:document|artboard|slides|storyboard|whiteboard|preview)\/[a-z0-9][a-z0-9-]*$/;
 const WRITTEN = {
   add: 'comment-added',
   reply: 'comment-replied',
@@ -332,10 +332,11 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
   const artifact = options.artifact;
   if (!artifact || !ARTIFACT.test(artifact))
     throw new CliError(
-      '--artifact must be document/<id>, artboard/<id>, slides/<id>, storyboard/<id> or whiteboard/<id>',
+      '--artifact must be document/<id>, artboard/<id>, slides/<id>, storyboard/<id>, whiteboard/<id> or preview/<id>',
     );
   const [type, id] = artifact.split('/') as [string, string];
-  const supportsReceipts = type === 'document' || type === 'artboard' || type === 'whiteboard';
+  const supportsReceipts =
+    type === 'document' || type === 'artboard' || type === 'whiteboard' || type === 'preview';
   if (
     !supportsReceipts &&
     (action === 'read' ||
