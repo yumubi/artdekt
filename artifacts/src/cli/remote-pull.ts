@@ -187,10 +187,18 @@ async function pullOne(
       const files = localFiles(dir, target.local);
       const localHash = filesHash(files);
       const exists = Object.keys(files).length > 0;
-      const synced = bindingFor(dir).binding.revisions[target.local];
+      const current = bindingFor(dir).binding;
+      const synced = current.revisions[target.local];
+      // Bound to a different artifact on the Hub (another project, or another id): that is
+      // something else in this directory, not an older copy of this one.
+      const bound = remoteTarget(current, target.local);
+      const elsewhere =
+        synced !== undefined &&
+        (bound.projectId !== target.projectId || bound.artifact !== target.remote);
       const edited = exists && (!synced || synced.local !== localHash);
       let status: PullStatus;
       if (!exists) status = 'created';
+      else if (elsewhere) status = 'name_clash';
       else if (!synced) status = localHash === filesHash(remote.files) ? 'bound' : 'name_clash';
       else if (synced.remote === remote.revision) status = edited ? 'local_ahead' : 'up_to_date';
       else status = edited ? 'conflict' : 'updated';
@@ -293,9 +301,13 @@ export function pullText(value: Record<string, unknown>) {
   const from = (value.projectName as string | undefined) ?? (value.project as string);
   const head = `Pull${value.dryRun ? ' (dry run, nothing written)' : ''}: ${results.length} artifact${results.length === 1 ? '' : 's'} from ${from}${counts.length ? ` · ${counts.join(' · ')}` : ''}`;
   const lines = results.map((entry) => {
+    const project =
+      entry.projectId && entry.projectId === value.project && value.projectName
+        ? (value.projectName as string)
+        : entry.projectId;
     const origin =
       entry.source || entry.projectId
-        ? ` (from ${entry.projectId ? `${entry.projectId} ` : ''}${entry.source ?? entry.artifact})`
+        ? ` (from ${project ? `${project} ` : ''}${entry.source ?? entry.artifact})`
         : '';
     const note =
       entry.status === 'failed'

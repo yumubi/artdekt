@@ -442,3 +442,29 @@ test('the command line takes one Hub link after pull', async () => {
   expect(parsed.positionals).toEqual(['http://hub.local/document/x']);
   expect(parsed.values.as).toBe('copy');
 });
+
+test("an artifact bound to another project's artifact is a name clash, not an update", async () => {
+  const hub = await fakeHub([
+    { id: 'p1', name: 'Personal' },
+    { id: 'p2', name: 'Team' },
+  ]);
+  linkTo(hub, 'p1');
+  hub.set('p1', 'document/plan', doc('personal plan'));
+  hub.set('p2', 'document/plan', doc('team plan'));
+  expect((await run('pull')).code).toBe(0);
+  const bound = revisions()['document/plan'];
+  const { code, out } = await run('pull', { project: 'Team' });
+  expect(code).toBe(2);
+  expect(statuses(out)).toEqual({ 'document/plan': 'name_clash' });
+  expect(remoteText(out[0]!)).toContain('  name_clash  document/plan (from Team document/plan) · ');
+  expect(local('document/plan')).toEqual(doc('personal plan'));
+  expect(revisions()['document/plan']).toEqual(bound);
+  // Under another id it lands next to it.
+  expect(
+    statuses(
+      (await run('pull', { project: 'Team', artifact: 'document/plan', as: 'team-plan' })).out,
+    ),
+  ).toEqual({
+    'document/team-plan': 'created',
+  });
+});
