@@ -5,7 +5,7 @@ import { readText } from './process';
 import { bindingFor, readConfig, request } from './remote-core';
 
 const AGENT_ROUTE = new RegExp(
-  `^/api/agent/(document|artboard|slides|storyboard|whiteboard)/(${ARTIFACT_LOCATOR_SOURCE})/(comments|check|changes|review)$`,
+  `^/api/agent/(document|artboard|slides|storyboard|whiteboard)/(${ARTIFACT_LOCATOR_SOURCE})/(comments|check|changes|review|scene)$`,
 );
 
 export const notRunning = (project: string) =>

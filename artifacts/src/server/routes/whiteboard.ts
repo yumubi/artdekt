@@ -14,6 +14,7 @@ import {
   type WhiteboardScene,
   type WhiteboardSnapshot,
 } from '../../shared/whiteboard';
+import { sceneLines, sceneVersion, summarizeWhiteboard } from '../../shared/whiteboard-summary';
 import { resolveArtifactAddress } from '../artifact-address';
 import type { ServerContext } from '../context';
 import { send, sendJson } from '../http';
@@ -35,7 +36,7 @@ import {
   whiteboardTitle,
   writeWhiteboardScene,
 } from '../whiteboard';
-import { recordWhiteboardAuthors } from '../whiteboard-authors';
+import { readWhiteboardAuthors, recordWhiteboardAuthors } from '../whiteboard-authors';
 import { readCommentBody } from './comments';
 import type { HttpRoute } from './table';
 
@@ -339,6 +340,115 @@ export const whiteboardAgentCommentRoute: HttpRoute<ServerContext> = {
       const { threadId, messageId } = store.applyAgent(op, agent, admit);
       ctx.broadcast({ type: 'change', artifact: `whiteboard/${id}`, files: ['comments.json'] });
       sendJson(res, 200, { threadId, ...(messageId ? { messageId } : {}) });
+    } catch (error) {
+      fail(res, error);
+    }
+  },
+};
+
+const AGENT_SCENE = new RegExp(`^/api/agent/whiteboard/(${ARTIFACT_LOCATOR_SOURCE})/scene$`);
+
+/** The terminal reads a whiteboard's structure: its pages, or one page or frame, with authors. */
+export const whiteboardAgentSceneRoute: HttpRoute<ServerContext> = {
+  path: AGENT_SCENE,
+  methods: ['POST'],
+  auth: 'agent',
+  async handle(req, res, ctx, { key, match }) {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const body = await readWriteBody(req);
+      if (!ctx.isAuthorized(req, key) || !ctx.agentOk(req, key))
+        throw new WhiteboardError(403, 'Forbidden');
+      const { id, dir } = resolveWhiteboard(ctx, match[1]!);
+      const fields = isObject(body) ? body : {};
+      const artifact = `whiteboard/${id}`;
+      const pages = readWhiteboardPages(dir);
+      const read = (page: string) => readWhiteboardScene(dir, page).scene;
+      const titleOf = (page: string, scene: ReturnType<typeof read>) =>
+        page === WHITEBOARD_DEFAULT_PAGE
+          ? whiteboardTitle(scene, dir)
+          : (pages.find((entry) => entry.id === page)?.title ?? page);
+      const onePage = (page: string, frame?: string) => {
+        const scene = read(page);
+        const summary = summarizeWhiteboard(
+          scene.elements as never,
+          readWhiteboardAuthors(ctx.stateDir, id, page),
+          frame,
+        );
+        return {
+          artifact,
+          page,
+          title: titleOf(page, scene),
+          sceneVersion: sceneVersion(scene.elements as never),
+          render: 'none',
+          lines: sceneLines(summary),
+          summary,
+        };
+      };
+      if (typeof fields.frame === 'string') {
+        const frames = pages.flatMap((page) => {
+          try {
+            return read(page.id)
+              .elements.filter((element) => element.type === 'frame' && !element.isDeleted)
+              .map((element) => ({ page: page.id, id: String(element.id) }));
+          } catch {
+            return [];
+          }
+        });
+        const found = frames.find((entry) => entry.id === fields.frame);
+        if (!found)
+          throw new WhiteboardError(
+            404,
+            `no frame ${fields.frame} on ${artifact}; frames: ${frames.map((entry) => entry.id).join(', ') || 'none'}`,
+          );
+        sendJson(res, 200, onePage(found.page, found.id));
+        return;
+      }
+      const page =
+        typeof fields.page === 'string'
+          ? fields.page
+          : pages.length === 1
+            ? WHITEBOARD_DEFAULT_PAGE
+            : null;
+      if (page !== null) {
+        if (!pages.some((entry) => entry.id === page))
+          throw new WhiteboardError(
+            404,
+            `page ${page} is not on ${artifact}; pages: ${pages.map((entry) => entry.id).join(', ')}`,
+          );
+        sendJson(res, 200, onePage(page));
+        return;
+      }
+      const listed = pages.map((entry) => {
+        try {
+          const scene = read(entry.id);
+          const live = scene.elements.filter((element) => !element.isDeleted);
+          return {
+            id: entry.id,
+            title: titleOf(entry.id, scene),
+            elements: live.length,
+            frames: live
+              .filter((element) => element.type === 'frame')
+              .map((element) => String(element.id)),
+            sceneVersion: sceneVersion(scene.elements as never),
+          };
+        } catch {
+          return {
+            id: entry.id,
+            title: entry.title,
+            elements: 0,
+            frames: [],
+            sceneVersion: 0,
+            unreadable: true,
+          };
+        }
+      });
+      sendJson(res, 200, {
+        artifact,
+        sceneVersion: listed.reduce((total, entry) => total + entry.sceneVersion, 0),
+        render: 'none',
+        pages: listed,
+      });
     } catch (error) {
       fail(res, error);
     }

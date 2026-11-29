@@ -13,6 +13,7 @@ import { previewCommand } from './preview';
 import { questionAnswerCommand } from './question-answer';
 import { remoteCommands } from './remote-commands';
 import { reviewCommand } from './review';
+import { sceneCommand } from './scene';
 import { serviceCommand } from './service';
 import { skillsCommand } from './skills';
 import { startCommand } from './start';
@@ -35,6 +36,7 @@ export const COMMANDS: CommandSpec[] = [
   commentCommand,
   iconsCommand,
   modulesCommand,
+  sceneCommand,
   previewCommand,
   doctorCommand,
   feedbackHostCommand,

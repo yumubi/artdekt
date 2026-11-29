@@ -32,6 +32,7 @@ import { verificationRunsRoute } from './verification-runs';
 import { devPreviewShellRoute, libraryRoute, shellRoute, viewerFileRoute } from './viewer';
 import {
   whiteboardAgentCommentRoute,
+  whiteboardAgentSceneRoute,
   whiteboardCommentRoute,
   whiteboardPagesRoute,
   whiteboardSceneRoute,
@@ -72,6 +73,7 @@ export const HTTP_ROUTES: HttpRoute<ServerContext>[] = [
   whiteboardPagesRoute,
   whiteboardCommentRoute,
   whiteboardAgentCommentRoute,
+  whiteboardAgentSceneRoute,
   previewStateRoute,
   previewHumanRoute,
   previewAgentRoute,
