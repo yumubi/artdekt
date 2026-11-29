@@ -47,16 +47,17 @@ Do not install `ryugi-artifacts` or an unverified `artdekt` npm package.
 
 ## Pick the type
 
-| What is being decided                                                            | Type                       | Read before writing                                                      |
-| -------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------ |
-| A diagram or sketch the human and Agent can both edit and discuss by element     | `whiteboard`               | `whiteboard.md`                                                          |
-| Architecture, engineering design, a review, proposal or flow walkthrough         | `document`                 | `document.md`                                                            |
-| A live talk, briefing, or walkthrough presented from an ordered deck             | `slides`                   | `slides.md`                                                              |
-| A product demo video with layered clips, sound, and a playable export            | `storyboard`               | `storyboard.md`                                                          |
-| One surface or one dimension — a component, type scale, background, motion       | `html`                     | `html.md`, `ui.md` for components                                        |
-| A business space — several screens, dimensions, states or questions at once      | `artboard`                 | `artboard.md`; `artboard-prototype.md` for playable boards or parameters |
-| Whether a built change matches what was approved, when they ask you to verify it | `artboard`, a verify group | `artboard.md`                                                            |
-| Nothing to see                                                                   | text                       |                                                                          |
+| What is being decided                                                            | Type                        | Read before writing                                                      |
+| -------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------ |
+| A diagram or sketch the human and Agent can both edit and discuss by element     | `whiteboard`                | `whiteboard.md`                                                          |
+| Architecture, engineering design, a review, proposal or flow walkthrough         | `document`                  | `document.md`                                                            |
+| A live talk, briefing, or walkthrough presented from an ordered deck             | `slides`                    | `slides.md`                                                              |
+| A product demo video with layered clips, sound, and a playable export            | `storyboard`                | `storyboard.md`                                                          |
+| One surface or one dimension — a component, type scale, background, motion       | `html`                      | `html.md`, `ui.md` for components                                        |
+| A business space — several screens, dimensions, states or questions at once      | `artboard`                  | `artboard.md`; `artboard-prototype.md` for playable boards or parameters |
+| Whether a built change matches what was approved, when they ask you to verify it | `artboard`, a verify group  | `artboard.md`                                                            |
+| A dev server running on this machine, to click through and comment on            | `preview` (not an artifact) | `preview.md`                                                             |
+| Nothing to see                                                                   | text                        |                                                                          |
 
 A control does not make it an artboard: one surface, however tunable, is
 `html`. The artboard is for several dimensions at once; one group is one

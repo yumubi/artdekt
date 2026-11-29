@@ -137,3 +137,18 @@ node skills/artifacts/app/artdekt.cjs review --project-dir /绝对路径/项目 
 `review` 适用于文档和画板。它返回已保存的评论及其位置，还可查看画板的选择和验收状态。两条命令均保留作品和评论的未读状态，可通过本地服务或已绑定的自托管项目运行。
 
 验收报告保存规范文件及检查输出的摘要。`approval --require` 核对当前文档与附件的修订。作品引用打开链接目标，目标作品的最新验收通过 `review --artifact artboard/<id>` 检查。部署前可分别核对设计批准与画板验收。
+
+## 开发服务器预览
+
+给本机正在跑的开发服务器开一个可评论的预览：人在页面上点元素留评论，Agent 在终端读、回复、处理。预览只在本机打开，存放在 `.artdekt/preview/<id>/`，不算作品，不进作品库。
+
+```bash
+artdekt preview open --url http://localhost:5173
+artdekt preview list
+artdekt preview comments
+artdekt preview reply --thread 5OuAj33hvk --text "已改成主色按钮"
+artdekt preview resolve --thread 5OuAj33hvk
+artdekt preview ack --receipt 27b3fab9-900c-438d-8a1f-a1fd4f0f757d
+```
+
+`--id` 区分多个预览（默认 `dev`）。`preview comments` 交付未读评论并给出回执，用完后 `preview ack`。同一批评论也可以用 `comment list/read/ack/reply/resolve --artifact preview/<id>` 读写。开发服务器停掉时，页面显示「等待本机服务启动」，每 2 秒自动重连，也可以当场改绑地址。
