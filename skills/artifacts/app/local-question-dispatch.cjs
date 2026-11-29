@@ -42,6 +42,46 @@ function formatMessage(delivery, project, recipient) {
     : heading + location + `Read the full submitted answer: ${command}`;
 }
 
+function asksCommand(project, artifact) {
+  const quote =
+    process.platform === 'win32'
+      ? (value) => "'" + value.replaceAll("'", "''") + "'"
+      : (value) => "'" + value.replaceAll("'", "'\\''") + "'";
+  return `node ${quote(path.join(__dirname, 'artdekt.cjs'))} comment list --json --project-dir ${quote(project)} --artifact ${artifact} --section asks --detail`;
+}
+
+// One message for a whole page of answers: each answer inline while it fits, the read command always.
+function formatPage(delivery, project) {
+  const { artifact, revision, answers } = delivery;
+  const heading = `The human submitted ${answers.length} answer${answers.length === 1 ? '' : 's'} to the asks in ${artifact}.\n`;
+  const location = `Document revision: ${revision}\n`;
+  const settle =
+    'Apply each answer within the current task and permissions, then settle it with comment note --ask <id> --text <what changed>. Never invent an answer.\n';
+  const lines = answers.map(({ id, prompt, answer, label }) =>
+    label
+      ? `- ${JSON.stringify(id)} ${JSON.stringify(prompt)}: ${JSON.stringify(label)} (ID ${JSON.stringify(answer)})`
+      : `- ${JSON.stringify(id)} ${JSON.stringify(prompt)}: ${JSON.stringify(answer)}`,
+  );
+  const read = `Read and settle them: ${asksCommand(project, artifact)}`;
+  const full = heading + location + settle + lines.join('\n') + '\n' + read;
+  return Buffer.byteLength(full, 'utf8') <= MESSAGE_BYTES
+    ? full
+    : heading + location + settle + read;
+}
+
+const validPage = (delivery) =>
+  delivery.kind === 'asks' &&
+  Array.isArray(delivery.answers) &&
+  delivery.answers.length > 0 &&
+  delivery.answers.every(
+    (answer) =>
+      answer &&
+      typeof answer.id === 'string' &&
+      typeof answer.prompt === 'string' &&
+      typeof answer.answer === 'string' &&
+      (answer.label === undefined || typeof answer.label === 'string'),
+  );
+
 function createLocalQuestionDispatch(host, session) {
   if (!SESSION.test(session)) throw new Error('Artdekt feedback needs a valid session ID');
   const token = randomBytes(32).toString('hex');
@@ -150,14 +190,20 @@ function createLocalQuestionDispatch(host, session) {
           delivery.artifact !== artifact ||
           !/^[a-f0-9-]{36}$/.test(delivery.id) ||
           !/^sha256:[a-f0-9]{64}$/.test(delivery.revision) ||
-          typeof delivery.definition?.id !== 'string' ||
-          typeof delivery.definition.prompt !== 'string' ||
-          typeof delivery.answer !== 'string'
+          !(
+            validPage(delivery) ||
+            (typeof delivery.definition?.id === 'string' &&
+              typeof delivery.definition.prompt === 'string' &&
+              typeof delivery.answer === 'string')
+          )
         )
           continue;
         return {
           artifact,
-          message: formatMessage(delivery, project, recipient),
+          message:
+            delivery.kind === 'asks'
+              ? formatPage(delivery, project)
+              : formatMessage(delivery, project, recipient),
           acknowledge: () => acknowledge(url, delivery.id),
         };
       } catch {

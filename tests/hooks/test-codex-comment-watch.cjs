@@ -504,7 +504,11 @@ test('queued submissions include only their own round summary, with a command fo
   f.write('artboard/settings', { version: 1, threads: [] });
   rounds('open');
   f.start();
-  const alive = path.join(f.project, '.artdekt/artifacts/.state/codex-comment-watch', `${id}.alive`);
+  const alive = path.join(
+    f.project,
+    '.artdekt/artifacts/.state/codex-comment-watch',
+    `${id}.alive`,
+  );
   await until(() => fs.existsSync(alive), 'codex watcher never wrote a heartbeat');
   rounds('submitted');
   await until(() => f.read().length === 2, 'both submitted rounds must reach codex queue');
@@ -525,7 +529,11 @@ test('the heartbeat keeps beating while a queue call is in flight', async (t) =>
   const f = fixture(t);
   fs.writeFileSync(`${f.fail}.slow`, '');
   f.start();
-  const alive = path.join(f.project, '.artdekt/artifacts/.state/codex-comment-watch', `${id}.alive`);
+  const alive = path.join(
+    f.project,
+    '.artdekt/artifacts/.state/codex-comment-watch',
+    `${id}.alive`,
+  );
   await until(() => fs.existsSync(alive), 'codex watcher never wrote a heartbeat');
   f.write('document/plan', f.comments());
   await until(() => f.read().length > 0, 'comment never reached codex queue');
@@ -651,4 +659,63 @@ test('local document answers wake the chosen Codex session and retry only a fail
   assert.match(message, /question "direction" in document\/plan/);
   assert.match(message, /Keep the summary concise/);
   assert.match(message, /Document revision: sha256:/);
+});
+
+test('a submitted page of answers wakes Codex with every answer and the command to settle them', async (t) => {
+  const f = fixture(t);
+  const artifactRoot = path.join(f.project, '.artdekt/artifacts');
+  const state = path.join(artifactRoot, '.state');
+  fs.mkdirSync(state, { recursive: true });
+  const projectId = 'b'.repeat(32);
+  const target = createHash('sha256')
+    .update(JSON.stringify(['codex', id]))
+    .digest('base64url');
+  const targetPath = `/api/local/projects/${projectId}/document/plan/questions/${target}`;
+  const deliveryId = randomUUID();
+  const delivery = {
+    kind: 'asks',
+    id: deliveryId,
+    artifact: 'document/plan',
+    revision: 'sha256:' + 'b'.repeat(64),
+    answers: [
+      { id: 'cadence', prompt: 'How often?', answer: 'monthly', label: 'Monthly' },
+      { id: 'notes', prompt: 'Anything else?', answer: 'Staging first' },
+    ],
+  };
+  let acknowledged = false;
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === targetPath + '/' + deliveryId) {
+      acknowledged = true;
+      res.end('{}');
+      return;
+    }
+    res.end(
+      JSON.stringify({ delivery: req.url === targetPath && !acknowledged ? delivery : null }),
+    );
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  fs.writeFileSync(
+    path.join(state, 'server-info'),
+    JSON.stringify({
+      root: artifactRoot,
+      localQuestionProject: projectId,
+      localUrl: `http://127.0.0.1:${server.address().port}/`,
+    }),
+  );
+  f.open('document/plan', id);
+  f.start({}, false);
+  await until(() => acknowledged, 'expected the page to be acknowledged');
+  const queue = f.read();
+  assert.equal(queue.length, 1);
+  const message = queue[0][queue[0].indexOf('--message') + 1];
+  assert.match(message, /submitted 2 answers to the asks in document\/plan/);
+  assert.match(message, /"cadence".*"Monthly"/);
+  assert.match(message, /"notes".*"Staging first"/);
+  assert.match(message, /comment list .*--section asks --detail/);
+  assert.match(message, /comment note/);
 });

@@ -248,6 +248,8 @@ function watch(ctx, input) {
     const sources = subscriptionSources(ctx.project, 'codex', ctx.session);
     if (!running) {
       for (const { project, event } of poll(sources, comments.scope(sources))) {
+        // Codex hears submitted asks through its local question delivery, with the answers inline.
+        if (event.type === 'artdekt-asks') continue;
         const key = JSON.stringify([project, event.artifact, event.round]);
         pending.set(key, { project, event });
       }

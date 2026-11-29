@@ -166,6 +166,20 @@ test('custom host routes the configured project, retries failure and keeps recei
     expect(rows().map(({ event }) => event.artifact)).toEqual(
       Array.from({ length: 3 }).fill('document/keep'),
     );
+    // A page submission is its own event, not folded into the comment notification.
+    const marker = path.join(project, '.artdekt/artifacts/.state/document/keep/review/asks.json');
+    fs.mkdirSync(path.dirname(marker), { recursive: true });
+    fs.writeFileSync(
+      marker,
+      JSON.stringify({ latest: 'page-1', at: Date.now(), count: 2, state: 'submitted' }),
+    );
+    await waitFor(() => rows().length === 4, 8000);
+    expect(rows()[3].event).toMatchObject({
+      type: 'artdekt-asks',
+      artifact: 'document/keep',
+      count: 2,
+      session: 'custom:terminal:session-1',
+    });
     child.stdin.end();
     expect((await exited)[0]).toBe(0);
   } finally {

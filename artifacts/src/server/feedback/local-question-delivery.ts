@@ -8,12 +8,42 @@ import {
   readRemoteArtifactAddress,
   RemoteTransferError,
 } from '../remote-transfer';
+import { matchesFeedbackArtifact } from './artifact';
 import { localQuestionProof } from './local-question-recipients';
-import { feedbackError, feedbackStore } from './store';
+import { type AskSubmission, type FeedbackData, feedbackError, feedbackStore } from './store';
 
 const PATH =
   /^\/api\/local\/projects\/([a-f0-9]{32})\/document\/([a-z0-9][a-z0-9-]*)\/questions\/([\w-]{43})(?:\/([a-f0-9-]{36}))?$/;
 const OFFER_MS = 20_000;
+
+/** Page submissions this local session has not received yet, oldest first, while any answer waits. */
+function waitingPages(
+  data: FeedbackData,
+  artifact: string,
+  recipient: string,
+  address?: string | null,
+): AskSubmission[] {
+  return (data.askSubmissions ?? []).filter(
+    (row) =>
+      row.state === 'submitted' &&
+      matchesFeedbackArtifact(row, artifact, address) &&
+      !row.deliveredTo?.includes(recipient) &&
+      row.answers.some((entry) => !entry.note),
+  );
+}
+
+const pageDelivery = (row: AskSubmission, artifact: string) => ({
+  kind: 'asks' as const,
+  id: row.id,
+  artifact,
+  revision: row.revision,
+  answers: row.answers
+    .filter((entry) => !entry.note)
+    .map(({ definition, answer }) => {
+      const label = definition.options?.find((option) => option.id === answer)?.label;
+      return { id: definition.id, prompt: definition.prompt, answer, ...(label ? { label } : {}) };
+    }),
+});
 
 interface Options {
   home: string;
@@ -47,14 +77,14 @@ export function createLocalQuestionDelivery(options: Options) {
       };
       proof();
       const store = feedbackStore(options.home, project.id);
+      const peek = store.load();
       if (
         !deliveryId &&
-        !store
-          .load()
-          .localQuestions?.some(
-            (row) =>
-              row.artifact === artifact && row.recipient === recipient && row.state === 'queued',
-          )
+        !peek.localQuestions?.some(
+          (row) =>
+            row.artifact === artifact && row.recipient === recipient && row.state === 'queued',
+        ) &&
+        !waitingPages(peek, artifact, recipient!).length
       ) {
         sendJson(res, 200, { delivery: null });
         return true;
@@ -71,6 +101,18 @@ export function createLocalQuestionDelivery(options: Options) {
               row.artifact === artifact &&
               row.artifactAddress === address,
           );
+          const page = (data.askSubmissions ?? []).find(
+            ({ id, artifact: source }) => id === deliveryId && source === artifact,
+          );
+          if (deliveryId && page && matchesFeedbackArtifact(page, artifact, address)) {
+            if (!page.deliveredTo?.includes(recipient!)) {
+              const admit = await prepare();
+              proof();
+              (page.deliveredTo ??= []).push(recipient!);
+              store.save(data, admit);
+            }
+            return {};
+          }
           if (deliveryId) {
             const row = rows.find(({ id }) => id === deliveryId);
             if (!row || row.offer?.proof !== credential || row.state === 'cancelled')
@@ -91,7 +133,11 @@ export function createLocalQuestionDelivery(options: Options) {
               row.state === 'queued' &&
               ((row.offer?.until ?? 0) <= now || row.offer?.proof === credential),
           );
-          if (!row) return { delivery: null };
+          if (!row) {
+            // Pages are offered again until acknowledged; every live session gets its own copy.
+            const next = waitingPages(data, artifact, recipient!, address)[0];
+            return { delivery: next ? pageDelivery(next, artifact) : null };
+          }
           const admit = await prepare();
           proof();
           if (readRemoteArtifactAddress(project.dir, artifact) !== address)

@@ -119,7 +119,9 @@ async function watch({ projectDir, values }: CommandInput, emit: Emit) {
   function collect() {
     if (stopped) return;
     for (const { event } of poll(sources, events.scope(sources))) {
-      pending.set(JSON.stringify([event.artifact, event.round]), { event, retryAt: 0 });
+      // A page submission waits apart from the same document's comment notification.
+      const slot = event.type === 'artdekt-asks' ? 'asks' : event.round;
+      pending.set(JSON.stringify([event.artifact, slot]), { event, retryAt: 0 });
     }
     if (!active) void send();
   }
@@ -137,7 +139,7 @@ async function watch({ projectDir, values }: CommandInput, emit: Emit) {
         continue;
       }
       // The adapter reads review data separately through the CLI.
-      const { type, artifact, round, withdrawn } = event;
+      const { type, artifact, round, withdrawn, count } = event;
       const controller = new AbortController();
       active = { artifact, controller };
       try {
@@ -148,6 +150,7 @@ async function watch({ projectDir, values }: CommandInput, emit: Emit) {
             artifact,
             round,
             withdrawn,
+            count,
             host,
             name,
             session: receipt,

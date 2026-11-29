@@ -28,11 +28,7 @@ import { feedbackSelection } from './comments';
 import { localQuestionRecipients } from './local-question-recipients';
 import {
   questionItems,
-  replayLocalQuestion,
-  replayQuestionSubmission,
   saveQuestionDraft,
-  submitLocalQuestion,
-  submitQuestion,
   withdrawLocalQuestion,
   withdrawQuestion,
 } from './questions';
@@ -454,75 +450,12 @@ export function createFeedbackApi(options: Options) {
             await save();
             return { item };
           }
-          if (body.action !== 'submit')
-            return feedbackError('invalid_question_action', undefined, 400);
-          const prepareQuestion = async (checkTarget: () => void) => {
-            const admit = await prepare!();
-            checkTarget();
-            await mounted.settleDocument(id, undefined, (delta) => {
-              checkTarget();
-              admit(delta);
-            });
-            checkTarget();
-            const source = definitions();
-            const checkSource = checkDefinition(source);
-            const revision = readRemoteArtifact(target.dir, artifact).revision;
-            if (!revision) return feedbackError('artifact_not_found', undefined, 404);
-            checkWrite = () => {
-              checkTarget();
-              checkSource();
-            };
-            return { source, revision };
-          };
-          if (body.localRecipient !== undefined) {
-            if (!options.loopback || body.connectionId !== undefined)
-              return feedbackError('invalid_question_target', undefined, 400);
-            const recipient = text(body.localRecipient, 'localRecipient', 43);
-            const key = text(body.submissionKey, 'submissionKey');
-            const localTarget = { artifact, address, recipient };
-            if (replayLocalQuestion(data, localTarget, key, input)) return { item: getItem() };
-            const checkRecipient = () => {
-              checkQuestionIdentity();
-              if (!localQuestionRecipients(target.dir, artifact).some(({ id }) => id === recipient))
-                feedbackError('recipient_unavailable');
-            };
-            checkRecipient();
-            const { source, revision } = await prepareQuestion(checkRecipient);
-            submitLocalQuestion(data, localTarget, key, input, source, revision);
-            await save();
-            return { item: getItem() };
-          }
-          const connection = connectionOf(data, text(body.connectionId, 'connectionId'));
-          const checkDevice = () => {
-            checkQuestionIdentity();
-            if (!options.deviceAuthorized(connection.deviceId, target.id))
-              feedbackError('connection_unauthorized');
-          };
-          checkDevice();
-          const key = text(body.submissionKey, 'submissionKey');
-          const prior = replayQuestionSubmission(data, connection, artifact, key, input);
-          if (prior) assertFeedbackArtifactIdentity(target.dir, prior);
-          if (prior?.questionContext)
-            return {
-              item:
-                getItem() ??
-                questionItems(data, artifact, [prior.questionContext.definition], address)[0],
-            };
-          if (!connection.enabled) return feedbackError('connection_unavailable');
-          const { source, revision } = await prepareQuestion(checkDevice);
-          submitQuestion(
-            data,
-            connection,
-            artifact,
-            key,
-            input,
-            source,
-            revision,
-            Date.now(),
-            address,
+          // Answers leave the page together: submit-page, never one question to a chosen agent.
+          return feedbackError(
+            'invalid_question_action',
+            'Answers are submitted for the whole page',
+            400,
           );
-          await save();
-          return { item: getItem() };
         }
         if (req.method === 'GET') {
           if (suffix === 'input' && artifact) {

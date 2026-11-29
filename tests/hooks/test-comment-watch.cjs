@@ -657,3 +657,29 @@ test('the Claude monitor emits a snapshot reference only for an exact HTML subsc
   assert.ok(fs.existsSync(selection.marker));
   assert.ok(!fs.existsSync(wildcard.marker));
 });
+
+test('a page of submitted answers wakes the session once with the asks to settle', (t) => {
+  const f = fixture(t);
+  f.save('document/plan', []);
+  const marker = '.state/document/plan/review/asks.json';
+  // A submission already there when the watcher starts is history.
+  f.write(marker, { latest: 'old', at: Date.now() - 60_000, count: 1, state: 'submitted' });
+  const poll = watch(f.project);
+  assert.deepEqual(poll(), []);
+  f.write(marker, { latest: 'next', at: Date.now(), count: 2, state: 'submitted' });
+  const [event, ...rest] = poll();
+  assert.deepEqual(rest, []);
+  assert.equal(event.type, 'artdekt-asks');
+  assert.equal(event.artifact, 'document/plan');
+  assert.equal(event.count, 2);
+  assert.ok(event.command.includes('comment list --json'));
+  assert.ok(event.command.includes('--section asks --detail'));
+  assert.ok(event.instruction.includes('comment note'));
+  assert.ok(event.instruction.includes('Never invent an answer'));
+  assert.deepEqual(poll(), []);
+  // A withdrawal and a malformed marker wake nobody.
+  f.write(marker, { latest: 'next', at: Date.now(), count: 2, state: 'withdrawn' });
+  assert.deepEqual(poll(), []);
+  f.write(marker, { latest: 42 });
+  assert.deepEqual(poll(), []);
+});

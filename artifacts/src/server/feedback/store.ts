@@ -37,6 +37,8 @@ export interface AskSubmission {
   answers: { answer: string; answeredBy: AskActor; definition: DocumentQuestion; note?: AskNote }[];
   artifact: string;
   artifactAddress?: string;
+  /** Local sessions (recipient IDs) that received this page through local question delivery. */
+  deliveredTo?: string[];
   id: string;
   revision: string;
   state: 'submitted' | 'withdrawn';
@@ -176,6 +178,10 @@ function validAskSubmissions(rows: AskSubmission[] | undefined): boolean {
       !Number.isSafeInteger(row.submittedAt) ||
       row.submittedAt < 0 ||
       !validActor(row.submittedBy) ||
+      (row.deliveredTo !== undefined &&
+        (!Array.isArray(row.deliveredTo) ||
+          !row.deliveredTo.every((id) => typeof id === 'string' && /^[\w-]{43}$/.test(id)) ||
+          new Set(row.deliveredTo).size !== row.deliveredTo.length)) ||
       !Array.isArray(row.answers) ||
       row.answers.length === 0 ||
       new Set(row.answers.map((a) => a?.definition?.id)).size !== row.answers.length ||

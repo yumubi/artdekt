@@ -226,157 +226,125 @@ async function ready(source = '<doc><p blockId="intro">draft</p></doc>') {
   };
 }
 
-test.each(['codex', 'dsh'])('local question routing and withdrawal for %s', async (host) => {
-  const f = await fixture('<doc><ask key="notes" prompt="What else?"/></doc>');
-  const info = JSON.parse(
-    fs.readFileSync(path.join(f.alpha, '.artdekt/artifacts/.state/server-info'), 'utf8'),
-  );
-  expect(info.localQuestionProject).toBe(f.id(f.alpha));
-  expect(new URL(info.localUrl).origin).toBe(f.origin);
-  const endpoint = '/api/document/plan/feedback/questions';
-  const browser = async (body?: unknown, origin = f.origin) => {
-    const response = await f.request(endpoint, {
-      method: body === undefined ? 'GET' : 'POST',
-      headers: { 'Origin': origin, 'Content-Type': 'application/json' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: await response.json() };
-  };
-  const chosen = crypto.randomUUID();
-  const token = crypto.randomBytes(32).toString('hex');
-  const proof = crypto.createHash('sha256').update(token).digest('hex');
-  const beat = (project: string, artifact: string, session: string, timestamp = Date.now()) => {
-    const dir = path.join(
-      project,
-      `.artdekt/artifacts/.state/${host}-comment-watch/questions`,
-      artifact,
+test.each(['codex', 'dsh'])(
+  'a page submission reaches each live local %s session of that document once',
+  async (host) => {
+    const f = await fixture(
+      '<doc><ask key="notes" prompt="What else?"/>' +
+        '<ask key="cadence" prompt="How often?" options=\'[{"id":"weekly","label":"Weekly"},{"id":"monthly","label":"Monthly"}]\'/></doc>',
     );
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, session + '.alive'), timestamp + ' ' + proof);
-  };
-  beat(f.alpha, 'document/plan', chosen);
-  beat(f.alpha, 'document/plan', crypto.randomUUID(), Date.now() - 60_000);
-  beat(f.alpha, 'document/other', crypto.randomUUID());
-  beat(f.beta, 'document/plan', crypto.randomUUID());
-  const listing = await browser();
-  expect(listing.status, JSON.stringify(listing.body)).toBe(200);
-  expect(listing.body.localRecipients).toEqual([
-    { host, id: expect.stringMatching(/^[\w-]{43}$/), label: chosen.slice(-6) },
-  ]);
-  expect(JSON.stringify(listing.body)).not.toContain(chosen);
-  const initial = listing.body.items[0];
-  const request = {
-    action: 'submit',
-    id: initial.id,
-    version: initial.version,
-    answer: 'Keep the current wording.',
-    localRecipient: listing.body.localRecipients[0].id,
-    submissionKey: 'local-answer',
-  };
-  expect((await browser(request, 'null')).status).toBe(404);
-  expect((await browser({ ...request, connectionId: 'mixed' })).status).toBe(400);
-  beat(f.alpha, 'document/plan', chosen, Date.now() - 60_000);
-  expect((await browser(request)).body.code).toBe('recipient_unavailable');
-  beat(f.alpha, 'document/plan', chosen);
-  const submitted = await browser(request);
-  expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
-  expect(submitted.body.item.localSubmission.state).toBe('queued');
-  await f.restart();
-  expect((await browser(request)).body.item).toEqual(submitted.body.item);
-  const withdrawn = await browser({
-    action: 'withdraw',
-    id: initial.id,
-    version: submitted.body.item.version,
-  });
-  expect(withdrawn.body.item.answer).toBe(request.answer);
-  expect(withdrawn.body.item.localSubmission).toBeUndefined();
-
-  beat(f.alpha, 'document/plan', chosen);
-  const next = await browser({
-    ...request,
-    version: withdrawn.body.item.version,
-    submissionKey: 'next',
-  });
-  const outbox = `/api/local/projects/${f.id(f.alpha)}/document/plan/questions/${request.localRecipient}`;
-  const poll = (route = outbox, authorization = token, origin?: string) =>
-    f.request(route, {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + authorization,
-        ...(origin ? { Origin: origin } : {}),
-      },
-    });
-  expect((await poll(outbox, 'a'.repeat(64))).status).toBe(404);
-  expect((await poll(outbox, token, f.origin)).status).toBe(404);
-  expect((await poll(outbox.replace('/plan/', '/other/'))).status).toBe(404);
-  const response = await poll();
-  expect(response.status).toBe(200);
-  const delivery = (await response.json()).delivery;
-  expect(delivery).toMatchObject({
-    id: next.body.item.localSubmission.id,
-    answer: request.answer,
-  });
-  expect(
-    (await browser({ action: 'withdraw', id: initial.id, version: next.body.item.version })).status,
-  ).toBe(409);
-  expect((await poll(outbox + '/' + delivery.id)).status).toBe(200);
-  expect((await poll(outbox + '/' + delivery.id)).status).toBe(200);
-  expect(await (await poll()).json()).toEqual({ delivery: null });
-  expect((await browser()).body.items[0].localSubmission).toMatchObject({
-    state: 'delivered',
-    withdrawable: false,
-  });
-});
-
-test('a document revision changed after submission cancels the queued local answer', async () => {
-  const definition = '<ask key="notes" prompt="What else?"/>';
-  const f = await fixture(`<doc><p>Original</p>${definition}</doc>`);
-  const artifact = 'document/plan';
-  const file = path.join(f.alpha, '.artdekt/artifacts', artifact, 'doc.xml');
-  const session = crypto.randomUUID();
-  const token = crypto.randomBytes(32).toString('hex');
-  const proof = crypto.createHash('sha256').update(token).digest('hex');
-  const dir = path.join(f.alpha, '.artdekt/artifacts/.state/pi-comment-watch/questions', artifact);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, session + '.alive'), Date.now() + ' ' + proof);
-
-  const browser = (body?: object) =>
-    f.request(
-      `/api/${artifact}/feedback/questions`,
-      body
-        ? {
-            method: 'POST',
-            headers: { 'Origin': f.origin, 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          }
-        : undefined,
+    const info = JSON.parse(
+      fs.readFileSync(path.join(f.alpha, '.artdekt/artifacts/.state/server-info'), 'utf8'),
     );
-  const listing = await (await browser()).json();
-  const answer = 'Remember this answer.';
-  expect(
-    (
-      await browser({
-        action: 'submit',
-        id: 'notes',
-        version: listing.items[0].version,
-        answer,
-        localRecipient: listing.localRecipients[0].id,
-        submissionKey: 'stale-source',
-      })
-    ).status,
-  ).toBe(200);
-  fs.writeFileSync(file, `<doc><p>Revised</p>${definition}</doc>`);
-  const endpoint = `/api/local/projects/${f.id(f.alpha)}/${artifact}/questions/${listing.localRecipients[0].id}`;
-  const poll = await f.request(endpoint, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + token },
-  });
-  expect(await poll.json()).toEqual({ delivery: null });
-  expect((await (await browser()).json()).items[0]).toMatchObject({ answer });
-  expect((await (await browser()).json()).items[0]).not.toHaveProperty('localSubmission');
-});
+    expect(info.localQuestionProject).toBe(f.id(f.alpha));
+    const endpoint = '/api/document/plan/feedback/questions';
+    const browser = async (body?: unknown) => {
+      const response = await f.request(endpoint, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'Origin': f.origin, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    const live = () => {
+      const token = crypto.randomBytes(32).toString('hex');
+      return {
+        session: crypto.randomUUID(),
+        token,
+        proof: crypto.createHash('sha256').update(token).digest('hex'),
+      };
+    };
+    const beat = (
+      project: string,
+      artifact: string,
+      who: ReturnType<typeof live>,
+      timestamp = Date.now(),
+    ) => {
+      const dir = path.join(
+        project,
+        `.artdekt/artifacts/.state/${host}-comment-watch/questions`,
+        artifact,
+      );
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, who.session + '.alive'), timestamp + ' ' + who.proof);
+    };
+    const first = live();
+    const second = live();
+    const elsewhere = live();
+    beat(f.alpha, 'document/plan', first);
+    beat(f.alpha, 'document/plan', second);
+    beat(f.alpha, 'document/other', elsewhere);
+    const listing = (await browser()).body;
+    const recipient = (who: ReturnType<typeof live>) =>
+      crypto
+        .createHash('sha256')
+        .update(JSON.stringify([host, who.session]))
+        .digest('base64url');
+    // Answers no longer go one question at a time to a chosen session.
+    expect(
+      (
+        await browser({
+          action: 'submit',
+          id: 'notes',
+          version: listing.items[0].version,
+          answer: 'x',
+          localRecipient: recipient(first),
+          submissionKey: 'old-way',
+        })
+      ).body.code,
+    ).toBe('invalid_question_action');
+    await browser({
+      action: 'draft',
+      id: 'notes',
+      version: listing.items[0].version,
+      answer: 'Keep the wording.',
+    });
+    await browser({
+      action: 'draft',
+      id: 'cadence',
+      version: listing.items[1].version,
+      answer: 'monthly',
+    });
+    const drafts = (await browser()).body.items;
+    const submitted = await browser({
+      action: 'submit-page',
+      versions: Object.fromEntries(
+        drafts.map((item: { id: string; version: string }) => [item.id, item.version]),
+      ),
+    });
+    expect(submitted.status).toBe(200);
+    const outbox = (who: ReturnType<typeof live>, artifact = 'document/plan') =>
+      `/api/local/projects/${f.id(f.alpha)}/${artifact}/questions/${recipient(who)}`;
+    const poll = (route: string, who: ReturnType<typeof live>) =>
+      f.request(route, { method: 'POST', headers: { Authorization: 'Bearer ' + who.token } });
+    expect((await poll(outbox(elsewhere, 'document/plan'), elsewhere)).status).toBe(404);
+    expect(await (await poll(outbox(elsewhere, 'document/other'), elsewhere)).json()).toEqual({
+      delivery: null,
+    });
+    for (const who of [first, second]) {
+      const delivery = (await (await poll(outbox(who), who)).json()).delivery;
+      expect(delivery).toMatchObject({
+        kind: 'asks',
+        id: submitted.body.items[0].submission.id,
+        artifact: 'document/plan',
+        revision: expect.stringMatching(/^sha256:/),
+        answers: [
+          { id: 'notes', prompt: 'What else?', answer: 'Keep the wording.' },
+          { id: 'cadence', prompt: 'How often?', answer: 'monthly', label: 'Monthly' },
+        ],
+      });
+      // Until it is acknowledged the same page is offered again; afterwards nothing is left.
+      expect((await (await poll(outbox(who), who)).json()).delivery?.id).toBe(delivery.id);
+      expect((await poll(outbox(who) + '/' + delivery.id, who)).status).toBe(200);
+      expect(await (await poll(outbox(who), who)).json()).toEqual({ delivery: null });
+    }
+    await f.restart();
+    beat(f.alpha, 'document/plan', first);
+    expect(await (await poll(outbox(first), first)).json()).toEqual({ delivery: null });
+  },
+);
 
-test('document question drafts persist and only explicit submission reaches the connected Agent', async () => {
+test('document question drafts persist and never become remote tasks', async () => {
   const f = await ready(
     '<doc><p blockId="intro">draft</p>' +
       '<ask key="timing" prompt="When?" options=\'[{"id":"now","label":"Now"},{"id":"later","label":"Later"}]\' recommended="now"/>' +
@@ -403,9 +371,6 @@ test('document question drafts persist and only explicit submission reaches the 
   });
   expect(saved.status).toBe(200);
   expect(saved.body.item).toMatchObject({ id: 'timing', answer: 'now' });
-  expect(
-    (await f.call('tasks')).body.tasks.map((task: { questionId?: string }) => task.questionId),
-  ).toEqual([undefined]);
   await f.fx.restart();
   const items = (await f.browser('questions')).body.items;
   expect(items[0]).toEqual(saved.body.item);
@@ -419,95 +384,26 @@ test('document question drafts persist and only explicit submission reaches the 
       })
     ).body.code,
   ).toBe('feedback_changed');
-
-  const submit = {
-    action: 'submit',
-    id: 'timing',
-    version: items[0].version,
-    answer: 'now',
-    submissionKey: 'answer-timing',
-    connectionId: f.connection.id,
-  };
-  const submitted = await f.browser('questions', submit);
-  expect(submitted.status).toBe(200);
-  const queued = submitted.body.item;
-  expect(queued.task).toMatchObject({ state: 'queued', withdrawable: true });
-  const savedTasks = feedbackStore(f.fx.home, f.project).load().tasks;
-  const commentTask = savedTasks.find(({ id }) => id === f.task.id);
-  expect(commentTask?.artifactAddress).toBeDefined();
-  expect(savedTasks.find(({ id }) => id === queued.task.id)?.artifactAddress).toBe(
-    commentTask?.artifactAddress,
-  );
-  expect((await f.browser('questions', submit)).body.item).toEqual(queued);
-  expect((await f.browser('questions', { ...submit, answer: 'later' })).body.code).toBe(
-    'idempotency_conflict',
-  );
-  const pending = (await f.call('tasks')).body.tasks.find(
-    (task: { id: string }) => task.id === queued.task.id,
-  );
-  expect(pending).toMatchObject({ questionId: 'timing' });
-  expect(pending).not.toHaveProperty('questionContext');
-  const detail = (await f.call(`tasks/${queued.task.id}`)).body.task;
-  expect(detail.questionContext).toMatchObject({
-    definition: { id: 'timing', prompt: 'When?', recommended: 'now' },
-    answer: 'now',
-  });
-  const claimInput = { connectionId: f.connection.id, generation: 1, claimant: 'fixture-session' };
-  const claimed = await f.call(`tasks/${queued.task.id}/claim`, {
-    ...claimInput,
-    requestId: 'claim-first-question',
-  });
-  expect(claimed.status).toBe(200);
-  const withdrawn = await f.browser('questions', {
-    action: 'withdraw',
-    id: 'timing',
-    version: queued.version,
-  });
-  expect(withdrawn.body.item).toMatchObject({ id: 'timing', answer: 'now' });
-  expect(withdrawn.body.item).not.toHaveProperty('task');
   expect(
     (
-      await f.call(`tasks/${queued.task.id}/result`, {
-        ...claimed.body.task,
-        operationId: 'withdrawn-question-reply',
-        questionReply: 'Seen',
+      await f.browser('questions', {
+        action: 'submit',
+        id: 'timing',
+        version: items[0].version,
+        answer: 'now',
+        submissionKey: 'answer-timing',
+        connectionId: f.connection.id,
       })
     ).body.code,
-  ).toBe('stale_claim');
-
-  const notes = await f.browser('questions', {
-    action: 'submit',
-    id: 'notes',
-    version: items[1].version,
-    answer: '  Keep the title.  ',
-    submissionKey: 'answer-notes',
-    connectionId: f.connection.id,
+  ).toBe('invalid_question_action');
+  const submitted = await f.browser('questions', {
+    action: 'submit-page',
+    versions: { timing: items[0].version },
   });
-  expect(notes.status).toBe(200);
-  const taskId = notes.body.item.task.id;
-  expect(notes.body.item.answer).toBe('Keep the title.');
-  const nextClaim = await f.call(`tasks/${taskId}/claim`, {
-    ...claimInput,
-    requestId: 'claim-notes',
-  });
-  expect(nextClaim.status).toBe(200);
-  const reply = {
-    ...nextClaim.body.task,
-    operationId: 'reply-notes',
-    questionReply: 'The title stays.',
-  };
-  expect((await f.call(`tasks/${taskId}/result`, reply)).body.task.state).toBe('awaiting_review');
-  expect((await f.call(`tasks/${taskId}/result`, reply)).status).toBe(200);
+  expect(submitted.status).toBe(200);
   expect(
-    (await f.call(`tasks/${taskId}/result`, { ...reply, questionReply: 'Changed' })).body.code,
-  ).toBe('idempotency_conflict');
-  expect((await f.browser(`tasks/${taskId}/accept`, {})).body.task.state).toBe('accepted');
-  expect((await f.call(`tasks/${taskId}/result`, reply)).status).toBe(200);
-  await f.fx.restart();
-  expect((await f.browser('questions')).body.items[1]).toMatchObject({
-    answer: 'Keep the title.',
-    task: { state: 'accepted', reply: 'The title stays.', withdrawable: false },
-  });
+    (await f.call('tasks')).body.tasks.map((task: { questionId?: string }) => task.questionId),
+  ).toEqual([undefined]);
 });
 
 test('real hub restores a legacy batch across restart, claims once, returns revision/reply, and accepts only by browser action', async () => {

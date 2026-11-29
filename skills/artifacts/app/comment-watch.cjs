@@ -142,6 +142,22 @@ function unreadCount(project, artifact, key, session) {
   return unreadThreadCount({ threads: open }, cursor);
 }
 
+// The page leaves this marker each time its answers are submitted or withdrawn.
+function askMarker(root, artifact) {
+  const file = readJson(path.join(root, '.state', artifact, 'review', 'asks.json'));
+  return file &&
+    typeof file.latest === 'string' &&
+    Number.isSafeInteger(file.at) &&
+    Number.isSafeInteger(file.count) &&
+    (file.state === 'submitted' || file.state === 'withdrawn')
+    ? file
+    : null;
+}
+
+const asksCommand = (project, artifact, session) =>
+  `node ${quote(LAUNCHER)} comment list --json --project-dir ${quote(project)} --artifact ${artifact} --section asks --detail` +
+  (session ? ` --session ${session}` : '');
+
 // Choice submissions are state reads; comment changes are delivered with a receipt to acknowledge.
 const command = (project, artifact, session, deliver = false) =>
   `node ${quote(LAUNCHER)} comment list --json --project-dir ${quote(project)} --artifact ${artifact}` +
@@ -153,6 +169,7 @@ function createCommentWatch(project, key = cursorKey(process.env), session) {
   const root = path.join(project, '.artdekt/artifacts');
   const seen = new Map();
   const roundStates = new Map();
+  const askStates = new Map();
   // The first sweep records what already happened; later, an unseen artboard or round counts as open.
   let primed = false;
   const startedAt = Date.now();
@@ -198,6 +215,28 @@ function createCommentWatch(project, key = cursorKey(process.env), session) {
               ? 'Read artdekt:artifacts and its artboard guide, then run command: groups holds each choice and rounds the submitted round. Draw the next round from these answers and the threads, then run comment ack --receipt <receipt> with the receipt it printed.'
               : 'Your human partner withdrew this round. If you have not written the next round, stop and wait for a new submit.',
           });
+        }
+        if (type === 'document') {
+          const mark = askMarker(root, artifact);
+          const before = askStates.get(artifact);
+          if (mark) askStates.set(artifact, mark.latest + '/' + mark.state);
+          // Like a round, a page first seen after a submission older than this watcher is history.
+          const fresh =
+            mark?.state === 'submitted' &&
+            (before === undefined
+              ? primed && mark.at >= startedAt
+              : before !== mark.latest + '/submitted');
+          if (fresh)
+            events.push({
+              type: 'artdekt-asks',
+              artifact,
+              count: mark.count,
+              command: asksCommand(project, artifact, session),
+              instruction:
+                'Your human partner submitted answers to the asks in this document. Read artdekt:artifacts and its document guide, then run command: ' +
+                'apply each submitted answer within the current task and permissions, then run its Settle command, comment note --ask <id> --text <what changed>. ' +
+                'Never invent an answer; an ask another session already settled says so.',
+            });
         }
         const file = readJson(path.join(root, artifact, 'comments.json'));
         // The submit notification already tells the session to read these threads.
