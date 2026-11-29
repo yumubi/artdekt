@@ -15,6 +15,7 @@ const escape = (value: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 const paragraph = (value: string) => `<p>${escape(value)}</p>`;
+const GAP_ID = /^[a-z0-9][\w-]{0,63}$/i;
 const PREVIEW_ROWS = 25;
 const PREVIEW_COLUMNS = 12;
 const PREVIEW_CELL_LENGTH = 200;
@@ -381,9 +382,24 @@ function renderReport(source: string, lang: string) {
           paragraph(`${tr('理由', 'Reason')} ${field(row, 'reason')}`),
           paragraph(`${tr('影响', 'Impact')} ${field(row, 'impact')}`),
         ]);
-  const gaps = rows(report, 'gaps').map((row) =>
-    paragraph(`${field(row, 'title')} · ${field(row, 'reason')}`),
-  );
+  // Each unverified item gets a stable block id the terminal can waive: its own id, or one from its title.
+  const gapIds = new Set<string>();
+  const gaps = rows(report, 'gaps').map((row) => {
+    const title = field(row, 'title');
+    let id: string;
+    if (row.id !== undefined) {
+      if (typeof row.id !== 'string' || !GAP_ID.test(row.id))
+        throw new CliError('gaps[].id must be 1–64 letters, digits, hyphens or underscores');
+      if (gapIds.has(row.id)) throw new CliError(`gaps[].id ${row.id} is used twice`);
+      id = row.id;
+    } else {
+      const base = `gap-${sha256(Buffer.from(title)).slice(0, 8)}`;
+      id = base;
+      for (let n = 2; gapIds.has(id); n++) id = `${base}-${n}`;
+    }
+    gapIds.add(id);
+    return `<p id="${escape(id)}">${escape(`${title} · ${field(row, 'reason')}`)}</p>`;
+  });
   const xml = [
     '<doc>',
     `<h1>${escape(title)}</h1>`,

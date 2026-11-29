@@ -410,3 +410,26 @@ test('compact reviews produce one live reference per artboard and deduplicate gr
   expect(document).not.toContain('核对提案');
   expect(document).toContain('Artboard review status');
 });
+
+test('every unverified item carries a stable id the terminal can waive', async () => {
+  const report = await createReport();
+  fs.writeFileSync(
+    path.join(dir, 'report.json'),
+    JSON.stringify({
+      ...report,
+      gaps: [
+        { title: 'Windows', reason: '没有可用设备' },
+        { title: 'Windows', reason: '第二台也没有' },
+        { id: 'safari-17', title: 'Safari 17', reason: '没有授权' },
+      ],
+    }),
+  );
+  const first = (await run({ input: 'report.json' })).xml as string;
+  const ids = [...first.matchAll(/<p id="([^"]+)">Windows|<p id="([^"]+)">Safari/g)].map(
+    (match) => match[1] ?? match[2],
+  );
+  expect(ids).toEqual([expect.stringMatching(/^gap-[a-f0-9]{8}$/), `${ids[0]}-2`, 'safari-17']);
+  expect((await run({ input: 'report.json' })).xml).toBe(first);
+  const roundTrip = serializeDocument(parseDocument(first));
+  expect(roundTrip).toContain(`<p id="${ids[0]}">`);
+});

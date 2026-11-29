@@ -334,7 +334,7 @@ describe('artdekt comment', () => {
       (await run(['comment', 'list', '--project-dir', dir, '--artifact', 'html/x'])).out.error,
     ).toContain('document/<id>');
     expect((await run(['comment', 'erase', ...doc(dir)])).out.error).toContain(
-      'list, read, ack, add, reply, resolve, choose, submit, pass, reject, answer or note',
+      'list, read, ack, add, reply, resolve, choose, submit, pass, reject, answer, note or waive',
     );
     expect((await run(['comment', 'reply', ...doc(dir), '--text', 'x'])).out.error).toContain(
       '--thread',

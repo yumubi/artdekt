@@ -3,6 +3,7 @@ import { diagramLabel } from '../../shared/mermaid-anchors';
 import { t } from '../i18n';
 
 export function anchorLabel(anchor: Anchor): string {
+  if (anchor.verdict === 'waived') return t('document.waived');
   if (anchor.diagram)
     return anchor.diagram.kind === 'node'
       ? t('document.diagramNode', { id: anchor.diagram.id })

@@ -31,6 +31,7 @@ export const COMMENT_ACTIONS = [
   'reject',
   'answer',
   'note',
+  'waive',
 ] as const;
 export type CommentAction = (typeof COMMENT_ACTIONS)[number];
 
@@ -43,6 +44,7 @@ export interface CommentOptions {
   board?: string;
   choice?: string;
   choiceState?: string;
+  claim?: string;
   clear?: boolean;
   clip?: string;
   cursor?: string;
@@ -50,6 +52,7 @@ export interface CommentOptions {
   edge?: string;
   element?: string;
   elements?: string;
+  gap?: string;
   group?: string;
   kind?: string;
   limit?: string;
@@ -324,7 +327,7 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
   const action = COMMENT_ACTIONS.find((name) => name === options.action);
   if (!action)
     throw new CliError(
-      'comment needs an action: list, read, ack, add, reply, resolve, choose, submit, pass, reject, answer or note',
+      'comment needs an action: list, read, ack, add, reply, resolve, choose, submit, pass, reject, answer, note or waive',
     );
   const artifact = options.artifact;
   if (!artifact || !ARTIFACT.test(artifact))
@@ -366,6 +369,32 @@ export async function comment(options: CommentOptions, emit: Emit): Promise<numb
     throw new CliError(`comment ${action} answers a document's asks; use --artifact document/<id>`);
   if (type === 'document' && action === 'list' && options.section === 'asks')
     return listAsks(options, artifact, call, emit);
+  if (
+    type === 'document' &&
+    (action === 'waive' ||
+      action === 'pass' ||
+      action === 'reject' ||
+      (action === 'list' && options.kind === 'verify' && !options.section))
+  )
+    return reportVerdicts(
+      options,
+      action,
+      artifact,
+      call,
+      (route, body) =>
+        server()
+          .call('POST', route, body)
+          .then(({ status, json }) => {
+            if (status < 200 || status >= 300) throw new CliError(json.error || `HTTP ${status}`);
+            return json;
+          }),
+      emit,
+      agent,
+    );
+  if (action === 'waive')
+    throw new CliError(
+      'comment waive records a waiver on a verify report document; use --artifact document/<id>',
+    );
 
   // The saved JSON list of an older CLI is confirmed exactly as it was before.
   if (action === 'read' && options.snapshot && fs.existsSync(options.snapshot)) {
@@ -785,6 +814,83 @@ function settleStep(artifact: string, projectDir: string, ask: string) {
   };
 }
 
+interface ReportClaim {
+  artboard?: string;
+  group: string;
+  id: string;
+  status: string;
+  title: string;
+}
+
+/** Verdicts on a verify report: claims are recorded on the artboard group they point at; gaps here. */
+async function reportVerdicts(
+  options: CommentOptions,
+  action: 'list' | 'pass' | 'reject' | 'waive',
+  artifact: string,
+  call: Call,
+  callAt: (route: string, body: Record<string, unknown>) => Promise<Record<string, any>>,
+  emit: Emit,
+  agent: string | undefined,
+) {
+  const items = await call({ op: 'verify-items' });
+  if (action === 'list') {
+    emit(items);
+    return 0;
+  }
+  if (action === 'waive') {
+    if (!options.gap) throw new CliError('comment waive needs --gap <gapId>');
+    emit(
+      await call({
+        op: 'waive',
+        gap: options.gap,
+        ...(options.text ? { text: options.text } : {}),
+        ...(agent ? { agent } : {}),
+      }),
+    );
+    return 0;
+  }
+  const claims = items.claims as ReportClaim[];
+  if (action === 'reject' && !options.text?.trim())
+    throw new CliError('comment reject needs --text <the reason>');
+  if (!options.claim && !(action === 'pass' && options.all))
+    throw new CliError(
+      `comment ${action} needs --claim <claimId>${action === 'pass' ? ', or --all' : ''}`,
+    );
+  const chosen = options.claim
+    ? claims.filter((claim) => claim.id === options.claim)
+    : claims.filter((claim) => claim.status !== 'pass' && claim.status !== 'missing');
+  if (options.claim && !chosen.length)
+    throw new CliError(
+      `no claim ${options.claim} in ${artifact}. Claims: ${claims.map((claim) => `${claim.id} (${claim.title})`).join(', ') || 'none'}`,
+    );
+  const recorded = [];
+  for (const claim of chosen) {
+    if (!claim.artboard)
+      throw new CliError(
+        `claim ${claim.id} points at an artboard or verify group that no longer exists`,
+      );
+    const json = await callAt(`/api/agent/artboard/${claim.artboard}/comments`, {
+      op: 'verdict',
+      group: claim.group,
+      verdict: action,
+      ...(options.text ? { text: options.text } : {}),
+      ...(agent ? { agent } : {}),
+    });
+    recorded.push({
+      claim: claim.id,
+      artboard: claim.artboard,
+      group: claim.group,
+      threadId: json.threadId,
+    });
+  }
+  emit(
+    options.claim
+      ? { type: 'verdict-recorded', artifact, verdict: action, ...recorded[0] }
+      : { type: 'verdicts-recorded', artifact, verdict: action, groups: recorded },
+  );
+  return 0;
+}
+
 async function listAsks(options: CommentOptions, artifact: string, call: Call, emit: Emit) {
   const listed = await call({ op: 'ask-list' }).catch(askCode);
   const items = listed.items as AskItem[];
@@ -1062,6 +1168,27 @@ export function commentText(value: Record<string, unknown>): string | null {
   if (value.type === 'asks-withdrawn')
     return `Withdrew the submission on ${value.artifact}; ${(value.asks as string[]).join(', ')} are drafts again`;
   if (value.type === 'ask-settled') return `Settled ${(value.item as AskItem).id}`;
+  if (value.type === 'verify-items') {
+    const claims = (value.claims as ReportClaim[]) ?? [];
+    const gaps = (value.gaps as { id: string; status: string; title: string }[]) ?? [];
+    return [
+      `Verify report ${value.artifact}: ${plural(claims.length, 'claim')}, ${plural(gaps.length, 'gap')}`,
+      ...claims.map(
+        (claim) =>
+          `  ${claim.id} · ${claim.status} · ${claim.title} (artboard group ${claim.group})`,
+      ),
+      ...gaps.map((gap) => `  ${gap.id} · ${gap.status} · ${gap.title}`),
+      ...(value.legacyGaps
+        ? [
+            'Unverified items without IDs: generate the report again with verify-report to waive them.',
+          ]
+        : []),
+    ].join('\n');
+  }
+  if (value.type === 'gap-waived')
+    return value.unchanged
+      ? `${value.gap} was already waived (thread ${value.threadId})`
+      : `Waived ${value.gap} (thread ${value.threadId})`;
   if (value.type === 'comment-section') {
     const items = (value.items as ReturnType<typeof threadPreview>[]) ?? [];
     if (value.section !== 'threads')
@@ -1090,7 +1217,7 @@ export function commentText(value: Record<string, unknown>): string | null {
     ].join('\n\n');
   }
   if (value.type === 'verdict-recorded')
-    return `Recorded ${value.verdict} on ${value.group} (thread ${value.threadId})`;
+    return `Recorded ${value.verdict} on ${value.claim ? `${value.claim}, artboard group ` : ''}${value.group} (thread ${value.threadId})`;
   if (value.type === 'verdicts-recorded')
     return `Recorded ${value.verdict} on ${((value.groups as { group: string }[]) ?? []).map(({ group }) => group).join(', ') || 'no groups'}`;
   if (value.type === 'comment-ack')
@@ -1155,6 +1282,10 @@ export const commentCommand: CommandSpec = {
     'note    --artifact document/<id> --ask <askId> --text <what changed>',
     'pass    --artifact artboard/<id> (--group <groupId> | --all) [--text <note>]',
     'reject  --artifact artboard/<id> --group <groupId> --text <reason>',
+    'list    --artifact document/<report> --kind verify',
+    'pass    --artifact document/<report> (--claim <claimId> | --all) [--text <note>]',
+    'reject  --artifact document/<report> --claim <claimId> --text <reason>',
+    'waive   --artifact document/<report> --gap <gapId> [--text <reason>]',
   ],
   details:
     'list previews what changed for this session and marks nothing read; --section threads lists each unread thread. --detail (or --sections all --detail) and read --thread deliver complete threads with a receipt: after using every delivered message, run ack --receipt. A later human reply stays unread. Without --text, add and reply read the message from stdin.',
@@ -1252,6 +1383,12 @@ export const commentCommand: CommandSpec = {
     'clear': { type: 'boolean', help: 'choose: clear the choice instead of naming a board' },
     'round': { type: 'string', value: '<roundId>', help: 'submit: the round' },
     'ask': { type: 'string', value: '<askId>', help: 'answer, note: the document ask' },
+    'claim': {
+      type: 'string',
+      value: '<claimId>',
+      help: 'pass, reject: a verify report human review',
+    },
+    'gap': { type: 'string', value: '<gapId>', help: 'waive: a verify report unverified item' },
     'choice': { type: 'string', value: '<optionId>', help: 'answer: the option the human chose' },
     'withdraw': { type: 'boolean', help: 'submit: withdraw the submission' },
   },
@@ -1304,6 +1441,8 @@ export const commentCommand: CommandSpec = {
         group: values.group as string | undefined,
         clear: values.clear as boolean | undefined,
         ask: values.ask as string | undefined,
+        claim: values.claim as string | undefined,
+        gap: values.gap as string | undefined,
         choice: values.choice as string | undefined,
         round: values.round as string | undefined,
         withdraw: values.withdraw as boolean | undefined,

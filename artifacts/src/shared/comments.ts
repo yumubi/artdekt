@@ -29,6 +29,8 @@ export interface Anchor {
   diagram?: DiagramAnchor;
   quote: string;
   textRanges?: TextRangeAnchor[];
+  /** A verify report's unverified item, waived: the comment records who waived it and why. */
+  verdict?: 'waived';
 }
 
 export const anchorBlockIds = (anchor: Pick<Anchor, 'blockId' | 'blockIds'>): string[] =>
@@ -101,6 +103,7 @@ export const documentAnchors: AnchorSpec<Anchor> = {
     const ids = (blockIds as string[] | undefined) ?? [value.blockId];
     const diagram = value.diagram === undefined ? undefined : readDiagramAnchor(value.diagram);
     if (diagram === null || (diagram && ids.length > 1)) return null;
+    if (value.verdict !== undefined && value.verdict !== 'waived') return null;
     if (
       textRanges !== undefined &&
       (!Array.isArray(textRanges) ||
@@ -123,6 +126,7 @@ export const documentAnchors: AnchorSpec<Anchor> = {
       ...(blockIds ? { blockIds: blockIds as string[] } : {}),
       ...(diagram ? { diagram } : {}),
       quote: typeof value.quote === 'string' ? value.quote : '',
+      ...(value.verdict === 'waived' ? { verdict: 'waived' as const } : {}),
       ...(textRanges
         ? {
             textRanges: (textRanges as TextRangeAnchor[]).map(({ blockId, quote, start }) => ({
@@ -137,6 +141,7 @@ export const documentAnchors: AnchorSpec<Anchor> = {
   same: (a, b) =>
     a.quote === b.quote &&
     JSON.stringify(a.diagram ?? null) === JSON.stringify(b.diagram ?? null) &&
+    a.verdict === b.verdict &&
     anchorBlockIds(a).length === anchorBlockIds(b).length &&
     anchorBlockIds(a).every((id, index) => id === anchorBlockIds(b)[index]) &&
     a.textRanges?.length === b.textRanges?.length &&

@@ -13,6 +13,7 @@ import { remoteCommentCursor } from '../remote-identity';
 import { RemoteTransferError } from '../remote-transfer';
 import { artifactStateWarnings } from '../state';
 import { requestStorageAdmission } from '../storage/request-admission';
+import { verifyItems } from '../verify-items';
 import { ASK_OPS, serveAgentAsks } from './agent-asks';
 import { readCommentBody } from './comments';
 import type { HttpRoute } from './table';
@@ -108,6 +109,46 @@ async function serveAgentComments(
           }
         : documents.receiptSnapshot(id, receipt.reader, fields.all === true, admit),
     );
+    return;
+  }
+  if (fields.op === 'verify-items' || fields.op === 'waive') {
+    const items = await verifyItems(ctx, id);
+    if (fields.op === 'verify-items') {
+      sendJson(res, 200, { type: 'verify-items', artifact: `document/${id}`, ...items });
+      return;
+    }
+    const gap = items.gaps.find((entry) => entry.id === fields.gap);
+    if (!gap) {
+      sendJson(res, 400, {
+        error: items.legacyGaps
+          ? `document/${id} was generated before unverified items had IDs; generate the verification report again with verify-report`
+          : `no unverified item ${String(fields.gap)} in document/${id}. Items: ${items.gaps.map((entry) => entry.id).join(', ') || 'none'}`,
+      });
+      return;
+    }
+    if (gap.threadId) {
+      sendJson(res, 200, {
+        type: 'gap-waived',
+        artifact: `document/${id}`,
+        gap: gap.id,
+        threadId: gap.threadId,
+        unchanged: true,
+      });
+      return;
+    }
+    const text = typeof fields.text === 'string' && fields.text.trim() ? fields.text : 'Waived';
+    const written = documents.applyAgentCommentOp(
+      id,
+      { op: 'add', blockId: gap.id, quote: '', verdict: 'waived', text },
+      agent,
+      requestStorageAdmission(req),
+    );
+    sendJson(res, 200, {
+      type: 'gap-waived',
+      artifact: `document/${id}`,
+      gap: gap.id,
+      threadId: written.threadId,
+    });
     return;
   }
   if ((ASK_OPS as readonly unknown[]).includes(fields.op)) {

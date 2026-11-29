@@ -16,3 +16,7 @@ test('a comment on a Mermaid node or edge is labelled with where it points', () 
   ).toBe('A → B #2');
   expect(anchorLabel({ blockId: 'm', quote: '' })).toBe('Whole block');
 });
+
+test('a waived unverified item is labelled as waived', () => {
+  expect(anchorLabel({ blockId: 'gap-1', quote: '', verdict: 'waived' })).toBe('Waived');
+});

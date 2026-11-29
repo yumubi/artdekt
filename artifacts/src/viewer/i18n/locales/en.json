@@ -330,7 +330,8 @@
     "historyOffline": "Offline — history unavailable",
     "history": "History",
     "commentsLabel": "Comments",
-    "railComments": "Comments {{count}}"
+    "railComments": "Comments {{count}}",
+    "waived": "Waived"
   },
   "feedback": {
     "targetMissing": "The original comment or its target no longer exists.",
