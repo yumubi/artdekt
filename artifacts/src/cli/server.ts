@@ -2,7 +2,7 @@ import { machinePaths, readProjects } from '../server/machine';
 import { ARTIFACT_LOCATOR_SOURCE } from '../shared/ids';
 import { CliError, invocation, projectPaths } from './paths';
 import { readText } from './process';
-import { bindingFor, readConfig, request } from './remote-core';
+import { bindingFor, readConfig, remoteTarget, request } from './remote-core';
 
 const AGENT_ROUTE = new RegExp(
   `^/api/agent/(document|artboard|slides|storyboard|whiteboard)/(${ARTIFACT_LOCATOR_SOURCE})/(comments|check|changes|review|scene)$`,
@@ -48,16 +48,19 @@ export function serverClient(projectDir: string) {
       async call(method: string, route: string, body?: unknown): Promise<ServerResponse> {
         const document = /^\/api\/document\/([\w-]+)\/feedback\/approvals$/.exec(route)?.[1];
         if (document && method === 'GET') {
+          const target = remoteTarget(binding, `document/${document}`);
           const result = await request(
             binding.origin,
-            `/api/remote/projects/${encodeURIComponent(binding.projectId)}/feedback/approvals/${encodeURIComponent(document)}`,
+            `/api/remote/projects/${encodeURIComponent(target.projectId)}/feedback/approvals/${encodeURIComponent(target.artifact.split('/')[1]!)}`,
             { method, token: credential.token },
           );
           return { status: result.status, json: result.json };
         }
         const match = AGENT_ROUTE.exec(route);
         if (!match) throw new CliError('This command cannot use the remote agent API');
-        const remoteRoute = `/api/remote/projects/${encodeURIComponent(binding.projectId)}/agent/${match[1]}/${match[2]}/${match[3]}`;
+        // A pulled-under-another-name artifact answers for the one it came from.
+        const target = remoteTarget(binding, `${match[1]}/${match[2]}`);
+        const remoteRoute = `/api/remote/projects/${encodeURIComponent(target.projectId)}/agent/${target.artifact}/${match[3]}`;
         const result = await request(binding.origin, remoteRoute, {
           method,
           body,

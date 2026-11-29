@@ -39,7 +39,22 @@ export interface RemoteBinding {
   cursor?: string;
   origin: string;
   projectId: string;
-  revisions: Record<string, { remote: string; local: string }>;
+  revisions: Record<string, RemoteRevision>;
+}
+/**
+ * The last synchronization of one local artifact. `source` and `projectId` say where it lives on
+ * the server when that is not the same id in the linked project (pull --as, pull --project).
+ */
+export interface RemoteRevision {
+  local: string;
+  projectId?: string;
+  remote: string;
+  source?: string;
+}
+/** Where a local artifact lives on the server. */
+export function remoteTarget(binding: RemoteBinding, artifact: string) {
+  const entry = binding.revisions[artifact];
+  return { projectId: entry?.projectId ?? binding.projectId, artifact: entry?.source ?? artifact };
 }
 interface RemoteConfig {
   bindings: Record<string, RemoteBinding>;
@@ -326,7 +341,8 @@ export function artifactRoute(binding: RemoteBinding, artifact: string) {
     throw new CliError(
       '--artifact must be document/<id>, artboard/<id>, html/<id>, slides/<id>, storyboard/<id> or whiteboard/<id>',
     );
-  return `/api/remote/projects/${encodeURIComponent(binding.projectId)}/artifacts/${artifact}`;
+  const target = remoteTarget(binding, artifact);
+  return `/api/remote/projects/${encodeURIComponent(target.projectId)}/artifacts/${target.artifact}`;
 }
 function validName(name: string, type: ArtifactType): boolean {
   const parts = name.split('/');
@@ -617,6 +633,7 @@ export function saveRevision(
   remote: string,
   local: string,
   expected: Pick<RemoteBinding, 'origin' | 'projectId'>,
+  target?: Pick<RemoteRevision, 'projectId' | 'source'>,
 ) {
   const project = projectKey(dir);
   updateConfig((config) => {
@@ -625,7 +642,13 @@ export function saveRevision(
       throw new CliError(
         'Project binding changed during transfer; remote write may have succeeded, relink before retrying',
       );
-    binding.revisions[artifact] = { remote, local };
+    const { source, projectId } = target ?? binding.revisions[artifact] ?? {};
+    binding.revisions[artifact] = {
+      remote,
+      local,
+      ...(source && source !== artifact ? { source } : {}),
+      ...(projectId && projectId !== binding.projectId ? { projectId } : {}),
+    };
   });
 }
 export function sleep(ms: number) {
