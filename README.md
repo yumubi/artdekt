@@ -32,6 +32,66 @@
 
 ---
 
+## 当前进度（2026-11-29）
+
+这个仓库目前处于**学习/验证场景下的本地作品工作台**阶段：主干功能可用，按项目逐块补齐命令行和评审能力。每一块都有设计稿（`docs/specs/`）、测试和独立审阅记录，详细进度见 [工程进度](docs/ENGINEERING-SOURCE-STATUS.md)。
+
+| 部分                     | 状态   | 用户能做什么                                                                                                  |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------- |
+| 画板、文档、HTML、白板   | 可用   | 浏览器里查看、批注、改字；Agent 用 CLI 读批注、改源文件、回复                                                 |
+| 评审协议（项目 A）       | 完成   | 文档里的问题整页提交、终端代答；核验报告的通过 / 打回 / 豁免                                                  |
+| 开发服务器预览（项目 E） | 完成   | 把本机正在跑的网页（如 `localhost:5173`）接进工作台，在页面上直接批注                                         |
+| 小命令（项目 B）         | 完成   | `icons` 离线找图标名；`modules` 给作品打业务模块标签；`scene` 读白板结构并标出谁画的；`check --page` 检查单页 |
+| pull 整批拉取（项目 C）  | 完成   | 从自建 Hub 一次拉全部作品，每个作品给出状态；`--dry-run`、`--force`、`--as`、`--project`、按链接拉            |
+| 数据报告（项目 D）       | 未开始 | —                                                                                                             |
+| 幻灯片编辑、分镜视频     | 不投入 | 幻灯片只能只读打开；分镜视频这一轮不做                                                                        |
+
+**测试**：`artifacts` 下 288 个测试文件、2323 条用例，另有 hooks 56 条、Pi 14 条、发布脚本 19 条、文档站 18 条。最近一轮只有 1 条与启动打开浏览器有关的用例偶发失败，单独重跑通过。
+
+**已知问题**（不影响日常使用，记录在各项目的审阅台账里）：
+
+- 用 IP 登录 Hub、却从页面复制了域名形式的作品链接时，`pull <链接>` 会被拒绝；改用 `--artifact`。
+- 重新 `link` 会清空同步记录，之前用 `--project` 拉来的作品再 push 会推到新绑定的项目。
+- 同时保存白板和 Agent 写白板时，Agent 新加的元素可能被记成人画的。
+
+---
+
+## 给团队成员：从这个私有仓库安装
+
+前提：已被加入仓库协作者；本机有 Git、Node.js 22、pnpm 10。
+
+```bash
+git clone https://github.com/yumubi/artdekt.git
+cd artdekt/artifacts
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+构建完成后有两种用法：
+
+1. **自己在浏览器里看作品**：
+
+   ```bash
+   node dist/cli.cjs start --project-dir /绝对路径/你的项目 --no-open --foreground
+   ```
+
+   打开终端打印的完整 URL（带 `key`）。作品放在项目的 `.artdekt/artifacts/` 下，关掉进程不会删除作品。
+
+2. **让 Agent 用它**（以 Claude Code 为例）：
+
+   ```bash
+   cd /绝对路径/你的项目
+   claude --plugin-dir /绝对路径/artdekt
+   ```
+
+   插件会带上 `artifacts` Skill；在对话里让 Agent 画白板、写方案文档或做画板，它会自己调用 `skills/artifacts/app/artdekt.cjs`。Codex、Pi、Antigravity、GitHub Copilot CLI 的接法见 [安装说明](docs/install.md#agent-集成)。
+
+想多台电脑共用一个工作台时，按 [自托管部署](docs/self-hosting.md) 起一台 Hub，再用 [远程 CLI](docs/remote-cli.md) 的 `login`、`link`、`pull`、`push`。
+
+更新：`git pull` 后在 `artifacts/` 里重新 `pnpm install --frozen-lockfile && pnpm build`，再重启 `start`。
+
+---
+
 ## 快速开始
 
 ### 1. 从源码构建
