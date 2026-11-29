@@ -1137,3 +1137,31 @@ test("lists a project's artifacts with revisions and links, never trashed ones, 
   ).toBe(404);
   expect((await fx.request(`${base}/artifacts`)).status).toBe(401);
 });
+
+test('one unreadable artifact does not hide the rest of the project from the list', async () => {
+  const fx = await fixture();
+  const { headers } = await fx.login();
+  const base = `/api/remote/projects/${fx.id(fx.alpha)}`;
+  const put = await fx.request(`${base}/artifacts/html/fine`, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      baseRevision: null,
+      files: { 'index.html': encode('<!doctype html><p>fine</p>') },
+    }),
+  });
+  expect(put.status).toBe(200);
+  // An agent still writing it: the directory is there, its main file is not.
+  fs.mkdirSync(path.join(fx.alpha, '.artdekt/artifacts/html/half'), { recursive: true });
+  fs.writeFileSync(path.join(fx.alpha, '.artdekt/artifacts/html/half/style.css'), 'p{}');
+  const listed = await fx.request(`${base}/artifacts`, { headers });
+  expect(listed.status).toBe(200);
+  const { artifacts } = (await listed.json()) as {
+    artifacts: { artifact: string; revision: string | null; error?: string }[];
+  };
+  expect(artifacts.find((entry) => entry.artifact === 'html/fine')!.revision).toMatch(/^sha256:/);
+  expect(artifacts.find((entry) => entry.artifact === 'html/half')).toMatchObject({
+    revision: null,
+    error: expect.any(String),
+  });
+});

@@ -53,7 +53,7 @@ interface FakeHub {
 /** A Hub with several projects, each holding artifacts; it records every request. */
 async function fakeHub(
   projects: { id: string; name: string }[],
-  options: { list?: boolean } = {},
+  options: { list?: boolean; revoked?: string[] } = {},
 ): Promise<FakeHub> {
   const store = new Map<string, Map<string, Stored>>(projects.map(({ id }) => [id, new Map()]));
   let next = 0;
@@ -65,7 +65,13 @@ async function fakeHub(
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(body));
     };
-    if (url.pathname === '/api/remote/projects') return send(200, { projects });
+    if (url.pathname === '/api/remote/projects')
+      return send(200, {
+        projects: projects.filter(({ id }) => !options.revoked?.includes(id)),
+      });
+    // A project this device may no longer read answers like a route that is not there.
+    if (options.revoked?.some((id) => url.pathname.startsWith(`/api/remote/projects/${id}/`)))
+      return send(404, { error: '项目或接口不存在', code: 'not_found' });
     const listed = /^\/api\/remote\/projects\/([\w-]+)\/artifacts$/.exec(url.pathname);
     if (listed && options.list !== false && store.has(listed[1]!))
       return send(200, {
@@ -467,4 +473,38 @@ test("an artifact bound to another project's artifact is a name clash, not an up
   ).toEqual({
     'document/team-plan': 'created',
   });
+});
+
+test('a project this device can no longer read says so, not that the Hub is old', async () => {
+  const hub = await fakeHub(
+    [
+      { id: 'p1', name: 'Personal' },
+      { id: 'p2', name: 'Team' },
+    ],
+    { revoked: ['p1'] },
+  );
+  linkTo(hub, 'p1');
+  await expect(run('pull')).rejects.toThrow(
+    'This device can no longer read project p1; run artdekt link again, or ask the Hub owner to grant it',
+  );
+});
+
+test('a local copy the Hub has rewritten since push is updated, and push says how', async () => {
+  const hub = await fakeHub([{ id: 'p1', name: 'Personal' }]);
+  linkTo(hub, 'p1');
+  hub.set('p1', 'document/plan', doc('normalized by the hub'));
+  expect((await run('pull')).code).toBe(0);
+  // What a push whose local refresh failed leaves: the Hub revision, the local files' own hash.
+  applyLocalFiles(project, 'document/plan', doc('as the agent wrote it'));
+  updateConfig((config) => {
+    config.bindings[projectKey(project)]!.revisions['document/plan']!.local = filesHash(
+      local('document/plan'),
+    );
+  });
+  const { code, out } = await run('pull', { artifact: 'document/plan' });
+  expect(code).toBe(0);
+  expect(statuses(out)).toEqual({ 'document/plan': 'updated' });
+  expect(local('document/plan')).toEqual(doc('normalized by the hub'));
+  const source = fs.readFileSync(path.resolve(__dirname, '../src/cli/remote-commands.ts'), 'utf8');
+  expect(source).not.toContain('--backup-local if needed');
 });

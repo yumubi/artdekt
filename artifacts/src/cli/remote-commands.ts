@@ -287,7 +287,7 @@ async function push(dir: string, artifact: string | undefined, emit: Emit) {
           url: result.json.url,
           revision: result.json.revision,
           localSyncFailed: (error as Error).message,
-          recovery: `Review local files, then run artdekt pull --artifact ${artifact} --backup-local if needed`,
+          recovery: `Review local files, then run artdekt pull --artifact ${artifact} --force if needed`,
         });
         return 2;
       }
@@ -299,7 +299,7 @@ async function push(dir: string, artifact: string | undefined, emit: Emit) {
         url: result.json.url,
         revision: result.json.revision,
         localChangedDuringUpload: true,
-        recovery: `Review local files, then run artdekt pull --artifact ${artifact} --backup-local if needed`,
+        recovery: `Review local files, then run artdekt pull --artifact ${artifact} --force if needed`,
       });
       return 2;
     }

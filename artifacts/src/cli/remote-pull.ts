@@ -129,8 +129,14 @@ async function resolveProject(dir: string, wanted: string | undefined, linked: s
   const projects = Array.isArray(response?.json.projects)
     ? (response!.json.projects as { id: string; name: string }[])
     : [];
-  if (wanted === undefined)
+  if (wanted === undefined) {
+    // The Hub answers a project this device may no longer read like a route it lacks.
+    if (response?.status === 200 && !projects.some((entry) => entry.id === linked))
+      throw new CliError(
+        `This device can no longer read project ${linked}; run artdekt link again, or ask the Hub owner to grant it`,
+      );
     return { id: linked, name: projects.find((entry) => entry.id === linked)?.name };
+  }
   if (!response || response.status !== 200)
     throw permissionError(response?.status ?? 0, response?.json ?? {});
   const byId = projects.find((entry) => entry.id === wanted);
@@ -200,7 +206,13 @@ async function pullOne(
       if (!exists) status = 'created';
       else if (elsewhere) status = 'name_clash';
       else if (!synced) status = localHash === filesHash(remote.files) ? 'bound' : 'name_clash';
-      else if (synced.remote === remote.revision) status = edited ? 'local_ahead' : 'up_to_date';
+      else if (synced.remote === remote.revision)
+        // Unedited but not the Hub's bytes: a push whose local refresh did not finish.
+        status = edited
+          ? 'local_ahead'
+          : synced.local === filesHash(remote.files)
+            ? 'up_to_date'
+            : 'updated';
       else status = edited ? 'conflict' : 'updated';
       const forced = options.force && (status === 'conflict' || status === 'name_clash');
       if (forced) status = 'updated';

@@ -125,13 +125,24 @@ export function createRemoteApi(options: Options) {
         const mounted = await options.mount(project.dir);
         const artifacts = listArtifacts(path.join(project.dir, '.artdekt', 'artifacts'))
           .artifacts.filter(({ type, id }) => !findTrashedArtifact(project.dir, type, id))
-          .flatMap(({ type, id }) => {
-            const { revision } = readRemoteArtifact(project.dir, `${type}/${id}`);
-            if (revision === null) return [];
-            const link = new URL(mounted.linkFor(type, id));
-            link.searchParams.delete('key');
-            return [{ artifact: `${type}/${id}`, revision, url: link.href }];
-          });
+          .flatMap(
+            ({
+              type,
+              id,
+            }): { artifact: string; error?: string; revision: string | null; url: string }[] => {
+              const link = new URL(mounted.linkFor(type, id));
+              link.searchParams.delete('key');
+              const artifact = `${type}/${id}`;
+              // One artifact being written or broken must not hide the rest; pull reports it.
+              try {
+                const { revision } = readRemoteArtifact(project.dir, artifact);
+                return revision === null ? [] : [{ artifact, revision, url: link.href }];
+              } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                return [{ artifact, revision: null, url: link.href, error: message }];
+              }
+            },
+          );
         sendJson(res, 200, { artifacts });
         return true;
       }
