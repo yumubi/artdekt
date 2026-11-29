@@ -1,4 +1,5 @@
 import type { CommandSpec } from './command';
+import { moduleHint } from './modules';
 import { ARTIFACT_ERROR, ARTIFACT_PATTERN, CliError, invocation } from './paths';
 import { serverClient } from './server';
 import type { Emit } from './start';
@@ -19,7 +20,14 @@ export async function check(options: CheckOptions, emit: Emit): Promise<number> 
     );
   }
   if (status < 200 || status >= 300) throw new CliError(json.error || `HTTP ${status}`);
-  emit({ type: 'checked', artifact: options.artifact, ...json });
+  // A module hint is for the human's judgment: it shows up, but never as a warning to fix.
+  const hint = moduleHint(server.project, options.artifact);
+  emit({
+    type: 'checked',
+    artifact: options.artifact,
+    ...json,
+    ...(hint ? { hints: [hint] } : {}),
+  });
   // 3 is the CLI's "issues found" code: an agent's script can tell there is something to fix.
   return Array.isArray(json.warnings) && json.warnings.length > 0 ? 3 : 0;
 }
@@ -43,7 +51,11 @@ export function checkText(value: Record<string, unknown>): string | null {
     ...(value.ran === false ? ['not run in a browser yet'] : []),
     ...(unrun.length ? [`not run in a browser yet: ${unrun.join(', ')}`] : []),
   ];
-  return lines.length ? `${value.artifact}\n${lines.join('\n')}` : `${value.artifact}: no warnings`;
+  const hints = ((value.hints as string[] | undefined) ?? []).map((hint) => `hint: ${hint}`);
+  const head = lines.length
+    ? `${value.artifact}\n${lines.join('\n')}`
+    : `${value.artifact}: no warnings`;
+  return [head, ...hints].join('\n');
 }
 
 export const checkCommand: CommandSpec = {

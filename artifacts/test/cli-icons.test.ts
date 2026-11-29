@@ -9,7 +9,10 @@ import { expect, test } from 'vitest';
 import index from '../src/cli/icon-index.json';
 import { iconsCommand, searchIcons } from '../src/cli/icons';
 
-async function run(positionals: string[], values: Record<string, unknown> = {}) {
+async function run(
+  positionals: string[],
+  values: Record<string, string | boolean | undefined> = {},
+) {
   let output: Record<string, unknown> | undefined;
   let error: unknown;
   try {

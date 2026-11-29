@@ -8,6 +8,7 @@ import { doctorCommand } from './doctor';
 import { feedbackHostCommand } from './feedback-host';
 import { getCommand } from './get';
 import { iconsCommand } from './icons';
+import { modulesCommand } from './modules';
 import { previewCommand } from './preview';
 import { questionAnswerCommand } from './question-answer';
 import { remoteCommands } from './remote-commands';
@@ -33,6 +34,7 @@ export const COMMANDS: CommandSpec[] = [
   verifyReportCommand,
   commentCommand,
   iconsCommand,
+  modulesCommand,
   previewCommand,
   doctorCommand,
   feedbackHostCommand,
