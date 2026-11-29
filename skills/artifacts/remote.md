@@ -66,10 +66,28 @@ artdekt check --artifact document/plan
 artdekt comment reply --artifact document/plan --thread "$thread" --text "已修改并上传，检查通过。"
 ```
 
-Inspect each result before proceeding. If pull refuses local changes, preserve and
-compare them. `pull --backup-local` writes a private base64 file manifest backup
-before replacing source; read that backup and merge the intended edits afterward.
-This flag is permission to replace after backup, not automatic merging. A push
+Inspect each result before proceeding. `pull` without `--artifact` pulls every
+artifact of the linked project; add `--dry-run` to see what it would do first.
+Each artifact gets a status that says what to do next:
+
+| Status        | Meaning and next step                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `created`     | Downloaded; it was not here                                                                            |
+| `updated`     | Replaced with the newer Hub version; nothing here was edited                                           |
+| `bound`       | The same content was already here; only the sync record was written                                    |
+| `up_to_date`  | Nothing newer on the Hub                                                                               |
+| `local_ahead` | Edited here, Hub unchanged: push it                                                                    |
+| `conflict`    | Edited here and changed on the Hub; nothing written. Compare with `get`, merge, or take the Hub's copy |
+| `name_clash`  | The directory holds something else; nothing written. Pull under another id with `--as <id>`            |
+| `failed`      | The download or write failed; the local copy is as it was                                              |
+
+Exit code 2 means a conflict or name clash waits for you; 5 means something failed.
+`pull --artifact <type>/<id> --force` takes the Hub version over local edits after
+writing a private base64 file manifest backup, and prints its path; read that
+backup and merge the intended edits afterward. It is permission to replace after
+backup, not automatic merging. `--as <id>` pulls one artifact (by `--artifact` or
+by its Hub link) under another local id, and `--project <id-or-name>` pulls from
+another project on the same Hub; both keep pushing to where they came from. A push
 conflict requires a new pull/compare/merge; there is no force-upload shortcut.
 A nonzero push with `localChangedDuringUpload` or `localSyncFailed` means the server
 may have accepted the upload but local reconciliation is incomplete: follow its

@@ -26,7 +26,7 @@
 | P1 `get`                                                                                                                               | 已还原                                | 不启动服务列出、读取作品                                                                                                                                                                                           |
 | P1 `scene`、`icons`、`report`、`storyboard`、`preview`、`modules`                                                                      | `report`、`storyboard` 未做，其余已做 | `preview` 见项目 E，`scene`、`icons`、`modules` 见项目 B；`report` 是项目 D，`storyboard` 按决定不做，之后的 M3 范围没有包含，也没有评估过；`icons` 只有参考文档 `icons.md`，没有命令                              |
 | P1 `comment` 独有选项（按位置评论、认领与回执、分页、在评论里提问）                                                                    | 大部分还原                            | 项目 A：预览、读取、回执确认，分页与筛选，白板回执，画板组筛选，Mermaid 节点和连线评论，画板核验组的终端 pass/reject，文档问题整页提交与终端代答（answer/submit/note），核验报告的 pass/reject/waive（见"项目 A"） |
-| P1 `changes` 独有选项（`--all/--cursor/--limit/--receipt/--save/--snapshot`）、`check --page`、`pull --dry-run/--force/--as/--project` | 部分还原                              | `changes` 的预览、`--detail`、`ack --receipt`、`--all`、`--limit/--cursor`、`--save` 已做（项目 A，`ecb5bbd`）；`check --page` 在项目 B，`pull` 的选项在项目 C                                                     |
+| P1 `changes` 独有选项（`--all/--cursor/--limit/--receipt/--save/--snapshot`）、`check --page`、`pull --dry-run/--force/--as/--project` | 部分还原                              | `changes` 的预览、`--detail`、`ack --receipt`、`--all`、`--limit/--cursor`、`--save` 已做（项目 A，`ecb5bbd`）；`check --page` 在项目 B，`pull` 的选项在项目 C（已做）                                             |
 | P1 官方云与分发命令（`publish`、`config`、`update`、`install`、`uninstall`、`dev`、`hook`、`daemon`）                                  | 不做                                  | 产品边界：不接入官方云、不分发上游包                                                                                                                                                                               |
 | P2 HTTP 与页面差异                                                                                                                     | 不需要                                | 两边各自服务自己的功能                                                                                                                                                                                             |
 | 1.111.0 选案轮次先写入再推送                                                                                                           | 未核实                                | 报告里标"核实 + 补用例"，没有做                                                                                                                                                                                    |
@@ -265,3 +265,11 @@ e2e 实测（`artdekt-e2e` 项目，文档 `document/review-e2e`）：
 - `check --page`：检查每一页能否读取，`--page` 只查一页。
 - 收尾：选案轮次「先落盘再推送」有了用例；Pi 用例不再连到本机真实 Hub，e2e 服务开着时 14/14。
 - e2e：在 e2e 服务上 Agent 写白板 → 浏览器里画一个矩形并保存 → `scene` 显示新矩形为 human、Agent 的元素仍为 agent；e2e 中发现「页面补字段被算成人改过」并修复。
+
+## 项目 C：pull 整批拉取与选项
+
+设计见 `docs/specs/2026-11-29-pull-options-design.md`。1.111.4 的 `pull` 除参数校验外都要先登录 Cloud，对照依据只有帮助文本和两条参数报错（`.git/artdekt-blackbox/2026-11-29/c-*`，不提交）。
+
+- Hub 新增 `GET /api/remote/projects/<id>/artifacts`，列出项目作品的修订号和链接，回收站里的不列出。
+- `pull` 不带参数时拉全部作品，每个作品给出 8 种状态之一；`--dry-run` 不写；`--force` 覆盖前备份（`--backup-local` 是旧写法）。
+- `--as`、`--project`（id 或名字）、Hub 链接位置参数；同步记录多 `source`、`projectId`，push、评论、检查、审批都去对应远端作品。

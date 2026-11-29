@@ -46,7 +46,25 @@ artdekt check --artifact document/plan
 artdekt pull --artifact document/plan
 ```
 
-远端在上次同步之后变化，`push` 返回冲突。此时不要覆盖：先拉取并比较。若本地也有改动，普通 `pull` 拒绝覆盖；可以显式使用 `--backup-local` 将本地源码保存为受限权限的备份清单，再拉取远端。CLI 输出备份位置；合并自己需要保留的修改后重新上传。
+远端在上次同步之后变化，`push` 返回冲突。此时不要覆盖：先拉取并比较。若本地也有改动，`pull` 给出 `conflict` 状态、什么都不写；可以显式使用 `--force`（旧写法 `--backup-local` 仍可用）将本地源码保存为受限权限的备份清单，再拉取远端。CLI 输出备份位置；合并自己需要保留的修改后重新上传。
+
+### 整批拉取与选项
+
+```bash
+artdekt pull --dry-run
+artdekt pull
+artdekt pull --artifact document/plan --as plan-v2
+artdekt pull --project 设计评审
+artdekt pull "$LINK"
+```
+
+- 不带 `--artifact` 时拉绑定项目的全部作品（Hub 需要有列表接口；旧 Hub 只能用 `--artifact`）。
+- 每个作品给一个状态：`created`、`updated`、`bound`、`up_to_date`、`local_ahead`、`conflict`、`name_clash`、`failed`。有 `conflict` 或 `name_clash` 时退出码 2，有 `failed` 时退出码 5。
+- `--dry-run`：只报告状态，不写文件、不改同步记录。
+- `--as <id>`：只拉一个作品时可用，放到本地另一个 id 下；以后 push 推回原来的远端作品。
+- `--project <id 或名字>`：从同一台 Hub 的另一个项目拉，名字重复时要求给 id；拉下来的作品以后 push 推回那个项目。
+- 位置参数可以是 Hub 上的作品链接（`push` 输出的链接），带不带 `key` 都行。
+- 本地的同步记录里，换过名或来自别的项目的作品多两个字段 `source`、`projectId`，评论、检查等远端命令也跟着去对应作品。
 
 同步以显式命令为准，不自动合并两个不同版本，也不后台镜像整个目录。避免在同一作品上传/拉取时让另一个编辑器执行保存；CLI 会检查已观察到的并发修改，但无法锁住不遵守锁协议的外部程序。
 
