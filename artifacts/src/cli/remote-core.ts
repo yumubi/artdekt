@@ -342,7 +342,15 @@ export function artifactRoute(binding: RemoteBinding, artifact: string) {
       '--artifact must be document/<id>, artboard/<id>, html/<id>, slides/<id>, storyboard/<id> or whiteboard/<id>',
     );
   const target = remoteTarget(binding, artifact);
-  return `/api/remote/projects/${encodeURIComponent(target.projectId)}/artifacts/${target.artifact}`;
+  return targetRoute(target.projectId, target.artifact);
+}
+/** The Hub route of an artifact in a project. */
+export function targetRoute(projectId: string, artifact: string) {
+  if (!KEY.test(artifact))
+    throw new CliError(
+      '--artifact must be document/<id>, artboard/<id>, html/<id>, slides/<id>, storyboard/<id> or whiteboard/<id>',
+    );
+  return `/api/remote/projects/${encodeURIComponent(projectId)}/artifacts/${artifact}`;
 }
 function validName(name: string, type: ArtifactType): boolean {
   const parts = name.split('/');

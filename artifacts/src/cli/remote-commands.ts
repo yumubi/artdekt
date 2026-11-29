@@ -1,6 +1,4 @@
-import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
 
 import type { CommandSpec } from './command';
 import { feedbackCommand, feedbackOptions } from './feedback';
@@ -9,7 +7,6 @@ import {
   applyLocalFiles,
   artifactRoute,
   authenticatedRequest,
-  backupHome,
   bindingFor,
   filesHash,
   localFiles,
@@ -17,7 +14,6 @@ import {
   openBrowser,
   projectKey,
   readConfig,
-  type RemoteArtifact,
   request,
   saveRevision,
   sleep,
@@ -25,6 +21,7 @@ import {
   validateFiles,
   withArtifactLock,
 } from './remote-core';
+import { permissionError, pullArtifacts, pullText, validSnapshot } from './remote-pull';
 import { remoteGuide } from './skills';
 import type { Emit } from './start';
 
@@ -35,30 +32,12 @@ const artifactOption = {
     help: 'Document, artboard, HTML, slides, storyboard or whiteboard artifact',
   },
 };
-const permissionError = (status: number, json: Record<string, any>) =>
-  new CliError(typeof json.error === 'string' ? json.error : `Remote API returned HTTP ${status}`);
-const validSnapshot = (artifact: string, value: Record<string, any>): value is RemoteArtifact => {
-  if (
-    !(value.revision === null || typeof value.revision === 'string') ||
-    !value.files ||
-    typeof value.files !== 'object'
-  )
-    return false;
-  try {
-    validateFiles(artifact, value.files as Record<string, string>);
-    if (!artifact.startsWith('slides/') && !artifact.startsWith('storyboard/')) return true;
-    const empty = Object.keys(value.files).length === 0;
-    return value.revision === null ? empty : !empty && /^sha256:[a-f0-9]{64}$/.test(value.revision);
-  } catch {
-    return false;
-  }
-};
-
 async function remoteSnapshot(dir: string, artifact: string) {
   const { binding } = bindingFor(dir);
   const result = await authenticatedRequest(dir, artifactRoute(binding, artifact));
   if (result.status !== 200) throw permissionError(result.status, result.json);
-  if (!validSnapshot(artifact, result.json)) throw new CliError('Remote returned an invalid artifact snapshot');
+  if (!validSnapshot(artifact, result.json))
+    throw new CliError('Remote returned an invalid artifact snapshot');
   return result.json;
 }
 
@@ -327,46 +306,6 @@ async function push(dir: string, artifact: string | undefined, emit: Emit) {
     return 0;
   });
 }
-async function pull(dir: string, artifact: string | undefined, backupLocal: boolean, emit: Emit) {
-  if (!artifact) throw new CliError('pull needs --artifact <type>/<id>');
-  return withArtifactLock(dir, artifact, async () => {
-    const { binding } = bindingFor(dir);
-    const remote = await remoteSnapshot(dir, artifact);
-    if (remote.revision === null) throw new CliError(`${artifact} does not exist remotely`);
-    const local = localFiles(dir, artifact);
-    const previous = binding.revisions[artifact];
-    const hasChanges =
-      Object.keys(local).length > 0 && (!previous || previous.local !== filesHash(local));
-    if (hasChanges && !backupLocal)
-      throw new CliError(
-        `${artifact} has local changes or is not yet synchronized; refusing to overwrite. Use pull --backup-local to preserve them before replacement`,
-      );
-    let backup: string | undefined;
-    if (hasChanges) {
-      const safeName = artifact.replace('/', '-');
-      const backupDir = backupHome();
-      backup = path.join(backupDir, `${Date.now()}-${process.pid}-${safeName}.json`);
-      fs.writeFileSync(backup, JSON.stringify({ artifact, files: local }), {
-        flag: 'wx',
-        mode: 0o600,
-      });
-    }
-    if (
-      bindingFor(dir).binding.origin !== binding.origin ||
-      bindingFor(dir).binding.projectId !== binding.projectId
-    )
-      throw new CliError('Project binding changed during pull; no local files were replaced');
-    applyLocalFiles(dir, artifact, remote.files, filesHash(local));
-    saveRevision(dir, artifact, remote.revision, filesHash(remote.files), binding);
-    emit({
-      type: 'remote-pulled',
-      artifact,
-      revision: remote.revision,
-      ...(backup ? { backup } : {}),
-    });
-    return 0;
-  });
-}
 async function watch(dir: string, once: boolean, reset: boolean, emit: Emit) {
   const project = projectKey(dir);
   const { binding } = bindingFor(dir);
@@ -495,13 +434,29 @@ const commands: CommandSpec[] = [
   {
     name: 'pull',
     summary: 'Download a single artifact with local change protection',
-    usage: ['--artifact <type>/<id> [--backup-local]'],
+    usage: ['[--artifact <type>/<id>] [--dry-run] [--force]'],
+    details:
+      'Pulls every artifact of the linked Hub project, or one with --artifact. Each gets a status: created, updated, bound (same content was already here), up_to_date, local_ahead (edited here; push it), conflict (edited here and changed on the Hub; nothing written), name_clash (the directory holds something else; nothing written), failed (the local copy is as it was). Comments and .state stay as they are.',
     options: {
       ...transferOptions,
-      'backup-local': { type: 'boolean', help: 'Back up changed local files before replacement' },
+      'dry-run': { type: 'boolean', help: 'Report what each artifact would do; write nothing' },
+      'force': {
+        type: 'boolean',
+        help: 'Take the Hub version over local edits (conflict) or a directory holding something else; the local files are backed up first',
+      },
+      // The older spelling of --force.
+      'backup-local': { type: 'boolean' },
     },
     run: ({ projectDir, values }, emit) =>
-      pull(projectDir, values.artifact as string | undefined, !!values['backup-local'], emit),
+      pullArtifacts(
+        projectDir,
+        {
+          artifact: values.artifact as string | undefined,
+          dryRun: !!values['dry-run'],
+          force: !!values.force || !!values['backup-local'],
+        },
+        emit,
+      ),
   },
   {
     name: 'watch',
@@ -531,8 +486,7 @@ export function remoteText(value: Record<string, unknown>): string | null {
       : `Removed local credentials; this device was already unauthorized.`;
   if (value.type === 'remote-pushed')
     return `Remote accepted ${value.artifact}: ${value.url || value.revision}${value.localChangedDuringUpload ? `; local files changed during upload. ${value.recovery}` : value.localSyncFailed ? `; local refresh failed: ${value.localSyncFailed}. ${value.recovery}` : ''}`;
-  if (value.type === 'remote-pulled')
-    return `Downloaded ${value.artifact}.${value.backup ? ` Local copy: ${value.backup}` : ''}`;
+  if (value.type === 'remote-pull') return pullText(value);
   if (value.type === 'remote-event')
     return `${value.artifact || 'Project'}: ${value.eventType || 'changed'} (${value.id})`;
   return JSON.stringify(value);

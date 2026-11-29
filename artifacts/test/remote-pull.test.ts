@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
-import { remoteCommands } from '../src/cli/remote-commands';
+import { remoteCommands, remoteText } from '../src/cli/remote-commands';
 import {
   applyLocalFiles,
   filesHash,
@@ -181,4 +181,145 @@ test('a renamed or borrowed artifact pushes and comments go to where it came fro
     ]),
   );
   expect(hub.requests.some((entry) => entry.path.includes('plan-v2'))).toBe(false);
+});
+
+const local = (artifact: string) => localFiles(project, artifact);
+const revisions = () => readConfig().bindings[projectKey(project)]!.revisions;
+const statuses = (out: Record<string, unknown>[]) =>
+  Object.fromEntries(
+    (out[0]!.results as { artifact: string; status: string }[]).map((entry) => [
+      entry.artifact,
+      entry.status,
+    ]),
+  );
+
+/** Hub project p1 with four artifacts pulled once, then the second round's changes made. */
+async function secondRound() {
+  const hub = await fakeHub([{ id: 'p1', name: 'Personal' }]);
+  linkTo(hub, 'p1');
+  for (const id of ['still', 'ahead', 'newer', 'both']) hub.set('p1', `document/${id}`, doc(id));
+  const first = await run('pull');
+  expect(first.code).toBe(0);
+  expect(Object.values(statuses(first.out))).toEqual(['created', 'created', 'created', 'created']);
+
+  hub.set('p1', 'document/fresh', doc('fresh'));
+  hub.set('p1', 'document/same', doc('same'));
+  applyLocalFiles(project, 'document/same', doc('same'));
+  hub.set('p1', 'document/other', doc('hub other'));
+  applyLocalFiles(project, 'document/other', doc('mine'));
+  applyLocalFiles(project, 'document/ahead', doc('ahead, edited here'));
+  hub.set('p1', 'document/newer', doc('newer on the hub'));
+  hub.set('p1', 'document/both', doc('both, hub side'));
+  applyLocalFiles(project, 'document/both', doc('both, my side'));
+  return hub;
+}
+
+test('each artifact gets the status that says what to do next', async () => {
+  await secondRound();
+  const before = revisions();
+  const { code, out } = await run('pull');
+  expect(statuses(out)).toEqual({
+    'document/still': 'up_to_date',
+    'document/ahead': 'local_ahead',
+    'document/newer': 'updated',
+    'document/both': 'conflict',
+    'document/fresh': 'created',
+    'document/same': 'bound',
+    'document/other': 'name_clash',
+  });
+  // Conflicts and clashes wait for a person.
+  expect(code).toBe(2);
+  expect(local('document/fresh')).toEqual(doc('fresh'));
+  expect(local('document/same')).toEqual(doc('same'));
+  expect(revisions()['document/same']).toBeDefined();
+  expect(local('document/other')).toEqual(doc('mine'));
+  expect(revisions()['document/other']).toBeUndefined();
+  expect(local('document/ahead')).toEqual(doc('ahead, edited here'));
+  expect(local('document/newer')).toEqual(doc('newer on the hub'));
+  expect(local('document/both')).toEqual(doc('both, my side'));
+  expect(revisions()['document/both']).toEqual(before['document/both']);
+
+  const text = remoteText(out[0]!)!;
+  expect(text.split('\n')[0]).toBe(
+    'Pull: 7 artifacts from Personal · 1 created · 1 updated · 1 bound · 1 up_to_date · 1 local_ahead · 1 conflict · 1 name_clash',
+  );
+  expect(text).toContain(
+    '  local_ahead document/ahead · edited here; push it: artdekt push --artifact document/ahead',
+  );
+  expect(text).toContain(
+    '  conflict    document/both · edited here and changed on the Hub; compare with get, then pull --artifact document/both --force',
+  );
+  expect(text).toContain(
+    '  name_clash  document/other · the directory holds something else; pull it under another id with --as <id>, or replace it with --force',
+  );
+});
+
+test('--dry-run reports the same statuses and writes nothing', async () => {
+  await secondRound();
+  const config = JSON.stringify(readConfig());
+  const files = JSON.stringify(
+    ['fresh', 'same', 'other', 'ahead', 'newer', 'both'].map((id) => local(`document/${id}`)),
+  );
+  const { code, out } = await run('pull', { 'dry-run': true });
+  expect(code).toBe(2);
+  expect(statuses(out)['document/newer']).toBe('updated');
+  expect(statuses(out)['document/fresh']).toBe('created');
+  expect(JSON.stringify(readConfig())).toBe(config);
+  expect(
+    JSON.stringify(
+      ['fresh', 'same', 'other', 'ahead', 'newer', 'both'].map((id) => local(`document/${id}`)),
+    ),
+  ).toBe(files);
+  expect(fs.existsSync(path.join(project, '.artdekt/artifacts/document/fresh'))).toBe(false);
+  expect(remoteText(out[0]!)!.split('\n')[0]).toMatch(
+    /^Pull \(dry run, nothing written\): 7 artifacts from Personal/,
+  );
+});
+
+test('--force takes the Hub version over local edits and keeps a backup', async () => {
+  const hub = await secondRound();
+  for (const flag of ['force', 'backup-local']) {
+    if (flag === 'backup-local') {
+      hub.set('p1', 'document/both', doc('both, hub again'));
+      applyLocalFiles(project, 'document/both', doc('both, mine again'));
+    }
+    const { code, out } = await run('pull', { artifact: 'document/both', [flag]: true });
+    expect(code).toBe(0);
+    const [result] = out[0]!.results as { status: string; backup: string }[];
+    expect(result!.status).toBe('updated');
+    expect(local('document/both')).toEqual(hub.get('p1', 'document/both')!.files);
+    expect(JSON.parse(fs.readFileSync(result!.backup, 'utf8')).files).toEqual(
+      doc(flag === 'force' ? 'both, my side' : 'both, mine again'),
+    );
+    expect(remoteText(out[0]!)).toContain(`local copy: ${result!.backup}`);
+  }
+  const clash = await run('pull', { artifact: 'document/other', force: true });
+  expect(clash.code).toBe(0);
+  expect(local('document/other')).toEqual(doc('hub other'));
+  expect(revisions()['document/other']).toBeDefined();
+});
+
+test('a failed download leaves that local copy as it was and the others go on', async () => {
+  const hub = await fakeHub([{ id: 'p1', name: 'Personal' }]);
+  linkTo(hub, 'p1');
+  hub.set('p1', 'document/empty', {});
+  hub.set('p1', 'document/fine', doc('fine'));
+  const { code, out } = await run('pull');
+  expect(code).toBe(5);
+  expect(statuses(out)).toEqual({ 'document/empty': 'failed', 'document/fine': 'created' });
+  expect(fs.existsSync(path.join(project, '.artdekt/artifacts/document/empty'))).toBe(false);
+  expect(remoteText(out[0]!)).toContain(
+    '  failed      document/empty · Refusing to replace local files with an empty artifact',
+  );
+});
+
+test('an older Hub without the list still pulls one artifact by name', async () => {
+  const hub = await fakeHub([{ id: 'p1', name: 'Personal' }], { list: false });
+  linkTo(hub, 'p1');
+  hub.set('p1', 'document/plan', doc('plan'));
+  await expect(run('pull')).rejects.toThrow(
+    'This Hub cannot list a project; update it, or pull one artifact with --artifact <type>/<id>',
+  );
+  expect((await run('pull', { artifact: 'document/plan' })).code).toBe(0);
+  expect(local('document/plan')).toEqual(doc('plan'));
 });
