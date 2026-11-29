@@ -103,6 +103,8 @@ export interface FeedbackQuestionInput {
   /** Who wrote the answer shown. */
   by?: AskActor;
   definition: DocumentQuestion;
+  /** The answer shown is a draft the next page submission would include. */
+  draft?: true;
   id: string;
   localSubmission?: { id: string; state: 'queued' | 'delivered'; withdrawable: boolean };
   previousDefinition?: DocumentQuestion;

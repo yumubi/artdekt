@@ -1,9 +1,9 @@
 import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { nanoid } from 'nanoid';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { type DocumentQuestion, sameDocumentQuestion } from '../../shared/document-questions';
+import type { AskActor } from '../../shared/feedback';
 import { FeedbackError, type QuestionMutation } from '../feedback/api';
 import { styles as feedback } from '../feedback/styles';
 import { useTranslation } from '../i18n';
@@ -37,8 +37,6 @@ const styles = stylex.create({
   hint: { color: cssVar.colorTextSecondary, fontSize: 13 },
 });
 
-const localHostNames = { agy: 'Antigravity', codex: 'Codex', dsh: 'DeepSeek Harness', pi: 'Pi' };
-
 type AnswerMutation = Exclude<QuestionMutation, { action: 'decide' }>;
 
 export function DocumentQuestionCard({ definition }: { definition: DocumentQuestion }) {
@@ -55,10 +53,8 @@ export function DocumentQuestionCard({ definition }: { definition: DocumentQuest
     version: string;
     viewVersion: string;
   } | null>(null);
-  const [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const intent = useRef<AnswerMutation | null>(null);
   const isApproval = definition.approve !== undefined;
   const approval = item?.approval;
   const decision = approval?.decision;
@@ -75,33 +71,22 @@ export function DocumentQuestionCard({ definition }: { definition: DocumentQuest
   const value = edit?.value ?? (previous ? '' : item?.answer) ?? '';
   const dirty = edit !== null;
   const conflict = dirty && item && edit.version !== item.version;
-  const task = item?.task;
-  const localSubmission = item?.localSubmission;
-  const locked = !!localSubmission || (!!task && task.state !== 'cancelled');
-  const destinations = [
-    ...(store?.localRecipients ?? []).map(({ host, id, label }) => ({
-      key: `local:${id}`,
-      name: t('question.localSession', { host: localHostNames[host], label }),
-      recipient: { localRecipient: id },
-    })),
-    ...(store?.connections ?? [])
-      .filter((c) => c.enabled && c.authorized)
-      .map((c) => ({
-        key: `lody:${c.id}`,
-        name: c.displayName,
-        recipient: { connectionId: c.id },
-      })),
-  ];
-  const destination =
-    destinations.find((item) => item.key === target) ??
-    (!target && destinations.length === 1 ? destinations[0] : undefined);
-  const valid = definition.options
-    ? definition.options.some((o) => o.id === value)
-    : !!value.trim();
+  const submission = item?.submission;
+  // Answers sent the old way, one question at a time, show their status until the page answers again.
+  const legacy = item && !item.by && !submission;
+  const task = legacy ? item.task : undefined;
+  const localSubmission = legacy ? item.localSubmission : undefined;
+  const locked = submission?.state === 'submitted';
+  const block = store?.block;
+  const holding = !isApproval && (dirty || (!!snapshot && !item));
+  useEffect(() => {
+    block?.(definition.id, holding);
+    return () => block?.(definition.id, false);
+  }, [block, definition.id, holding]);
+  const actor = (by: AskActor) => (by.kind === 'agent' ? by.name : t('question.you'));
   function change(next: string) {
     if (!item) return;
     setEdit({ value: next, version: edit?.version ?? item.version });
-    intent.current = null;
     setNotice('');
   }
   function chooseApproval(choice: string) {
@@ -166,43 +151,20 @@ export function DocumentQuestionCard({ definition }: { definition: DocumentQuest
     }
   }
   async function act(action: AnswerMutation['action']) {
-    if (
-      !store ||
-      !item ||
-      busy ||
-      (action === 'submit' && !destination) ||
-      (conflict && action !== 'withdraw')
-    )
-      return;
+    if (!store || !item || busy || (conflict && action !== 'withdraw')) return;
     setBusy(true);
     setNotice('');
     const request: AnswerMutation = { id: definition.id, version: item.version, action };
     if (action !== 'withdraw') request.answer = value;
-    if (action === 'submit' && destination) {
-      Object.assign(request, destination.recipient);
-      const last = intent.current;
-      request.submissionKey =
-        last &&
-        last.answer === value &&
-        last.connectionId === request.connectionId &&
-        last.localRecipient === request.localRecipient &&
-        last.version === item.version
-          ? last.submissionKey
-          : nanoid();
-      intent.current = request;
-    }
     try {
       await store.mutate(request);
       if (action !== 'withdraw') setEdit(null);
-      intent.current = null;
       setNotice(action === 'draft' ? 'question.saved' : '');
     } catch (error) {
       setNotice(
-        error instanceof FeedbackError && error.code === 'recipient_unavailable'
-          ? 'question.recipientUnavailable'
-          : error instanceof FeedbackError && error.status === 409
-            ? 'question.changed'
-            : 'question.failed',
+        error instanceof FeedbackError && error.status === 409
+          ? 'question.changed'
+          : 'question.failed',
       );
       await store.refresh();
     } finally {
@@ -299,6 +261,24 @@ export function DocumentQuestionCard({ definition }: { definition: DocumentQuest
               <div>{previousAnswer ?? item?.answer}</div>
             </div>
           )}
+          {item?.by?.kind === 'agent' && item.answer && (
+            <div {...stylex.props(styles.hint)}>
+              {t('question.recordedBy', { agent: item.by.name })}
+            </div>
+          )}
+          {submission?.state === 'submitted' && (
+            <div role="status" {...stylex.props(styles.hint)}>
+              {t('question.waiting')}
+            </div>
+          )}
+          {submission?.note && (
+            <div role="status" {...stylex.props(styles.hint)}>
+              {t('question.settledBy', {
+                agent: actor(submission.note.by),
+                note: submission.note.text,
+              })}
+            </div>
+          )}
           {localSubmission && (
             <div role="status">
               <strong>
@@ -343,46 +323,16 @@ export function DocumentQuestionCard({ definition }: { definition: DocumentQuest
             </div>
           )}
           {!locked && (
-            <>
-              {(destinations.length > 1 || (destinations.length === 1 && !destination)) && (
-                <select
-                  {...stylex.props(feedback.select)}
-                  aria-label={t('question.target')}
-                  value={destination?.key ?? ''}
-                  onChange={(e) => setTarget(e.target.value)}
-                >
-                  <option value="">{t('question.target')}</option>
-                  {destinations.map(({ key, name }) => (
-                    <option key={key} value={key}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <div {...stylex.props(feedback.row)}>
-                <button
-                  type="button"
-                  {...button}
-                  disabled={!item || !dirty || busy || !!conflict}
-                  onClick={() => void act('draft')}
-                >
-                  {t('question.save')}
-                </button>
-                <button
-                  type="button"
-                  {...stylex.props(feedback.button, feedback.primary)}
-                  disabled={!item || !valid || busy || !!conflict || !destination}
-                  onClick={() => void act('submit')}
-                >
-                  {t('question.submit', {
-                    agent: destination?.name ?? 'Agent',
-                  })}
-                </button>
-              </div>
-              {item && !destinations.length && (
-                <small {...stylex.props(styles.hint)}>{t('question.noAgent')}</small>
-              )}
-            </>
+            <div {...stylex.props(feedback.row)}>
+              <button
+                type="button"
+                {...button}
+                disabled={!item || !dirty || busy || !!conflict}
+                onClick={() => void act('draft')}
+              >
+                {t('question.save')}
+              </button>
+            </div>
           )}
           {(task?.withdrawable || localSubmission?.withdrawable) && (
             <div>

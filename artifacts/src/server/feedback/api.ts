@@ -22,6 +22,8 @@ import {
   matchesFeedbackArtifact,
   requireFeedbackArtifact,
 } from './artifact';
+import { askSummary, submitAsks, withdrawAsks } from './asks';
+import { writeAsksMarker } from './asks-marker';
 import { feedbackSelection } from './comments';
 import { localQuestionRecipients } from './local-question-recipients';
 import {
@@ -312,9 +314,11 @@ export function createFeedbackApi(options: Options) {
                   }
                 : item,
             );
+          const asks = () => askSummary(data, artifact, definitions(), address);
           if (req.method === 'GET') {
             return {
               items: items(currentView()),
+              asks: asks(),
               ...(options.loopback
                 ? { localRecipients: localQuestionRecipients(target.dir, artifact) }
                 : {}),
@@ -323,6 +327,41 @@ export function createFeedbackApi(options: Options) {
                 authorized: options.deviceAuthorized(c.deviceId, target.id),
               })),
             };
+          }
+          if (body.action === 'submit-page' || body.action === 'withdraw-page') {
+            const page = () => ({ items: items(currentView()), asks: asks() });
+            if (body.action === 'withdraw-page') {
+              const submission = withdrawAsks(data, artifact, address);
+              await save();
+              writeAsksMarker(target.dir, id, submission);
+              return page();
+            }
+            const versions = body.versions;
+            if (!versions || typeof versions !== 'object' || Array.isArray(versions))
+              return feedbackError('invalid_question_action', undefined, 400);
+            // Every draft the page saw must still be the draft it submits.
+            for (const item of items(currentView()))
+              if (item.draft && (versions as Record<string, unknown>)[item.id] !== item.version)
+                return feedbackError('feedback_changed');
+            const admit = await prepare!();
+            checkQuestionIdentity();
+            await mounted.settleDocument(id, undefined, (delta) => {
+              checkQuestionIdentity();
+              admit(delta);
+            });
+            const source = definitions();
+            const revision = readRemoteArtifact(target.dir, artifact).revision;
+            if (!revision) return feedbackError('artifact_not_found', undefined, 404);
+            const submission = submitAsks(
+              data,
+              artifact,
+              source,
+              { revision, by: { kind: 'human' }, now: Date.now() },
+              address,
+            );
+            await save();
+            writeAsksMarker(target.dir, id, submission);
+            return page();
           }
           const questionId = text(body.id, 'id', 64);
           const version = text(body.version, 'version');

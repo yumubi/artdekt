@@ -2116,3 +2116,71 @@ test('records explicit browser decisions for the visible revision and gives the 
     ]);
   });
 });
+
+test('a page of answers is submitted as one, marked for watchers, and withdrawn back to drafts', async () => {
+  const f = await fixture(
+    '<doc><ask key="cadence" prompt="How often?" options=\'[{"id":"weekly","label":"Weekly"},{"id":"monthly","label":"Monthly"}]\'/>' +
+      '<ask key="notes" prompt="What else?"/></doc>',
+  );
+  const browser = async (body?: unknown) => {
+    const response = await f.request('/api/document/plan/feedback/questions', {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Origin': f.origin, 'Content-Type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const marker = path.join(f.alpha, '.artdekt/artifacts/.state/document/plan/review/asks.json');
+  const initial = (await browser()).body;
+  expect(initial.asks).toEqual({ draft: 0, submitted: 0, settled: 0, withdrawable: false });
+  expect((await browser({ action: 'submit-page', versions: {} })).body.code).toBe(
+    'asks_nothing_to_submit',
+  );
+  const [cadence, notes] = initial.items;
+  const saved = await browser({
+    action: 'draft',
+    id: 'cadence',
+    version: cadence.version,
+    answer: 'monthly',
+  });
+  expect(saved.body.item).toMatchObject({ answer: 'monthly', by: { kind: 'human' }, draft: true });
+  await browser({ action: 'draft', id: 'notes', version: notes.version, answer: 'Staging first' });
+  const drafts = (await browser()).body;
+  expect(drafts.asks).toMatchObject({ draft: 2 });
+  const versions = Object.fromEntries(
+    drafts.items.map((item: { id: string; version: string }) => [item.id, item.version]),
+  );
+  expect(
+    (await browser({ action: 'submit-page', versions: { ...versions, notes: 'stale' } })).body.code,
+  ).toBe('feedback_changed');
+  const submitted = await browser({ action: 'submit-page', versions });
+  expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
+  expect(submitted.body.asks).toEqual({ draft: 0, submitted: 2, settled: 0, withdrawable: true });
+  expect(submitted.body.items[0]).toMatchObject({
+    answer: 'monthly',
+    submission: { state: 'submitted' },
+  });
+  expect(submitted.body.items[0]).not.toHaveProperty('draft');
+  const mark = JSON.parse(fs.readFileSync(marker, 'utf8'));
+  expect(mark).toMatchObject({
+    latest: submitted.body.items[0].submission.id,
+    count: 2,
+    state: 'submitted',
+  });
+  expect(
+    (
+      await browser({
+        action: 'draft',
+        id: 'notes',
+        version: submitted.body.items[1].version,
+        answer: 'Changed',
+      })
+    ).body.code,
+  ).toBe('ask_already_submitted');
+  await f.restart();
+  const withdrawn = await browser({ action: 'withdraw-page' });
+  expect(withdrawn.body.asks).toEqual({ draft: 2, submitted: 0, settled: 0, withdrawable: false });
+  expect(withdrawn.body.items[1]).toMatchObject({ answer: 'Staging first', draft: true });
+  expect(JSON.parse(fs.readFileSync(marker, 'utf8'))).toMatchObject({ state: 'withdrawn' });
+  expect((await browser({ action: 'withdraw-page' })).body.code).toBe('asks_not_withdrawable');
+});

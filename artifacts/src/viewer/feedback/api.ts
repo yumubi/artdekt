@@ -58,6 +58,13 @@ export interface FeedbackInput {
 export type FeedbackState =
   'queued' | 'running' | 'needs_attention' | 'awaiting_review' | 'accepted' | 'cancelled';
 export type QuestionItem = FeedbackQuestionInput;
+/** The page's submit bar: how many answers wait in drafts, wait on an agent, or are settled. */
+export interface AskSummary {
+  draft: number;
+  settled: number;
+  submitted: number;
+  withdrawable: boolean;
+}
 export type QuestionMutation = { id: string; version: string } & (
   | {
       action: 'decide';
@@ -135,11 +142,21 @@ export function createFeedbackApi(base: string) {
     questions: () =>
       request<{
         items: QuestionItem[];
+        asks?: AskSummary;
         connections: FeedbackConnection[];
         localRecipients?: LocalQuestionRecipient[];
       }>('questions'),
     answerQuestion: (mutation: QuestionMutation) =>
       request<{ item: QuestionItem }>('questions', mutation),
+    submitAsks: (versions: Record<string, string>) =>
+      request<{ items: QuestionItem[]; asks: AskSummary }>('questions', {
+        action: 'submit-page',
+        versions,
+      }),
+    withdrawAsks: () =>
+      request<{ items: QuestionItem[]; asks: AskSummary }>('questions', {
+        action: 'withdraw-page',
+      }),
     connections: () => request<{ connections: FeedbackConnection[] }>('connections'),
     input: () => request<FeedbackInput>('input'),
     tasks: () => request<{ tasks: FeedbackTask[] }>('tasks'),

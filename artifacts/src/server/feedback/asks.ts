@@ -267,3 +267,28 @@ export function noteAsk(
     ? stateOf(data, artifact, definition, address)
     : fromEntry({ id: input.id, definition: latest.entry.definition }, latest, null, 'settled');
 }
+
+/** Counts the page shows on its submit bar and the terminal shows in its summary. */
+export function askSummary(
+  data: FeedbackData,
+  artifact: string,
+  definitions: readonly DocumentQuestion[],
+  address?: string | null,
+) {
+  const states = askStates(
+    data,
+    artifact,
+    definitions.filter((definition) => !definition.approve),
+    address,
+  );
+  const count = (state: AskState['state']) => states.filter((row) => row.state === state).length;
+  const latest = (data.askSubmissions ?? [])
+    .filter((row) => row.state === 'submitted' && matchesFeedbackArtifact(row, artifact, address))
+    .at(-1);
+  return {
+    draft: count('draft'),
+    submitted: count('submitted'),
+    settled: count('settled'),
+    withdrawable: !!latest && !latest.answers.some((entry) => entry.note),
+  };
+}

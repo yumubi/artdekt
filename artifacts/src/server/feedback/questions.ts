@@ -67,6 +67,7 @@ function questionItem(
       : draft?.answer !== undefined
         ? { answer: draft.answer, definition: draft.definition, by: draft.by }
         : (task?.questionContext ?? local?.input ?? draft);
+  const fromDraft = !!draft?.answer && !(ask && !ask.entry.note);
   const saved = shown;
   const answer = saved?.answer;
   const by = shown && 'by' in shown ? shown.by : undefined;
@@ -85,6 +86,7 @@ function questionItem(
     }),
     ...(answer !== undefined ? { answer } : {}),
     ...(answer !== undefined && by ? { by } : {}),
+    ...(fromDraft ? { draft: true as const } : {}),
     ...(previousDefinition ? { previousDefinition } : {}),
     ...(ask && (!ask.entry.note || !draft?.answer)
       ? {

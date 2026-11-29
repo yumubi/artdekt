@@ -39,10 +39,12 @@ let visibleVersion: string;
 const getViewVersion = () => visibleVersion;
 const getAssetsRevision = () => 'loaded-assets';
 let snapshot: FeedbackQuestionInput;
+let asks: { draft: number; submitted: number; settled: number; withdrawable: boolean };
 const fetchMock = vi.fn((..._args: Parameters<typeof fetch>) =>
   Promise.resolve(
     Response.json({
       items: [snapshot],
+      asks,
       connections: [{ id: 'agent', displayName: 'Agent', enabled: true, authorized: true }],
     }),
   ),
@@ -62,7 +64,7 @@ const render = (definition: DocumentQuestion, artifact: string | null = 'documen
     );
   });
 const firstRadio = () => document.querySelector<HTMLInputElement>('input[type=radio]')!;
-const submit = () => document.querySelectorAll<HTMLButtonElement>('section button')[1]!;
+const submit = () => document.querySelector<HTMLButtonElement>('[data-ask-bar] button')!;
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -70,7 +72,8 @@ beforeEach(() => {
   fetchMock.mockClear();
   visibleVersion = 'first-view';
   root = createRoot(document.body.appendChild(document.createElement('div')));
-  snapshot = { id: updated.id, definition: updated, version: 'new', answer: 'one' };
+  snapshot = { id: updated.id, definition: updated, version: 'new', answer: 'one', draft: true };
+  asks = { draft: 1, submitted: 0, settled: 0, withdrawable: false };
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -96,7 +99,64 @@ test('an earlier answer is labelled from its own question and does not select a 
   await render(updated);
   expect(document.body.textContent).toContain('Original choice');
   expect(firstRadio().checked).toBe(false);
+});
+
+test('the page submits every saved answer at once and no card sends its own', async () => {
+  await render(updated);
+  expect(document.querySelectorAll('section button')).toHaveLength(1);
+  expect(submit().textContent).toBe('Submit all answers (1)');
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      items: [{ ...snapshot, draft: undefined, submission: { id: 's1', state: 'submitted' } }],
+      asks: { draft: 0, submitted: 1, settled: 0, withdrawable: true },
+    }),
+  );
+  await act(async () => submit().click());
+  expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+    method: 'POST',
+    body: JSON.stringify({ action: 'submit-page', versions: { direction: 'new' } }),
+  });
+  expect(document.querySelector('[data-ask-bar]')?.textContent).toContain('Submitted');
+  expect(firstRadio().disabled).toBe(true);
+  const withdraw = document.querySelector<HTMLButtonElement>('[data-ask-bar] button')!;
+  expect(withdraw.textContent).toBe('Withdraw submission');
+  fetchMock.mockResolvedValueOnce(Response.json({ items: [snapshot], asks }));
+  await act(async () => withdraw.click());
+  expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
+    body: JSON.stringify({ action: 'withdraw-page' }),
+  });
+});
+
+test('an unsaved edit holds the page submission until it is saved', async () => {
+  snapshot = { ...snapshot, definition: { id: 'notes', prompt: 'Anything else?' }, id: 'notes' };
+  await render({ id: 'notes', prompt: 'Anything else?' });
+  const box = document.querySelector<HTMLTextAreaElement>('textarea')!;
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    setter.call(box, 'New words');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   expect(submit().disabled).toBe(true);
+  expect(document.querySelector('[data-ask-bar]')?.textContent).toContain('Save the answer');
+});
+
+test('an answer shows which agent recorded it and how the agent settled it', async () => {
+  snapshot = {
+    ...snapshot,
+    draft: undefined,
+    by: { kind: 'agent', name: 'Claude Code' },
+    submission: {
+      id: 's1',
+      state: 'settled',
+      note: { text: 'Release is monthly now', by: { kind: 'agent', name: 'Codex' }, at: 1 },
+    },
+  };
+  asks = { draft: 0, submitted: 0, settled: 1, withdrawable: false };
+  await render(updated);
+  const text = document.querySelector('section')!.textContent;
+  expect(text).toContain('↳ Recorded by Claude Code');
+  expect(text).toContain('↳ Codex: Release is monthly now');
+  expect(document.querySelector('[data-ask-bar]')).toBeNull();
 });
 
 function approvalSnapshot(): FeedbackQuestionInput {
@@ -166,7 +226,10 @@ test('an edit after a choice requires picking again without posting the stale ap
   await act(async () => firstRadio().click());
   visibleVersion = 'later-view';
   await act(async () => button.click());
-  expect(fetchMock.mock.calls.map(([, options]) => options?.method)).toEqual([undefined, undefined]);
+  expect(fetchMock.mock.calls.map(([, options]) => options?.method)).toEqual([
+    undefined,
+    undefined,
+  ]);
   expect(firstRadio().checked).toBe(false);
   expect(button.disabled).toBe(true);
 });
@@ -188,13 +251,17 @@ test('an attachment change blocks approval until the reader reopens the document
   snapshot.approval!.currentRevision = 'changed-attachment-revision';
   await act(async () => window.dispatchEvent(new Event('focus')));
   await act(async () => button.click());
-  expect(fetchMock.mock.calls.map(([, options]) => options?.method)).toEqual([undefined, undefined]);
+  expect(fetchMock.mock.calls.map(([, options]) => options?.method)).toEqual([
+    undefined,
+    undefined,
+  ]);
   expect(firstRadio().checked).toBe(false);
   expect(firstRadio().disabled).toBe(true);
   expect(button.disabled).toBe(true);
   expect(document.body.textContent).toContain('Attachments changed. Reopen the document');
-  expect([...document.querySelectorAll('section button')].map((entry) => entry.textContent))
-    .toContain('Reopen document');
+  expect(
+    [...document.querySelectorAll('section button')].map((entry) => entry.textContent),
+  ).toContain('Reopen document');
 });
 
 test('a text-only edit with the original assets can be reviewed after picking again', async () => {
