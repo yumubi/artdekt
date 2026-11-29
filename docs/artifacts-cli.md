@@ -91,7 +91,7 @@ artdekt comment reject --artifact document/review --claim review-3fa9c1d2 --text
 artdekt comment waive --artifact document/review --gap gap-1a2b3c4d --text "本周没有 Windows 设备"
 ```
 
-`pass`、`reject` 把结论写在条目指向的画板核验组上；`waive` 在未验证条目上留一条带「已豁免」标记的评论，删掉这条评论就是取消豁免。旧报告的未验证条目没有 id，需要重新生成报告。
+`pass`、`reject` 把结论写在条目指向的画板核验组上；`waive` 在未验证条目上留一条带「已豁免」标记的评论，删掉这条评论就是取消豁免。旧报告打开时，编辑器会给每个未验证条目补上 id，用 `--kind verify` 查到后同样可以豁免。
 
 ## 文档里的问题
 

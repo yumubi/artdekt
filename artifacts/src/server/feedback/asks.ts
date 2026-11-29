@@ -34,6 +34,52 @@ export function draftOf(data: FeedbackData, artifact: string, id: string, addres
   );
 }
 
+/** The old one-question send left its answer behind as a draft with no author. */
+export function leftByOldSend(
+  data: FeedbackData,
+  artifact: string,
+  draft: QuestionDraft,
+  address?: string | null,
+) {
+  const id = draft.definition.id;
+  return (
+    !draft.by &&
+    (data.tasks.some(
+      (task) =>
+        task.questionId === id &&
+        task.state !== 'cancelled' &&
+        matchesFeedbackArtifact(task, artifact, address),
+    ) ||
+      !!data.localQuestions?.some(
+        (row) =>
+          row.state !== 'cancelled' &&
+          row.input.definition.id === id &&
+          matchesFeedbackArtifact(row, artifact, address),
+      ))
+  );
+}
+
+/**
+ * A draft the next page submission takes: answered for the question as it reads now, with an
+ * answer that is still one of its options, and not an answer already sent the old way.
+ */
+export function liveDraft(
+  data: FeedbackData,
+  artifact: string,
+  definition: DocumentQuestion,
+  address?: string | null,
+) {
+  const draft = draftOf(data, artifact, definition.id, address);
+  if (
+    !draft?.answer ||
+    hash(draft.definition) !== hash(definition) ||
+    (definition.options && !definition.options.some(({ id }) => id === draft.answer)) ||
+    leftByOldSend(data, artifact, draft, address)
+  )
+    return undefined;
+  return draft;
+}
+
 export function writeDraft(
   data: FeedbackData,
   artifact: string,
@@ -100,7 +146,7 @@ function stateOf(
   address?: string | null,
 ): AskState {
   const latest = latestAsk(data, artifact, definition.id, address);
-  const draft = draftOf(data, artifact, definition.id, address);
+  const draft = liveDraft(data, artifact, definition, address);
   const base = { id: definition.id, definition };
   if (latest && !latest.entry.note) return fromEntry(base, latest, definition, 'submitted');
   if (draft?.answer)
@@ -198,7 +244,6 @@ export function submitAsks(
     if (definition.approve) continue;
     const state = stateOf(data, artifact, definition, address);
     if (state.state !== 'draft' || !state.answer) continue;
-    if (definition.options && !definition.options.some(({ id }) => id === state.answer)) continue;
     answers.push({
       definition: structuredClone(definition),
       answer: state.answer,

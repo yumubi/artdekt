@@ -14,7 +14,10 @@ const {
   subscriptionSources,
   UUID,
 } = require('./comment-subscriptions.cjs');
-const { createLocalQuestionDispatch } = require('./local-question-dispatch.cjs');
+const {
+  createLocalQuestionDispatch,
+  hasLocalQuestionDelivery,
+} = require('./local-question-dispatch.cjs');
 const { createSelectionDispatch } = require('./selection-dispatch.cjs');
 
 function readJson(file) {
@@ -150,7 +153,9 @@ function commentMessage(event) {
   const what =
     event.type === 'artdekt-choices'
       ? `Artdekt choices for round ${event.round} on ${event.artifact} were ${event.withdrawn ? 'withdrawn' : 'submitted'}.`
-      : 'Artdekt review comments changed.';
+      : event.type === 'artdekt-asks'
+        ? `The human submitted answers to the asks in ${event.artifact}.`
+        : 'Artdekt review comments changed.';
   const summary = formatRoundSummary(event);
   const instruction = summary
     ? 'Review the submission and use the command for details when needed.'
@@ -248,9 +253,11 @@ function watch(ctx, input) {
     const sources = subscriptionSources(ctx.project, 'codex', ctx.session);
     if (!running) {
       for (const { project, event } of poll(sources, comments.scope(sources))) {
-        // Codex hears submitted asks through its local question delivery, with the answers inline.
-        if (event.type === 'artdekt-asks') continue;
-        const key = JSON.stringify([project, event.artifact, event.round]);
+        // A loopback Hub delivers submitted asks to Codex with the answers inline; otherwise the
+        // watcher's event is the only way they arrive.
+        if (event.type === 'artdekt-asks' && hasLocalQuestionDelivery(project)) continue;
+        const slot = event.type === 'artdekt-asks' ? 'asks' : event.round;
+        const key = JSON.stringify([project, event.artifact, slot]);
         pending.set(key, { project, event });
       }
     }
@@ -266,7 +273,7 @@ function watch(ctx, input) {
         pending.delete(key);
         continue;
       }
-      if (event.type !== 'artdekt-choices') {
+      if (event.type === 'artdekt-comments') {
         const unread = unreadCount(project, event.artifact, 'Codex', session);
         if (unread === null) continue;
         if (!unread) {

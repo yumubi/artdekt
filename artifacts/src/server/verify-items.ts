@@ -28,7 +28,6 @@ export interface VerifyGap {
 export const claimId = (target: string, group: string) =>
   `review-${createHash('sha256').update(`${target}\0${group}`).digest('hex').slice(0, 8)}`;
 
-const GAP = /^gap-[\w-]+$/;
 const UNVERIFIED = new Set(['未验证', 'Unverified']);
 
 type Node = {
@@ -90,7 +89,8 @@ export async function verifyItems(ctx: ServerContext, id: string) {
     }
     if (block.type === 'paragraph' && unverifiedSection) {
       const blockId = block.$?.blockId;
-      if (!blockId || !GAP.test(blockId)) {
+      // Any id counts: verify-report writes the input's own gaps[].id or a gap- one from the title.
+      if (!blockId) {
         legacyGaps = true;
         continue;
       }

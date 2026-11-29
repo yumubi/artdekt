@@ -69,7 +69,8 @@ beforeAll(async () => {
       '<ref type="artboard" target="' +
       shop +
       '" label="Artboard review status" groups="checkout,receipt" />' +
-      '<h2>Unverified</h2><p id="gap-1a2b3c4d">Windows · no device</p></doc>',
+      '<h2>Unverified</h2><p id="gap-1a2b3c4d">Windows · no device</p>' +
+      '<p id="safari-17">Safari 17 · no licence</p></doc>',
   });
   writeDocument(artifacts, 'old', {
     'doc.xml': '<doc><h1>Old</h1><h2>Unverified</h2><p>Windows · no device</p></doc>',
@@ -94,7 +95,12 @@ test('a verify report lists its claims and gaps, records verdicts on the artboar
     ['receipt', 'pending'],
   ]);
   expect(claims[0]!.id).toMatch(/^review-[a-f0-9]{8}$/);
-  expect(listed.gaps).toEqual([{ id: 'gap-1a2b3c4d', title: 'Windows', status: 'open' }]);
+  // A gap id given in the report input is as waivable as a generated one.
+  expect(listed.gaps).toEqual([
+    { id: 'gap-1a2b3c4d', title: 'Windows', status: 'open' },
+    { id: 'safari-17', title: 'Safari 17', status: 'open' },
+  ]);
+  expect((await report('waive', '--gap', 'safari-17')).code).toBe(0);
 
   const passed = await report('pass', '--claim', claims[0]!.id);
   expect(passed.code, JSON.stringify(passed.json)).toBe(0);
@@ -131,8 +137,27 @@ test('a verify report lists its claims and gaps, records verdicts on the artboar
   });
 }, 60_000);
 
-test('an old report without gap ids asks to be generated again', async () => {
-  const old = await run('comment', 'waive', '--artifact', 'document/old', '--gap', 'gap-1a2b3c4d');
-  expect(old.code).toBe(1);
-  expect(old.json.error).toContain('generate the verification report again');
+test('an old report gets an id for each unverified item when it opens, and can be waived', async () => {
+  const listed = data(
+    await run('comment', 'list', '--artifact', 'document/old', '--kind', 'verify'),
+  );
+  expect(listed.gaps).toEqual([{ id: expect.any(String), title: 'Windows', status: 'open' }]);
+  const waived = await run(
+    'comment',
+    'waive',
+    '--artifact',
+    'document/old',
+    '--gap',
+    listed.gaps[0].id,
+  );
+  expect(waived.code, JSON.stringify(waived.json)).toBe(0);
+  const unknown = await run(
+    'comment',
+    'waive',
+    '--artifact',
+    'document/old',
+    '--gap',
+    'gap-missing',
+  );
+  expect(unknown.json.error).toContain(listed.gaps[0].id);
 }, 30_000);

@@ -7,6 +7,7 @@ import { afterEach, expect, test } from 'vitest';
 import {
   answerAsk,
   askStates,
+  askSummary,
   noteAsk,
   submitAsks,
   withdrawAsks,
@@ -237,4 +238,46 @@ test('the store rejects a malformed page submission', () => {
   (submission as { state: string }).state = 'submitted';
   submission.answers[0]!.answer = '';
   expect(() => store.save(data, () => {})).toThrow(code('feedback_store_corrupt'));
+});
+
+test('an answer sent the old way is not a draft the page would submit again', () => {
+  const { store, data } = fixture();
+  const target = { artifact, address, recipient: 'c'.repeat(43) };
+  const initial = questionItems(data, artifact, all, address)[1]!;
+  submitLocalQuestion(data, target, 'local', { ...initial, answer: 'Old answer' }, all, revision);
+  store.save(data, () => {});
+  const reloaded = store.load();
+  expect(stateOf(askStates(reloaded, artifact, all, address), 'notes')?.state).toBe('unanswered');
+  expect(askSummary(reloaded, artifact, all, address).draft).toBe(0);
+  expect(questionItems(reloaded, artifact, all, address)[1]).not.toHaveProperty('draft');
+  expect(() =>
+    submitAsks(reloaded, artifact, all, { revision, by: human, now: 1 }, address),
+  ).toThrow(code('asks_nothing_to_submit'));
+});
+
+test('a draft for a question since reworded or stripped of its option waits for a new answer', () => {
+  const { data } = fixture();
+  answerAsk(data, artifact, all, { id: 'notes', answer: 'Later', by: human }, address);
+  answerAsk(data, artifact, all, { id: 'cadence', answer: 'weekly', by: human }, address);
+  const reworded = { ...notes, prompt: 'Anything at all before launch?' };
+  const noWeekly = {
+    ...cadence,
+    options: [
+      { id: 'monthly', label: 'Monthly' },
+      { id: 'yearly', label: 'Yearly' },
+    ],
+  };
+  const current = [noWeekly, reworded];
+  expect(askStates(data, artifact, current, address).map(({ state }) => state)).toEqual([
+    'unanswered',
+    'unanswered',
+  ]);
+  expect(askSummary(data, artifact, current, address).draft).toBe(0);
+  expect(questionItems(data, artifact, current, address).map((item) => item.draft)).toEqual([
+    undefined,
+    undefined,
+  ]);
+  expect(() =>
+    submitAsks(data, artifact, current, { revision, by: human, now: 1 }, address),
+  ).toThrow(code('asks_nothing_to_submit'));
 });

@@ -69,8 +69,9 @@ Every session watching the document is told when a page is submitted. Read what
 waits and settle each answer after applying it:
 
 ```bash
-node app/artdekt.cjs comment list --artifact document/ asks --detail < id > --section
-node app/artdekt.cjs comment note --artifact document/ "<what changed>" < id > --ask < askId > --text
+# DOC is the document ID, ASK the ask's key.
+node app/artdekt.cjs comment list --artifact "document/$DOC" --section asks --detail
+node app/artdekt.cjs comment note --artifact "document/$DOC" --ask "$ASK" --text "what changed"
 ```
 
 `list` without `--section` shows the ask counts in its summary. A second note on
@@ -160,7 +161,8 @@ node app/artdekt.cjs comment waive  --artifact document/<report> --gap <gapId> [
 `pass` and `reject` write the verdict on the artboard group the claim points at,
 so the report and the artboard show the same state. `waive` leaves a comment on
 the gap marked as waived; deleting that comment takes the waiver back. A report
-generated before gaps had IDs asks to be generated again.
+generated before gaps had IDs gets one for each unverified item when the
+document opens; `--kind verify` lists them.
 
 ## Before writing: choose how to tell it
 

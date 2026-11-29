@@ -719,3 +719,22 @@ test('a submitted page of answers wakes Codex with every answer and the command 
   assert.match(message, /comment list .*--section asks --detail/);
   assert.match(message, /comment note/);
 });
+
+test('without a local question delivery, a submitted page still reaches Codex through the watcher', async (t) => {
+  const f = fixture(t);
+  f.write('document/plan', { version: 1, threads: [] });
+  f.start();
+  await delay(1500);
+  const marker = path.join(f.project, '.artdekt/artifacts/.state/document/plan/review/asks.json');
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(
+    marker,
+    JSON.stringify({ latest: 'page-1', at: Date.now(), count: 2, state: 'submitted' }),
+  );
+  await until(() => f.read().length > 0, 'the submitted page never reached codex');
+  const message = f.read()[0][f.read()[0].indexOf('--message') + 1];
+  assert.match(message, /submitted answers/);
+  assert.match(message, /--section asks --detail/);
+  await delay(1200);
+  assert.equal(f.read().length, 1);
+});

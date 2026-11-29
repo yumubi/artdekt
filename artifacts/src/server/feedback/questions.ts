@@ -8,7 +8,7 @@ import {
   MAX_QUESTION_ANSWER_LENGTH,
 } from '../../shared/feedback';
 import { matchesFeedbackArtifact } from './artifact';
-import { assertAskOpen, draftOf, latestAsk, writeDraft } from './asks';
+import { assertAskOpen, draftOf, latestAsk, leftByOldSend, liveDraft, writeDraft } from './asks';
 import { type FeedbackData, feedbackError, hash, type LocalQuestionSubmission } from './store';
 import { enqueueTask } from './tasks';
 
@@ -61,13 +61,15 @@ function questionItem(
   // A page submission waiting on an agent, then a draft, then a settled page submission, then an
   // answer sent the old way, one question at a time.
   const ask = latestAsk(data, artifact, definition.id, address);
+  // A draft the old send left behind shows as that send, as it did before.
+  const ownDraft = draft && !leftByOldSend(data, artifact, draft, address) ? draft : undefined;
   const shown =
-    ask && (!ask.entry.note || !draft?.answer)
+    ask && (!ask.entry.note || !ownDraft?.answer)
       ? { answer: ask.entry.answer, definition: ask.entry.definition, by: ask.entry.answeredBy }
-      : draft?.answer !== undefined
-        ? { answer: draft.answer, definition: draft.definition, by: draft.by }
+      : ownDraft?.answer !== undefined
+        ? { answer: ownDraft.answer, definition: ownDraft.definition, by: ownDraft.by }
         : (task?.questionContext ?? local?.input ?? draft);
-  const fromDraft = !!draft?.answer && !(ask && !ask.entry.note);
+  const fromDraft = !!liveDraft(data, artifact, definition, address) && !(ask && !ask.entry.note);
   const saved = shown;
   const answer = saved?.answer;
   const by = shown && 'by' in shown ? shown.by : undefined;

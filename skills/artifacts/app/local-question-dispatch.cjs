@@ -82,6 +82,18 @@ const validPage = (delivery) =>
       (answer.label === undefined || typeof answer.label === 'string'),
   );
 
+/** Whether this project's running Hub delivers answers to local sessions (a loopback Hub only). */
+function hasLocalQuestionDelivery(project) {
+  try {
+    const info = JSON.parse(
+      fs.readFileSync(path.join(project, '.artdekt', 'artifacts', '.state', 'server-info'), 'utf8'),
+    );
+    return /^[a-f0-9]{32}$/.test(info.localQuestionProject) && typeof info.localUrl === 'string';
+  } catch {
+    return false;
+  }
+}
+
 function createLocalQuestionDispatch(host, session) {
   if (!SESSION.test(session)) throw new Error('Artdekt feedback needs a valid session ID');
   const token = randomBytes(32).toString('hex');
@@ -215,4 +227,4 @@ function createLocalQuestionDispatch(host, session) {
   return { close, next, update };
 }
 
-module.exports = { createLocalQuestionDispatch };
+module.exports = { createLocalQuestionDispatch, hasLocalQuestionDelivery };
