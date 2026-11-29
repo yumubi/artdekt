@@ -29,7 +29,7 @@ import {
 import { storyboardAgentCommentRoute, storyboardCommentRoute } from './storyboard-comments';
 import type { HttpRoute, UpgradeRoute } from './table';
 import { verificationRunsRoute } from './verification-runs';
-import { libraryRoute, shellRoute, viewerFileRoute } from './viewer';
+import { devPreviewShellRoute, libraryRoute, shellRoute, viewerFileRoute } from './viewer';
 import {
   whiteboardAgentCommentRoute,
   whiteboardCommentRoute,
@@ -77,6 +77,7 @@ export const HTTP_ROUTES: HttpRoute<ServerContext>[] = [
   previewAgentRoute,
   artifactApiRoute,
   libraryRoute,
+  devPreviewShellRoute,
   shellRoute,
   viewerFileRoute,
 ];

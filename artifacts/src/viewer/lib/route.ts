@@ -9,6 +9,7 @@ export type Route =
   | { kind: 'artifact'; type: ArtifactType; id: string }
   | { kind: 'preview'; type: ArtifactType; id: string }
   | { kind: 'embed'; type: 'artboard' | 'document'; id: string }
+  | { kind: 'devPreview'; id: string }
   | { kind: 'unknown' };
 
 export function parseRoute(pathname: string): Route {
@@ -26,6 +27,9 @@ export function parseRoute(pathname: string): Route {
   const embed = /^\/embed\/(artboard|document)\/([\w-]{1,64})\/?$/.exec(pathname);
   if (embed) return { kind: 'embed', type: embed[1] as 'artboard' | 'document', id: embed[2]! };
   if (pathname.startsWith('/embed/')) return { kind: 'unknown' };
+  // One segment after /preview is a dev server preview; two are a read-only artifact preview.
+  const dev = /^\/preview\/([a-z0-9][a-z0-9-]{0,63})\/?$/.exec(pathname);
+  if (dev) return { kind: 'devPreview', id: dev[1]! };
   const preview = pathname.startsWith('/preview/');
   const match = /^\/([^/]+)\/([^/]+)\/?$/.exec(
     preview ? pathname.slice('/preview'.length) : pathname,

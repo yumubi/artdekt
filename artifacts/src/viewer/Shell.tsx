@@ -15,6 +15,11 @@ const ArtboardLayout = lazy(() =>
 const ArtifactList = lazy(() =>
   import('./layouts/ArtifactList').then(({ ArtifactList }) => ({ default: ArtifactList })),
 );
+const DevPreviewLayout = lazy(() =>
+  import('./devpreview/DevPreviewLayout').then(({ DevPreviewLayout }) => ({
+    default: DevPreviewLayout,
+  })),
+);
 const SettingsLayout = lazy(() =>
   import('./layouts/SettingsLayout').then(({ SettingsLayout }) => ({ default: SettingsLayout })),
 );
@@ -82,6 +87,7 @@ function RouteView() {
   if (route.kind === 'devices') return <DeviceLayout connect={route.connect} />;
   if (route.kind === 'unknown')
     return <div {...stylex.props(styles.unknown)}>No artifact lives at this address.</div>;
+  if (route.kind === 'devPreview') return <DevPreviewLayout id={route.id} />;
   const id = document.documentElement.dataset.artdektArtifactId ?? route.id;
   const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   const address = canonical && parseRoute(new URL(canonical.href).pathname);

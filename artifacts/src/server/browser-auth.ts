@@ -8,7 +8,7 @@ import { parseCookies, safeEqual, send } from './http';
 
 const REMEMBER_SECONDS = 30 * 24 * 60 * 60;
 const PAGE = new RegExp(
-  `^/(?:index\\.html|library/?|devices|connect|members|storage|(?:(?:preview|embed)/)?(?:${ARTIFACT_TYPES.join('|')})/[\\w-]+/?)?$`,
+  `^/(?:index\\.html|library/?|devices|connect|members|storage|(?:(?:preview|embed)/)?(?:${ARTIFACT_TYPES.join('|')})/[\\w-]+/?|preview/[a-z0-9][a-z0-9-]*/?)?$`,
 );
 const escape = (value: string) =>
   value.replaceAll(

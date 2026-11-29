@@ -191,3 +191,19 @@ test('a server reachable beyond this machine does not serve previews', async () 
     200,
   );
 });
+
+test('the preview page is served on this machine with its proxy allowed as a frame', async () => {
+  const { server } = await start();
+  const res = await fetch(`${base(server)}/preview/dev?project=x`, {
+    headers: { 'Sec-Fetch-Site': 'none' },
+  });
+  expect(res.status).toBe(200);
+  expect(await res.text()).toContain('<title>');
+  expect(res.headers.get('content-security-policy')).toMatch(
+    /frame-src 'self'[^;]* http:\/\/127\.0\.0\.1:\*/,
+  );
+  expect(res.headers.get('referrer-policy')).toBe('same-origin');
+  const remote = await start({ publicOrigin: 'https://artdekt.example' });
+  const hidden = await fetch(`${base(remote.server)}/preview/dev?key=${remote.server.token}`);
+  expect(hidden.status).toBe(404);
+});

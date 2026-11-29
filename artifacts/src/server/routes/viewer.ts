@@ -129,6 +129,48 @@ export const libraryRoute: HttpRoute<ServerContext> = {
   handle: (req, res, ctx, params) => serveShell(req, res, ctx, params),
 };
 
+const DEV_PREVIEW_ROUTE = /^\/preview\/([a-z0-9][a-z0-9-]{0,63})\/?$/;
+
+/**
+ * A dev server preview's page: the shell with its preview proxy allowed as a frame. It exists
+ * only on a server bound to this machine, like the proxies themselves.
+ */
+export const devPreviewShellRoute: HttpRoute<ServerContext> = {
+  path: DEV_PREVIEW_ROUTE,
+  auth: 'viewer',
+  handle(req, res, ctx, { match }) {
+    if (!ctx.loopback) {
+      send(res, 404, 'Not found');
+      return;
+    }
+    const locale = resolveLocale(parseAcceptLanguage(req.headers['accept-language']));
+    const csp = viewerCsp(ctx.boardOrigins()).replace(
+      /frame-src ([^;]*)/,
+      (_, sources: string) => `frame-src ${sources.trim()} http://127.0.0.1:*`,
+    );
+    const origin = `http://${urlHostForHttp(ctx.options.urlHost)}:${ctx.port}`;
+    void fs.promises
+      .readFile(path.join(ctx.viewerDir, 'index.html'), 'utf8')
+      .then((template) => {
+        const html = viewerPage(template, {
+          title: `preview/${match[1]}`,
+          description: `${projectName(ctx)} · preview/${match[1]}`,
+          locale,
+          url: `${origin}/preview/${match[1]}`,
+          referrerPolicy: 'same-origin',
+        });
+        send(res, 200, html, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Referrer-Policy': 'same-origin',
+          'Content-Security-Policy': allowInlineScripts(csp, html),
+        });
+      })
+      .catch((err: NodeJS.ErrnoException) =>
+        send(res, err.code === 'ENOENT' ? 404 : 500, 'Viewer unavailable'),
+      );
+  },
+};
+
 export const shellRoute: HttpRoute<ServerContext> = {
   path: (pathname) => SHELL_ROUTE.exec(pathname) ?? PREVIEW_ROUTE.exec(pathname),
   auth: 'viewer',
