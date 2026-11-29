@@ -364,3 +364,25 @@ test('a real choice submission reaches the subscribed poll without acknowledging
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('a submitted round is on disk before anyone is told about it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-choices-'));
+  const file = path.join(root, '.state', 'artboard', 'pick', 'rounds.json');
+  const seen: (string | null)[] = [];
+  const { dir } = project({}, root);
+  const registry = createBoardCommentRegistry({
+    root,
+    stateDir: path.join(root, '.state'),
+    broadcast: (message) => {
+      if ((message as { type?: string }).type !== 'board-comments') return;
+      // What a watcher reading the file at the moment of the push would find.
+      const rounds = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).rounds : [];
+      seen.push(rounds.find((round: { id: string }) => round.id === 'r1')?.state ?? null);
+    },
+  });
+  void dir;
+  registry.apply('pick', human({ round: 'r1', submit: true }));
+  expect(seen.at(-1)).toBe('submitted');
+  registry.apply('pick', human({ round: 'r1', submit: false }));
+  expect(seen.at(-1)).toBe('open');
+});

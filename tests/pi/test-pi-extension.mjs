@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import fs, { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import os, { tmpdir } from 'node:os';
+import path, { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// A Hub running on this machine must never stand in for the fixtures: its events would
+// replace their file polling. The extension reads this in the test process itself.
+process.env.ARTDEKT_SERVER_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-pi-server-'));
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../..');
@@ -252,7 +256,11 @@ test('Pi receipts leave inherited host subscriptions alone while ordinary explic
     await copyFile(resolve(repoRoot, 'skills/artifacts/app', file), resolve(root, file));
   await writeFile(resolve(root, 'cli.cjs'), '');
   const codex = '12345678-1111-4444-a111-abcdefabcdef';
-  const subscribed = resolve(root, '.artdekt/artifacts/.state/codex-comment-watch', `${codex}.json`);
+  const subscribed = resolve(
+    root,
+    '.artdekt/artifacts/.state/codex-comment-watch',
+    `${codex}.json`,
+  );
   const env = { ...process.env, ARTDEKT_ARTIFACTS_OWNER: '2', CODEX_THREAD_ID: codex };
   delete env.CLAUDE_CODE_SESSION_ID;
   const read = (session) =>

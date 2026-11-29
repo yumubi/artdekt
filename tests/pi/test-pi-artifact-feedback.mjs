@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os, { tmpdir } from 'node:os';
+import path, { dirname, join } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { watchPiFeedback } from '../../.pi/artifact-feedback.ts';
 import { listeningOn } from '../../artifacts/src/server/listening.ts';
 import receiptEvents from '../../skills/artifacts/app/comment-receipt-events.cjs';
+
+// A Hub running on this machine must never stand in for the fixtures: its events would
+// replace their file polling. The extension reads this in the test process itself.
+process.env.ARTDEKT_SERVER_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'artdekt-pi-server-'));
 
 const { readerKey, threadEvents } = receiptEvents;
 const document = 'document/brief';
